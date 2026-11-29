@@ -347,13 +347,38 @@
             setTimeout(function () { reject(new Error('OneSignal initialization timed out')); }, 15000);
           })
         ]);
-        await OneSignal.Notifications.requestPermission();
-        if (OneSignal.Notifications.permission) {
-          CE.toast('Hapn notifications enabled!', 'success');
-          closePopup();
-        } else {
-          CE.toast('Notifications were not enabled. You can change this in your browser settings.', 'error');
+        if (!OneSignal.Notifications.isPushSupported()) {
+          throw new Error('This browser or device does not support web push notifications.');
         }
+
+        // Re-assert the signed-in Supabase identity immediately before subscribing.
+        // This guarantees the OneSignal External ID matches auth.users.id for
+        // college-targeted broadcasts, even if the initial auth callback raced SDK init.
+        if (window.sb && window.sb.auth) {
+          const sessionResult = await window.sb.auth.getSession();
+          const session = sessionResult && sessionResult.data && sessionResult.data.session;
+          if (session && session.user && session.user.id) {
+            await OneSignal.login(session.user.id);
+          }
+        }
+
+        // optIn() both requests browser permission (when needed) and creates the
+        // actual OneSignal Push Subscription. requestPermission() alone is not enough.
+        await OneSignal.User.PushSubscription.optIn();
+
+        // OneSignal creates the subscription asynchronously after browser permission.
+        // Confirm a real subscription ID exists before telling the student it worked.
+        let subscription = OneSignal.User.PushSubscription;
+        for (let attempt = 0; attempt < 20 && (!subscription.id || !subscription.optedIn); attempt++) {
+          await new Promise(function (resolve) { setTimeout(resolve, 500); });
+          subscription = OneSignal.User.PushSubscription;
+        }
+        if (!subscription.id || !subscription.optedIn) {
+          throw new Error('Browser permission was granted, but Hapn could not register this device. Check that notifications are allowed for hapn.info and try again.');
+        }
+
+        CE.toast('Hapn notifications enabled on this device!', 'success');
+        closePopup();
       } catch (error) {
         console.warn('Could not enable Hapn notifications.', error);
         CE.toast('Notifications could not connect. Please refresh the page and try again.', 'error');
@@ -363,6 +388,14 @@
       }
     });
     if (popup.isConnected) popup.classList.add('is-visible');
+
+    // Do not ask again on devices that already have a live OneSignal subscription.
+    oneSignalReady.then(function (OneSignal) {
+      const subscription = OneSignal.User && OneSignal.User.PushSubscription;
+      if (subscription && subscription.id && subscription.optedIn && popup.isConnected) {
+        popup.remove();
+      }
+    }).catch(function () {});
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initHapnNotifications, { once: true });
   else initHapnNotifications();
