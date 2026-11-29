@@ -135,7 +135,7 @@
           notice('Add a title and message before sending.', 'error');
           return;
         }
-        if (!url.startsWith('/') || url.startsWith('//') || url.includes('\\') || /[\\r\\n]/.test(url)) {
+        if (!url.startsWith('/') || url.startsWith('//') || url.includes('\\') || /[\r\n]/.test(url)) {
           notice('Enter a valid Hapn path beginning with /.', 'error');
           return;
         }
