@@ -32,7 +32,7 @@
   <form id="submit-form" class="card">
     <input type="hidden" id="form-started-at" name="form_started_at" value="">
     <div class="field" aria-hidden="true" style="position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden"><label for="website">Leave this field empty</label><input id="website" name="website" type="text" tabindex="-1" autocomplete="off"></div>
-    <div class="form-grid">
+    <div class="field full"><label for="submit-college">College / University</label><select id="submit-college" data-college-selector required><option value="">Choose your college</option></select><span class="hint" id="college-preference-status">Choose your college once</span></div>\n    <div class="form-grid">
       <div class="field full"><label for="title">Event Name</label><input id="title" name="title" type="text" maxlength="120" required></div>
       <div class="field full"><label for="poster">Event Poster</label><input id="poster" name="poster" type="file" accept="image/jpeg,image/png,image/webp"><span class="hint">JPG, PNG or WebP, up to 5 MB. Wide images (16:10) look best. Without a poster a placeholder is shown.</span><img class="poster-preview" id="poster-preview" alt="Poster preview" hidden></div>
       <div class="field"><label for="date">From date</label><input id="date" name="date" type="date"></div>
@@ -61,5 +61,5 @@
     <div class="form-actions"><button type="submit" class="btn btn-primary btn-lg" id="submit-btn">Submit for Review</button><a class="btn btn-outline btn-lg" href="/">Cancel</a></div>
   </form>
 </main>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script><script src="/js/config.js"></script><script src="/js/supabase.js"></script><script src="/js/common.js?v=20261024cleanroutes3"></script><script src="/js/submit-event.js?v=20261020emailfix2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script><script src="/js/config.js"></script><script src="/js/supabase.js"></script><script src="/js/common.js?v=20261024cleanroutes3"></script><script src="/js/college-selection.js?v=20261114sharedcollege1"></script><script src="/js/submit-event.js?v=20261129college1"></script>
 </body></html>
