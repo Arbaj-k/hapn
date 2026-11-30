@@ -89,6 +89,8 @@ jobs:
           psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f tests/chat-moderation-postgres-runtime.sql
           createdb -h 127.0.0.1 -U postgres hapn_inbox_runtime
           psql -h 127.0.0.1 -U postgres -d hapn_inbox_runtime -v ON_ERROR_STOP=1 -f tests/inbox-turnstile-postgres-runtime.sql
+          createdb -h 127.0.0.1 -U postgres hapn_phase4_runtime
+          psql -h 127.0.0.1 -U postgres -d hapn_phase4_runtime -v ON_ERROR_STOP=1 -f tests/phase4-college-verification-postgres-runtime.sql
 
   supabase-auth-mfa-runtime:
     runs-on: ubuntu-latest
