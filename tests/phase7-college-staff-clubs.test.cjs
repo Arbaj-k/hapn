@@ -21,6 +21,8 @@ assert.match(migration, /user_id = \(select auth\.uid\(\)\)/);
 assert.match(migration, /unique \(college_id, slug\)/);
 assert.match(migration, /unique \(club_id, user_id\)/);
 assert.match(migration, /admin_audit_log/);
+assert.match(migration, /audit_phase7_club_membership_change/);
+assert.match(migration, /club_memberships_phase7_audit/);
 assert.doesNotMatch(migration, /grant .* on public\.(college_staff|college_staff_invitations) to anon/);
 assert.match(plan, /No production database writes\/migrations/);
 console.log('Phase 7 staff and Clubs schema security smoke checks passed.');
