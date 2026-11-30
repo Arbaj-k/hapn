@@ -116,7 +116,7 @@ async function loadSystemHealth(){
  try{
   const result=await callApi({action:'health_check'});
   $('health-api-status').textContent=result.checks?.api==='ok'?'Healthy':'Unknown';
-  $('health-db-status').textContent=result.checks?.database==='ok'?'Healthy':'Unknown';
+  $('health-db-status').textContent=result.checks?.database==='ok'?'Healthy':result.checks?.database==='degraded'?'Degraded':'Unknown';
   $('health-session-status').textContent=result.checks?.session==='ok'?'Valid':'Unknown';
   $('health-events-status').textContent=result.checks?.events==='ok'?'Healthy':'Unavailable';
   $('health-audit-status').textContent=result.checks?.audit==='ok'?'Healthy':'Unavailable';
