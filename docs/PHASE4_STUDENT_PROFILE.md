@@ -33,11 +33,13 @@ If no email sender is configured, the email verification action returns a clear 
 
 1. Keep email confirmation enabled for the primary Hapn account.
 2. Add the following exact redirect URLs to the Auth redirect allowlist:
-   - `https://hapn.info/auth/callback/`
-   - `https://www.hapn.info/auth/callback/`
+   - `https://hapn.info/auth/callback/?*`
+   - `https://www.hapn.info/auth/callback/?*`
    - `https://hapn.info/verify-college-email/`
    - `https://www.hapn.info/verify-college-email/`
 3. Keep the existing Google OAuth provider configuration. The new login page uses the same Supabase Auth identity.
+4. Because the callback preserves a safe `next` or `flow` query parameter, use the query-aware callback patterns above. Supabase matches redirect URLs against the configured allowlist; an exact path without the query pattern may fall back to the Site URL.
+5. If custom confirmation/recovery email templates construct redirect links themselves, ensure they use `{{ .RedirectTo }}` where appropriate rather than hard-coding `{{ .SiteURL }}`.
 4. Ensure the `public` schema is enabled in the Data API. The `public_profiles` view is a deliberate public projection; do not grant public access to the base `profiles` table.
 
 ## Activation order (not performed by this PR)
