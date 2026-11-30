@@ -9,7 +9,7 @@ firebase.initializeApp({
   projectId: "hapn-36557",
   storageBucket: "hapn-36557.firebasestorage.app",
   messagingSenderId: "361525231901",
-  appId: "1:361525231079:web:1a035182e1d2e0c6c721f4"
+  appId: "1:361525231901:web:1a035182e1d2e0c6c721f4"
 });
 
 const messaging = firebase.messaging();
