@@ -19,7 +19,7 @@ const server = http.createServer((req, res) => {
 
 function mockInit(profileResult, factorStatus = 'verified', initiallySignedIn = true, factorIds = ['factor-1'], staffContext = false) {
   return `(() => {
-    let aal = 'aal1';
+    let aal = localStorage.getItem('hapn-browser-test-aal') || 'aal1';
     if (${initiallySignedIn}) localStorage.setItem('hapn-browser-test-auth', '1');
     let signedIn = localStorage.getItem('hapn-browser-test-auth') === '1';
     const user = { id: 'browser-test-user', email: 'admin@example.test' };
@@ -48,7 +48,7 @@ function mockInit(profileResult, factorStatus = 'verified', initiallySignedIn = 
           getAuthenticatorAssuranceLevel: async () => ({data:{currentLevel:aal,nextLevel:aal},error:null}),
           listFactors: async () => ({data:{totp:factorIds.map((id,index)=>({id,status:factorStatus,friendly_name:'Device '+(index+1)}))},error:null}),
           challenge: async ({factorId}) => { window.__mfaChallenges.push(factorId); return {data:{id:'challenge-'+factorId},error:null}; },
-          verify: async () => { aal='aal2'; return {data:{},error:null}; },
+          verify: async () => { aal='aal2'; localStorage.setItem('hapn-browser-test-aal','aal2'); return {data:{},error:null}; },
           enroll: async () => ({data:{id:'factor-new',totp:{qr_code:'data:image/png;base64,AA==',secret:'TESTSECRET'}},error:null})
         }
       }
