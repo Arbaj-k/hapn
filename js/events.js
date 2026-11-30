@@ -349,16 +349,33 @@
         renderHomeCalendar(); renderList(); renderNextUp();
       });
 
-      const request = publicDb.from('events')
-        .select(LIST_COLUMNS)
-        .order('date', { ascending: true })
-        .order('time', { ascending: true });
+      // Production may still be on the pre-Phase 8 schema while optional
+      // registration columns are awaiting the approved migration. Do not let
+      // those missing columns blank the entire public events listing.
+      const legacyListColumns = 'id,title,poster_url,date,time,end_date,end_time,venue,category,short_description,registration_deadline,registration_link,is_featured,is_pinned,college_id,visibility_scope';
+      const loadEvents = async () => {
+        let result = await publicDb.from('events')
+          .select(LIST_COLUMNS)
+          .order('date', { ascending: true })
+          .order('time', { ascending: true });
+        const missingOptionalRegistrationColumn = result.error &&
+          (result.error.code === '42703' || result.error.code === 'PGRST204' || result.error.code === 'PGRST200') &&
+          /registration_mode|registration_capacity|internal_registration_deadline/i.test(result.error.message || '');
+        if (missingOptionalRegistrationColumn) {
+          console.warn('Hapn events: using compatible legacy registration fields until Phase 8 schema is activated.');
+          result = await publicDb.from('events')
+            .select(legacyListColumns)
+            .order('date', { ascending: true })
+            .order('time', { ascending: true });
+        }
+        return result;
+      };
 
       const timeout = new Promise((_, reject) =>
         setTimeout(() => reject(new Error('Events request timed out')), 10000)
       );
 
-      const { data, error } = await Promise.race([request, timeout]);
+      const { data, error } = await Promise.race([loadEvents(), timeout]);
       if (error) throw error;
 
       state.events = data || [];
