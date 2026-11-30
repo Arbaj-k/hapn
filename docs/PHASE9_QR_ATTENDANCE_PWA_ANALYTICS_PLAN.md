@@ -1,13 +1,11 @@
 # Phase 9 — QR Attendance, PWA & Analytics
 
-Status: core implementation committed on an isolated stacked branch; CI validation is in progress. No production schema, data, or deployment changes.
+Status: implementation and CI validation passed on 2026-12-01. No production schema, data, Edge Function, Cloudflare, or deployment changes.
 
 ## Branching and dependency
-- Branch: `phase9-qr-attendance-pwa-analytics`
-- Stacked on Phase 8 head `396a93c2822cb10b04f8b1205ee144219b5fc177`.
-- Phase 7 PR #166 and Phase 8 PR #167 remain open; merge order must be Phase 7, Phase 8, then Phase 9.
-- Phase 8 latest workflow run `46473050862` completed successfully.
-- No production migrations, deployments, data writes, or merges.
+- Phase 7 PR #186, Phase 8 PR #189 and Phase 9 PR #193 are merged in dependency order.
+- Latest Phase 9 CI run `46498703272` passed all five jobs.
+- No production migrations, data writes, Edge Function deployment, Cloudflare change, or manual site deployment has been performed.
 
 ## Repository audit
 - Existing PWA shell is `manifest.webmanifest` and `sw.js` (cache shell v4); service worker currently caches navigation and static assets but has no install/update UX or explicit safe offline policy for dynamic pages.
@@ -80,8 +78,7 @@ Status: core implementation committed on an isolated stacked branch; CI validati
 - Added service-worker update prompt and centralized public-page PWA install/update script loading.
 - Added static security tests, PostgreSQL QR attendance runtime tests, and Chromium PWA/student check-in browser tests; CI workflow includes Phase 9.
 
-## Remaining validation before review-ready
+## Validation status
 
-- Confirm the latest Phase 9 CI head is green, including the existing Supabase Auth MFA regression job.
-- PostgreSQL runtime, static security, PWA browser, student check-in browser, and College Admin QR controls browser checks have passed on the latest validated commit.
+- Static security, PostgreSQL runtime, PWA browser, student check-in browser, College Admin QR controls browser, Edge Function typecheck, and Supabase Auth MFA regression all passed in run `46498703272`.
 - No production migration, Edge Function deployment, secrets/Cloudflare changes, merge, or deployment has been performed.

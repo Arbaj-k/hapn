@@ -77,7 +77,23 @@ jobs:
           set -euo pipefail
           rm -rf _site
           mkdir -p _site
-          rsync -a --exclude=".git/" --exclude=".github/" --exclude="_site/" ./ _site/
+          rsync -a \
+            --exclude=".git/" \
+            --exclude=".github/" \
+            --exclude="_site/" \
+            --exclude=".env" \
+            --exclude=".env.*" \
+            --exclude=".gitignore" \
+            --exclude="README.md" \
+            --exclude="docs/" \
+            --exclude="tests/" \
+            --exclude="supabase/" \
+            --exclude="cloudflare/" \
+            --exclude="build-config.js" \
+            --exclude="generate-sitemap.js" \
+            --exclude="netlify.toml" \
+            --exclude="wrangler.toml" \
+            ./ _site/
           test -f sitemap.xml
           sitemap_event_count=$(grep -Ec '<loc>https://hapn.info/event/[^<]+/</loc>' sitemap.xml || true)
           echo "Sitemap event URLs: $sitemap_event_count"
@@ -102,7 +118,7 @@ jobs:
           path: _site
 
   deploy:
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
