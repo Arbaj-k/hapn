@@ -42,9 +42,17 @@
     }
     const { data: profile, error: profileError } = await sb.from('profiles')
       .select('role,is_active,college_id').eq('user_id', userData.user.id).maybeSingle();
-    if (profileError || !profile || profile.is_active !== true ||
-        !['super_admin', 'college_admin'].includes(profile.role) ||
-        (profile.role === 'college_admin' && !profile.college_id)) {
+    if (profileError) throw profileError;
+    let isAdminAccount = !!profile && profile.is_active === true &&
+      ['super_admin', 'college_admin'].includes(profile.role) &&
+      (profile.role !== 'college_admin' || !!profile.college_id);
+    if (!profile) {
+      const { data: legacyAdmin, error: legacyError } = await sb.from('admins')
+        .select('user_id,role').eq('user_id', userData.user.id).eq('role', 'admin').maybeSingle();
+      if (legacyError) throw legacyError;
+      isAdminAccount = !!legacyAdmin;
+    }
+    if (!isAdminAccount) {
       await sb.auth.signOut();
       throw new Error('This account is not an active Hapn administrator.');
     }
