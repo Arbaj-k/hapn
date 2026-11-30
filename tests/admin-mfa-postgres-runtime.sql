@@ -46,6 +46,16 @@ create table public.admins (user_id uuid primary key, role text not null);
 create table public.colleges (id uuid primary key default gen_random_uuid(), name text);
 create table public.events (id uuid primary key default gen_random_uuid(), title text);
 create table public.admin_invitations (id uuid primary key default gen_random_uuid(), email text);
+create table public.admin_audit_log (
+  id bigint generated always as identity primary key,
+  actor_user_id uuid,
+  action text not null,
+  target_table text not null,
+  target_id text,
+  before_data jsonb,
+  after_data jsonb,
+  created_at timestamptz not null default now()
+);
 create table public.college_email_domains (id uuid primary key default gen_random_uuid(), domain text);
 create table public.hapn_inbox (id uuid primary key default gen_random_uuid(), message text);
 create table storage.objects (
@@ -66,6 +76,7 @@ values ('33333333-3333-4333-8333-333333333333', 'admin'),
 \i supabase/migrations/20261130000300_phase3_inactive_admin_mfa_guard.sql
 \i supabase/migrations/20261130000400_phase3_admin_session_revocation.sql
 \i supabase/migrations/20261130000500_phase3_edge_live_session_guard.sql
+\i supabase/migrations/20261130240000_phase6_super_admin_controls.sql
 
 -- Edge Function RPC is service-role-only and reflects live Auth session state.
 do $edge_session_rpc$
@@ -205,3 +216,73 @@ begin
   end if;
   raise notice 'PASS: Phase 3 MFA trigger runtime tests completed';
 end $$;
+
+
+-- Phase 6 maintenance mode is callable only by an active Super Admin at AAL2
+-- with a live Auth session. Its state changes create a privacy-safe audit row.
+select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', false);
+select set_config('request.jwt.claims', '{"sub":"11111111-1111-4111-8111-111111111111","aal":"aal1","session_id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"}', false);
+do $phase6_aal1$
+begin
+  begin
+    perform public.set_platform_maintenance_mode(true);
+    raise exception 'FAIL: AAL1 Super Admin changed maintenance mode';
+  exception when insufficient_privilege then
+    raise notice 'PASS: AAL1 maintenance-mode change rejected';
+  end;
+end
+$phase6_aal1$;
+
+select set_config('request.jwt.claims', '{"sub":"11111111-1111-4111-8111-111111111111","aal":"aal2","session_id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"}', false);
+select public.set_platform_maintenance_mode(true);
+do $phase6_success$
+begin
+  if public.get_platform_maintenance_mode() is not true then
+    raise exception 'FAIL: maintenance mode did not persist';
+  end if;
+  if not exists (
+    select 1 from public.admin_audit_log
+    where actor_user_id='11111111-1111-4111-8111-111111111111'
+      and action='platform_settings.maintenance_mode_changed'
+      and target_table='platform_settings'
+      and after_data->>'enabled'='true'
+  ) then
+    raise exception 'FAIL: maintenance mode was not audited with its actor';
+  end if;
+  if has_table_privilege('authenticated','public.platform_settings','SELECT')
+     or has_table_privilege('authenticated','public.platform_settings','INSERT')
+     or has_table_privilege('anon','public.platform_settings','SELECT')
+     or has_function_privilege('anon','public.set_platform_maintenance_mode(boolean)','EXECUTE')
+     or not has_function_privilege('authenticated','public.set_platform_maintenance_mode(boolean)','EXECUTE') then
+    raise exception 'FAIL: platform settings table/function grants are not restricted';
+  end if;
+  raise notice 'PASS: AAL2 maintenance-mode write, actor audit, and grants';
+end
+$phase6_success$;
+
+select set_config('request.jwt.claim.sub', '22222222-2222-4222-8222-222222222222', false);
+select set_config('request.jwt.claims', '{"sub":"22222222-2222-4222-8222-222222222222","aal":"aal2","session_id":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"}', false);
+do $phase6_college_admin$
+begin
+  begin
+    perform public.set_platform_maintenance_mode(false);
+    raise exception 'FAIL: College Admin changed maintenance mode';
+  exception when insufficient_privilege then
+    raise notice 'PASS: College Admin maintenance-mode change rejected';
+  end;
+end
+$phase6_college_admin$;
+
+select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', false);
+delete from auth.sessions where id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+select set_config('request.jwt.claims', '{"sub":"11111111-1111-4111-8111-111111111111","aal":"aal2","session_id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"}', false);
+do $phase6_revoked$
+begin
+  begin
+    perform public.set_platform_maintenance_mode(false);
+    raise exception 'FAIL: revoked Super Admin session changed maintenance mode';
+  exception when insufficient_privilege then
+    raise notice 'PASS: revoked Super Admin session denied maintenance-mode change';
+  end;
+end
+$phase6_revoked$;
