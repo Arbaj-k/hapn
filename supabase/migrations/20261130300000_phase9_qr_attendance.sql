@@ -116,6 +116,22 @@ begin
 end
 $function$;
 
+create or replace function public.college_event_attendance_session_status(p_event_id uuid)
+returns table(session_id uuid,opened_at timestamptz)
+language plpgsql stable security definer set search_path=''
+as $function$
+begin
+  if not public.phase9_is_live_college_admin(p_event_id) then
+    raise exception 'Live AAL2 College Admin access for this event is required' using errcode='42501';
+  end if;
+  return query
+    select s.id,s.opened_at from public.event_attendance_sessions s
+    where s.event_id=p_event_id and s.status='open'
+      and s.college_id=(select p.college_id from public.profiles p where p.user_id=(select auth.uid()))
+    limit 1;
+end
+$function$;
+
 create or replace function public.issue_event_attendance_qr(p_event_id uuid)
 returns table(qr_token text,expires_at timestamptz)
 language plpgsql security definer set search_path=''
@@ -304,6 +320,7 @@ revoke all on function public.phase9_is_live_college_admin(uuid) from public,ano
 revoke all on function public.phase9_prevent_cancel_after_checkin() from public,anon,authenticated;
 revoke all on function public.open_event_attendance(uuid) from public,anon;
 revoke all on function public.close_event_attendance(uuid) from public,anon;
+revoke all on function public.college_event_attendance_session_status(uuid) from public,anon;
 revoke all on function public.issue_event_attendance_qr(uuid) from public,anon;
 revoke all on function public.check_in_event_with_qr(text) from public,anon;
 revoke all on function public.my_event_attendance() from public,anon;
@@ -312,6 +329,7 @@ revoke all on function public.college_event_attendance_summary(uuid) from public
 revoke all on function public.super_admin_attendance_analytics() from public,anon;
 grant execute on function public.open_event_attendance(uuid) to authenticated;
 grant execute on function public.close_event_attendance(uuid) to authenticated;
+grant execute on function public.college_event_attendance_session_status(uuid) to authenticated;
 grant execute on function public.issue_event_attendance_qr(uuid) to authenticated;
 grant execute on function public.check_in_event_with_qr(text) to authenticated;
 grant execute on function public.my_event_attendance() to authenticated;
