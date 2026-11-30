@@ -77,14 +77,23 @@ $function$;
 create or replace function public.open_event_attendance(p_event_id uuid)
 returns uuid language plpgsql security definer set search_path=''
 as $function$
-declare v_college uuid; v_session uuid;
+declare v_college uuid; v_session uuid; v_event record; v_start timestamptz; v_end timestamptz;
 begin
   if not public.phase9_is_live_college_admin(p_event_id) then
     raise exception 'Live AAL2 College Admin access for this event is required' using errcode='42501';
   end if;
-  select e.college_id into v_college from public.events e
+  select e.college_id,e."date",e."time",e.end_date,e.end_time into v_event from public.events e
     where e.id=p_event_id and e.is_published is true and e.registration_mode='internal';
-  if v_college is null then raise exception 'Published Hapn-registration event not found' using errcode='P0002'; end if;
+  if not found or v_event.college_id is null or v_event."date" is null then
+    raise exception 'Published Hapn-registration event with a start date not found' using errcode='P0002';
+  end if;
+  v_college:=v_event.college_id;
+  v_start:=(v_event."date"::timestamp+coalesce(v_event."time",time '00:00')) at time zone 'Asia/Kolkata';
+  v_end:=(coalesce(v_event.end_date,v_event."date")::timestamp+
+    coalesce(v_event.end_time,time '23:59')) at time zone 'Asia/Kolkata';
+  if pg_catalog.now()<v_start-interval '2 hours' or pg_catalog.now()>v_end+interval '12 hours' then
+    raise exception 'Attendance can only open within the event check-in window' using errcode='22023';
+  end if;
 
   insert into public.event_attendance_sessions(event_id,college_id,opened_by)
     values(p_event_id,v_college,(select auth.uid()))
