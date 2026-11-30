@@ -650,6 +650,27 @@ alter table public.college_verification_tokens enable row level security;
 revoke all on public.college_verification_tokens from public, anon, authenticated;
 grant all on public.college_verification_tokens to service_role;
 
+create or replace function public.expire_college_verification_tokens_on_college_change()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+begin
+  if new.college_id is distinct from old.college_id then
+    update public.college_verification_tokens
+      set consumed_at=pg_catalog.now()
+    where user_id=old.user_id and consumed_at is null;
+  end if;
+  return new;
+end
+$function$;
+revoke all on function public.expire_college_verification_tokens_on_college_change() from public, anon, authenticated;
+drop trigger if exists profiles_expire_college_verification_tokens on public.profiles;
+create trigger profiles_expire_college_verification_tokens
+  after update of college_id on public.profiles
+  for each row execute function public.expire_college_verification_tokens_on_college_change();
+
 create or replace function public.complete_college_email_verification(p_token_hash text)
 returns jsonb
 language plpgsql
