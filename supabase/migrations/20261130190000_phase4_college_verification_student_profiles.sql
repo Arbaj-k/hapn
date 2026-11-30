@@ -207,7 +207,7 @@ begin
 
   if exists (
     select 1 from public.profiles p
-    where p.user_id = new.id and p.role <> 'student'
+    where p.user_id = new.id and (p.role <> 'student' or p.is_active is not true)
   ) or exists (
     select 1 from public.admin_invitations i
     where lower(i.email) = lower(new.email)
