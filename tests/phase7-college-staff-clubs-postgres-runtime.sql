@@ -184,7 +184,7 @@ do $admin_membership_audit$ begin
  if has_table_privilege('authenticated','public.college_staff','SELECT') then
   raise exception 'FAIL: direct staff membership table access unexpectedly granted';
  end if;
-end $$;
+end $admin_membership_audit$;
 reset role;
 
 \echo 'PASS: Phase 7 Clubs RLS, tenant isolation, membership lifecycle and audit runtime checks'
