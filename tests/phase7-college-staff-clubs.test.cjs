@@ -36,6 +36,8 @@ assert.match(migration, /club_memberships_phase7_audit/);
 assert.match(migration, /guard_phase7_club_identity/);
 assert.match(migration, /c\.college_id = public\.current_college_id\(\)/);
 assert.match(verifiedClubMigration, /college_email_verified is true/);
+assert.match(verifiedClubMigration, /security definer/);
+assert.match(verifiedClubMigration, /is_verified_student_for_college/);
 assert.match(verifiedClubMigration, /p\.role = 'student'/);
 assert.match(verifiedClubMigration, /p\.is_active is true/);
 const runtime = fs.readFileSync(path.join(root, 'tests/phase7-college-staff-clubs-postgres-runtime.sql'), 'utf8');
