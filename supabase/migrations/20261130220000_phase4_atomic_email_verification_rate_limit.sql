@@ -65,7 +65,81 @@ declare
   v_name text;
 begin
   if p_token_hash is null or pg_catalog.length(p_token_hash) <> 64
-     or p_token_hash !~ '^[0-9a-f]{64}' or p_user_id is null then
+     or p_token_hash !~ '^[0-9a-f]{64} or p_user_id is null then
+    raise exception 'Invalid or expired verification link' using errcode='22023';
+  end if;
+
+  select * into v_token
+  from public.college_verification_tokens
+  where token_hash=p_token_hash and user_id=p_user_id
+    and consumed_at is null and expires_at>pg_catalog.now();
+  if not found then
+    raise exception 'This verification link is invalid, expired, or already used';
+  end if;
+
+  -- Keep lock order consistent with token issuance and college switching:
+  -- advisory lock, student profile row, then token row.
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_user_id::text,0));
+  select p.full_name into v_name
+  from public.profiles p
+  where p.user_id=p_user_id and p.role='student' and p.is_active=true
+    and p.college_id=v_token.college_id
+  for update;
+  if not found then
+    raise exception 'Your selected college changed. Request a new verification link.';
+  end if;
+
+  select * into v_token
+  from public.college_verification_tokens
+  where token_hash=p_token_hash and user_id=p_user_id
+    and consumed_at is null and expires_at>pg_catalog.now()
+  for update;
+  if not found then
+    raise exception 'This verification link is invalid, expired, or already used';
+  end if;
+
+  if not exists (
+    select 1
+    from public.college_email_domains d
+    join public.colleges c on c.id=d.college_id and c.is_active=true
+    where d.college_id=v_token.college_id
+      and d.domain=lower(pg_catalog.split_part(v_token.college_email,'@',2))
+      and d.is_active=true
+  ) then
+    raise exception 'This college email domain is no longer approved';
+  end if;
+
+  update public.college_verification_tokens
+    set consumed_at=pg_catalog.now()
+  where token_hash=p_token_hash;
+
+  update public.profiles
+    set college_email=v_token.college_email,
+        college_email_verified=true,
+        verified_campus_badge=true,
+        campus_verified_at=pg_catalog.now(),
+        verification_method='email_domain'
+  where user_id=p_user_id and role='student' and is_active=true
+  returning full_name into v_name;
+
+  if not found then raise exception 'Student profile is unavailable'; end if;
+
+  insert into public.campus_members(user_id,email,college_id,full_name)
+  values (p_user_id,v_token.college_email,v_token.college_id,v_name)
+  on conflict (user_id) do update
+    set email=excluded.email,college_id=excluded.college_id,
+        full_name=coalesce(excluded.full_name,campus_members.full_name),
+        updated_at=pg_catalog.now();
+
+  return jsonb_build_object('success',true,'college_id',v_token.college_id,'return_path',v_token.return_path);
+end
+$function$;
+
+revoke all on function public.complete_college_email_verification(text,uuid) from public,anon,authenticated;
+grant execute on function public.complete_college_email_verification(text,uuid) to service_role;
+
+commit;
+ or p_user_id is null then
     raise exception 'Invalid or expired verification link' using errcode='22023';
   end if;
 
