@@ -65,6 +65,24 @@ values ('33333333-3333-4333-8333-333333333333', 'admin'),
 \i supabase/migrations/20261130000200_phase3_admin_mfa_enforcement.sql
 \i supabase/migrations/20261130000300_phase3_inactive_admin_mfa_guard.sql
 \i supabase/migrations/20261130000400_phase3_admin_session_revocation.sql
+\i supabase/migrations/20261130000500_phase3_edge_live_session_guard.sql
+
+-- Edge Function RPC is service-role-only and reflects live Auth session state.
+do $edge_session_rpc$
+begin
+  if public.is_live_auth_session('11111111-1111-4111-8111-111111111111', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa') is not true then
+    raise exception 'FAIL: live session RPC rejected an existing session';
+  end if;
+  if public.is_live_auth_session('22222222-2222-4222-8222-222222222222', 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee') is not false then
+    raise exception 'FAIL: live session RPC accepted a missing session';
+  end if;
+  if has_function_privilege('anon', 'public.is_live_auth_session(uuid,uuid)', 'EXECUTE')
+     or has_function_privilege('authenticated', 'public.is_live_auth_session(uuid,uuid)', 'EXECUTE')
+     or not has_function_privilege('service_role', 'public.is_live_auth_session(uuid,uuid)', 'EXECUTE') then
+    raise exception 'FAIL: live session RPC grants are not restricted to service_role';
+  end if;
+  raise notice 'PASS: Edge live-session RPC and grants';
+end $edge_session_rpc$;
 
 -- Active Super Admin: AAL1 must be rejected.
 select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', false);

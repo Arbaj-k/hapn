@@ -172,6 +172,13 @@ Deno.serve(async (req: Request) => {
       return respond({ error: "Two-step verification is required for administrator notifications" }, 403);
     }
 
+    const sessionId = String(claimsData?.claims?.session_id || "");
+    const { data: liveSession, error: liveSessionError } = await adminClient.rpc("is_live_auth_session", {
+      p_user_id: userId, p_session_id: sessionId,
+    });
+    if (liveSessionError) throw new Error("admin_session_validation_failed");
+    if (liveSession !== true) return respond({ error: "Administrator session is no longer active. Sign in again." }, 401);
+
     const { data: profile, error: profileError } = await adminClient.from("profiles")
       .select("role,is_active,college_id").eq("user_id", userId).maybeSingle();
     if (profileError) throw new Error("admin_lookup_failed");

@@ -7,3 +7,5 @@ routes = [
   { pattern = "hapn.info/*", zone_name = "hapn.info" },
   { pattern = "www.hapn.info/*", zone_name = "hapn.info" }
 ]
+
+[previews]
