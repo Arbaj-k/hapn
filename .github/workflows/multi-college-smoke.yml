@@ -72,7 +72,9 @@ jobs:
       - name: Apply Phase 3 migration and test AAL1/AAL2 role behavior
         env:
           PGPASSWORD: postgres
-        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f tests/admin-mfa-postgres-runtime.sql
+        run: |
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f tests/admin-mfa-postgres-runtime.sql
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f tests/chat-moderation-postgres-runtime.sql
 
   supabase-auth-mfa-runtime:
     runs-on: ubuntu-latest
