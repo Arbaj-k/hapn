@@ -93,7 +93,7 @@ The following was checked using read-only catalog queries.
 - Core `events`, `fests`, `profiles`, `event_submissions`, Campus Board and anonymous/private chat tables.
 - `events` already has `end_date`, `end_time`, `is_featured`, `is_pinned`, `college_id`, and `visibility_scope`.
 - `fests` already has `activities`, `registration_link`, `carousel_order`, and `college_id`.
-- `event_submissions` already has `college_id`; current RLS includes College Admin college-scoped review/update and Super Admin review.
+- `event_submissions` already has `college_id`; current RLS includes public INSERT, College Admin college-scoped read/update, and Super Admin review. Read-only catalog inspection found no rate-limit trigger/function or normalized-email/time index; the table currently has 2 rows. The College Admin UPDATE/DELETE review path also has no AAL2/live-session trigger.
 - `campus_push_deliveries` exists and its table ACL is limited to the owner and `service_role`.
 - `hapn_inbox` exists. Its current browser table ACL is read-only; the public submission RPC exists.
 - The inspected SECURITY DEFINER trigger functions `campus_connect_request_notify_owner()`, `hapn_clear_private_chat_on_end()`, and `hapn_delete_old_group_messages()` have an empty search_path.
@@ -134,7 +134,8 @@ These are important blockers, not cosmetic differences:
 - `20261010_all_event_fields_optional.sql` and `20261010_optional_event_date_time.sql` — compare nullability and constraints on both `events` and `event_submissions`.
 - `20261021_create_fests.sql` — `fests` exists with the expected later columns; original creation migration name is not recorded.
 - `20261020_admin_mfa_hardening.sql` — its legacy `is_admin_mfa()` helper is absent. Do not apply it blindly; the newer profiles/AAL2/live-session design supersedes this model.
-- `20261020_event_submission_rate_limit.sql` — `limit_event_submission_rate()` is absent. The event-submission throttle needs a deliberate forward-port/review; Hapn Inbox rate limits are not equivalent.
+- `20261020_event_submission_rate_limit.sql` — `limit_event_submission_rate()` is absent. A reviewed forward-port is now proposed in draft PR #172 as `20261201100000_phase_event_submission_rate_limit.sql`: 3 per normalized email per rolling hour, serialized with an advisory transaction lock. It is not applied to production.
+- `20261201110000_phase3_event_submission_review_mfa_guard.sql` (draft PR #172) adds AAL2/live-session triggers for event-submission UPDATE/DELETE only. It depends on the Phase 3 helper functions; public/anonymous INSERT remains outside those admin triggers. It is not applied to production.
 
 ### Old hardening files with live effects already supplied by newer production migrations
 
@@ -201,7 +202,7 @@ Only after every file and every hosted history row has one of these outcomes sho
    - protect chat matchmaking queue TRUNCATE and add the conversation FK after previewing stale queue rows;
    - harden the new moderation audit against account-deletion FK updates and TRUNCATE;
    - preserve the no-global-raw-chat-access policy model.
-4. Decide whether the missing legacy event-submission rate limiter is still required and, if so, port it into the current event-submission flow rather than reviving the old `admins`/MFA assumptions.
+4. Completed in draft PR #172: forward-port the missing event-submission rate limiter and add the Phase 3 AAL2/live-session review guard. Keep both unmerged/unapplied until CI passes and the Phase 3 dependency order is reviewed.
 5. Reconcile the older local migration files and duplicate production history row without altering production history until the complete evidence table is reviewed.
 6. Run the CLI migration inventory and `db push --dry-run` from a trusted local checkout linked to the exact Hapn project. Inspect the entire proposed list and stop if any unrelated or out-of-order migration appears.
 7. Only after a separate explicit production approval: take/verify backup readiness, apply the reviewed migrations in dependency order, then deploy required Edge Functions and verify live flows with test accounts.
