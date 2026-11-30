@@ -144,6 +144,11 @@ begin
   if has_table_privilege('authenticated','public.college_verification_requests','SELECT') then
     raise exception 'Verification queue is directly readable by authenticated users';
   end if;
+  if has_table_privilege('authenticated','public.campus_members','UPDATE')
+     or has_table_privilege('authenticated','public.campus_members','INSERT')
+     or has_table_privilege('authenticated','public.campus_members','DELETE') then
+    raise exception 'Authenticated users can directly mutate campus membership';
+  end if;
 end
 $test$;
 
@@ -249,6 +254,22 @@ begin
   ) then raise exception 'Manual approval did not activate the campus badge'; end if;
   if not exists(select 1 from public.campus_members where user_id='20000000-0000-4000-8000-000000000003') then
     raise exception 'Manual approval did not create Campus Board membership';
+  end if;
+end
+$test$;
+
+-- The Campus Board profile RPC updates the centralized profiles row, then the
+-- trigger synchronizes the membership projection without exposing direct writes.
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000003',false);
+select set_config('request.jwt.claims','{"aal":"aal1","is_anonymous":false}',false);
+select public.update_campus_member_profile('Manual Updated','2nd Year','1234567890');
+do $test$
+begin
+  if not exists(select 1 from public.profiles where user_id='20000000-0000-4000-8000-000000000003' and full_name='Manual Updated') then
+    raise exception 'Campus Board profile update did not update the centralized profile';
+  end if;
+  if not exists(select 1 from public.campus_members where user_id='20000000-0000-4000-8000-000000000003' and full_name='Manual Updated' and academic_year='2nd Year') then
+    raise exception 'Campus membership projection was not synchronized';
   end if;
 end
 $test$;
