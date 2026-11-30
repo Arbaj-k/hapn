@@ -34,7 +34,7 @@ jobs:
           node --check js/anonymous-chat-v3.js
       - name: Run multi-college security smoke checks
         run: node tests/multi-college-smoke.cjs
-      - name: Run Anonchat header and legacy UI regression checks
+      - name: Run Anonchat header and responsive navigation regression checks
         run: node tests/anonchat-header-ui.test.cjs
       - name: Run Phase 4 student profile and college verification checks
         run: node tests/phase4-college-verification.test.cjs
