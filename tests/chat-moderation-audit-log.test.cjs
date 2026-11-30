@@ -13,7 +13,7 @@ assert.match(sql,/using \(public\.is_chat_moderator\(\)\)/i);
 assert.match(sql,/actor_id uuid,/i);
 assert.match(sql,/actor_role text not null default 'unknown'/i);
 assert.match(sql,/conversation_id uuid/i);
-assert.doesNotMatch(sql,/actor_id uuid references auth\\.users/i);
+assert.ok(!sql.includes('actor_id uuid references auth.users'));
 assert.match(sql,/security definer[\s\S]*?set search_path = ''/i);
 for(const name of ['chat_reports','chat_private_reports','chat_messages','chat_private_messages']){
  assert.match(sql,new RegExp('on public\\.'+name+'[\\s\\S]*?execute function public\\.hapn_audit_chat_', 'i'));
