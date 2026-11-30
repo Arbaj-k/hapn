@@ -127,9 +127,26 @@ Deno.serve(async (req: Request) => {
     if (profileErr) return fail("admin_profile_lookup_failed");
     if (profile?.role !== "super_admin" || profile?.is_active !== true) return json({ error: "Super Admin access required" }, 403);
     if (body.action === "health_check") {
-      const { error: databaseError } = await admin.from("colleges").select("id", { head: true, count: "exact" });
-      if (databaseError) return fail("database_health_check_failed");
-      return json({ ok: true, checks: { api: "ok", database: "ok", session: "ok" } });
+      const probes = await Promise.all([
+        admin.from("colleges").select("id", { head: true, count: "exact" }),
+        admin.from("profiles").select("user_id", { head: true, count: "exact" }),
+        admin.from("events").select("id", { head: true, count: "exact" }),
+        admin.from("admin_audit_log").select("id", { head: true, count: "exact" })
+      ]);
+      const [collegesProbe, profilesProbe, eventsProbe, auditProbe] = probes;
+      const coreOk = !collegesProbe.error && !profilesProbe.error && !eventsProbe.error;
+      return json({
+        ok: true,
+        checks: {
+          api: "ok",
+          database: coreOk ? "ok" : "degraded",
+          session: "ok",
+          colleges: collegesProbe.error ? "unavailable" : "ok",
+          profiles: profilesProbe.error ? "unavailable" : "ok",
+          events: eventsProbe.error ? "unavailable" : "ok",
+          audit: auditProbe.error ? "unavailable" : "ok"
+        }
+      });
     }
     if (body.action === "invite_college_admin") {
       const email = String(body.email ?? "").trim().toLowerCase(), collegeId = String(body.college_id ?? ""), fullName = String(body.full_name ?? "").trim().slice(0, 80);
