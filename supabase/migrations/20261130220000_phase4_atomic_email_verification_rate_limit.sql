@@ -65,7 +65,7 @@ declare
   v_name text;
 begin
   if p_token_hash is null or pg_catalog.length(p_token_hash) <> 64
-     or p_token_hash !~ '^[0-9a-f]{64}' or p_user_id is null then
+     or p_token_hash !~ '^[0-9a-f]{64}$' or p_user_id is null then
     raise exception 'Invalid or expired verification link' using errcode='22023';
   end if;
 

@@ -81,6 +81,7 @@ assert.match(verification, /issued !== true/);
 assert.match(verification, /serializes issuance per student/);
 assert.match(verification, /college_email_verified/);
 assert.match(atomicIssuance, /pg_advisory_xact_lock/);
+assert.ok(atomicIssuance.includes("p_token_hash !~ '^[0-9a-f]{64}$'"), 'Verification token hashes must be exactly 64 lowercase hex characters');
 assert.match(atomicIssuance, /for update of p/);
 assert.match(atomicIssuance, /p\.college_id=v_token\.college_id/);
 assert.match(atomicIssuance, /Your selected college changed/);
