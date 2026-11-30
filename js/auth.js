@@ -150,6 +150,17 @@
       return null;
     }
 
+    const { data: assurance, error: assuranceError } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (assuranceError) {
+      gateMessage('<div class="card" role="alert"><h1>Security verification unavailable</h1><p>Please reload and try again.</p></div>');
+      return null;
+    }
+    if (assurance.currentLevel !== 'aal2') {
+      const next = location.pathname + location.search + location.hash;
+      location.replace('/admin/mfa.html?next=' + encodeURIComponent(next));
+      return null;
+    }
+
     const gate = document.getElementById('gate');
     const content = document.getElementById('admin-content');
     if (gate) gate.hidden = true;
@@ -226,6 +237,16 @@
           return;
         }
 
+        const { data: assurance, error: assuranceError } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+        if (assuranceError) {
+          await signOut();
+          CE.showNotice(msg, 'We could not verify your two-step security status. Please try again.');
+          return;
+        }
+        if (assurance.currentLevel !== 'aal2') {
+          location.replace('/admin/mfa.html?next=' + encodeURIComponent('/admin/dashboard.html'));
+          return;
+        }
         location.href = 'dashboard.html';
       } finally {
         btn.disabled = false;

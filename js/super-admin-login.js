@@ -56,6 +56,12 @@
     .then(async ({ data, error }) => {
       if (error) throw error;
       if (data?.session?.user?.id && await getActiveSuperAdmin(data.session.user.id)) {
+        const { data: assurance, error: assuranceError } = await window.sb.auth.mfa.getAuthenticatorAssuranceLevel();
+        if (assuranceError) throw assuranceError;
+        if (assurance.currentLevel !== 'aal2') {
+          location.replace('/admin/mfa.html?next=' + encodeURIComponent('/admin/super-admin.html'));
+          return;
+        }
         location.replace('/admin/super-admin.html');
       }
     })
@@ -100,6 +106,12 @@
         throw new Error('Access denied. This account is not an active Super Admin.');
       }
 
+      const { data: assurance, error: assuranceError } = await window.sb.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (assuranceError) throw assuranceError;
+      if (assurance.currentLevel !== 'aal2') {
+        location.replace('/admin/mfa.html?next=' + encodeURIComponent('/admin/super-admin.html'));
+        return;
+      }
       location.replace('/admin/super-admin.html');
     } catch (error) {
       show(error?.message || 'We could not sign you in. Please try again.');

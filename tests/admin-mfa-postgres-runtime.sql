@@ -1,0 +1,131 @@
+\set ON_ERROR_STOP on
+
+-- Minimal Supabase-compatible PostgreSQL fixture for Phase 3 MFA trigger runtime tests.
+do $roles$ begin
+  if not exists (select 1 from pg_roles where rolname = 'anon') then create role anon nologin; end if;
+  if not exists (select 1 from pg_roles where rolname = 'authenticated') then create role authenticated nologin; end if;
+  if not exists (select 1 from pg_roles where rolname = 'service_role') then create role service_role nologin bypassrls; end if;
+end $roles$;
+
+create schema auth;
+create schema storage;
+
+create function auth.uid()
+returns uuid
+language sql stable
+as $$
+  select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
+$$;
+
+create function auth.jwt()
+returns jsonb
+language sql stable
+as $$
+  select coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb, '{}'::jsonb)
+$$;
+
+create table public.profiles (
+  user_id uuid primary key,
+  role text not null,
+  is_active boolean not null default true,
+  college_id uuid
+);
+create table public.admins (user_id uuid primary key, role text not null);
+create table public.colleges (id uuid primary key default gen_random_uuid(), name text);
+create table public.events (id uuid primary key default gen_random_uuid(), title text);
+create table public.admin_invitations (id uuid primary key default gen_random_uuid(), email text);
+create table public.college_email_domains (id uuid primary key default gen_random_uuid(), domain text);
+create table public.hapn_inbox (id uuid primary key default gen_random_uuid(), message text);
+create table storage.objects (
+  id uuid primary key default gen_random_uuid(),
+  bucket_id text not null,
+  name text
+);
+
+insert into public.profiles(user_id, role, is_active)
+values ('11111111-1111-4111-8111-111111111111', 'super_admin', true),
+       ('22222222-2222-4222-8222-222222222222', 'college_admin', true);
+insert into public.admins(user_id, role)
+values ('33333333-3333-4333-8333-333333333333', 'admin');
+
+\i supabase/migrations/20261130000200_phase3_admin_mfa_enforcement.sql
+
+-- Active Super Admin: AAL1 must be rejected.
+select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', false);
+select set_config('request.jwt.claims', '{"sub":"11111111-1111-4111-8111-111111111111","aal":"aal1"}', false);
+do $$
+begin
+  begin
+    insert into public.events(title) values ('must reject AAL1 admin write');
+    raise exception 'FAIL: AAL1 Super Admin event write was accepted';
+  exception when insufficient_privilege then
+    raise notice 'PASS: AAL1 Super Admin write rejected';
+  end;
+end $$;
+
+-- Active Super Admin: AAL2 must be accepted.
+select set_config('request.jwt.claims', '{"sub":"11111111-1111-4111-8111-111111111111","aal":"aal2"}', false);
+insert into public.events(title) values ('AAL2 admin write accepted');
+
+-- College Admin: AAL1 is rejected, AAL2 is accepted.
+select set_config('request.jwt.claim.sub', '22222222-2222-4222-8222-222222222222', false);
+select set_config('request.jwt.claims', '{"sub":"22222222-2222-4222-8222-222222222222","aal":"aal1"}', false);
+do $$
+begin
+  begin
+    insert into public.colleges(name) values ('blocked college');
+    raise exception 'FAIL: AAL1 College Admin write was accepted';
+  exception when insufficient_privilege then
+    raise notice 'PASS: AAL1 College Admin write rejected';
+  end;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"22222222-2222-4222-8222-222222222222","aal":"aal2"}', false);
+insert into public.admin_invitations(email) values ('aal2-admin@example.test');
+
+-- Legacy admin identity is also required to use AAL2.
+select set_config('request.jwt.claim.sub', '33333333-3333-4333-8333-333333333333', false);
+select set_config('request.jwt.claims', '{"sub":"33333333-3333-4333-8333-333333333333","aal":"aal1"}', false);
+do $$
+begin
+  begin
+    insert into public.hapn_inbox(message) values ('blocked legacy admin write');
+    raise exception 'FAIL: legacy AAL1 admin write was accepted';
+  exception when insufficient_privilege then
+    raise notice 'PASS: legacy AAL1 admin write rejected';
+  end;
+end $$;
+
+-- Ordinary student and anonymous paths are not MFA-gated by this admin-only trigger.
+select set_config('request.jwt.claim.sub', '44444444-4444-4444-8444-444444444444', false);
+select set_config('request.jwt.claims', '{"sub":"44444444-4444-4444-8444-444444444444","aal":"aal1"}', false);
+insert into public.events(title) values ('student AAL1 write is not MFA-gated');
+
+select set_config('request.jwt.claim.sub', '', false);
+select set_config('request.jwt.claims', '{}', false);
+insert into public.events(title) values ('anonymous write is not MFA-gated');
+
+-- Poster storage writes follow the same admin-only AAL2 rule.
+select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', false);
+select set_config('request.jwt.claims', '{"sub":"11111111-1111-4111-8111-111111111111","aal":"aal1"}', false);
+do $$
+begin
+  begin
+    insert into storage.objects(bucket_id, name) values ('event-posters', 'blocked.png');
+    raise exception 'FAIL: AAL1 admin poster upload was accepted';
+  exception when insufficient_privilege then
+    raise notice 'PASS: AAL1 admin poster upload rejected';
+  end;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"11111111-1111-4111-8111-111111111111","aal":"aal2"}', false);
+insert into storage.objects(bucket_id, name) values ('event-posters', 'allowed.png');
+
+do $$
+begin
+  if (select count(*) from public.events where title in ('AAL2 admin write accepted', 'student AAL1 write is not MFA-gated', 'anonymous write is not MFA-gated')) <> 3 then
+    raise exception 'FAIL: expected admin/student/anonymous event writes were not all retained';
+  end if;
+  if not exists (select 1 from storage.objects where name = 'allowed.png') then
+    raise exception 'FAIL: AAL2 poster upload did not persist';
+  end if;
+  raise notice 'PASS: Phase 3 MFA trigger runtime tests completed';
+end $$;

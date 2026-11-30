@@ -41,6 +41,15 @@ Deno.serve(async (req: Request) => {
   try { const value = await req.json(); if (!value || typeof value !== "object" || Array.isArray(value)) return json({ error: "Invalid request body" }, 400); body = value; }
   catch { return json({ error: "Invalid request body" }, 400); }
 
+  // Invitation activation is a bootstrap flow; all later platform-management
+  // actions require a verified second factor.
+  if (body.action !== "finalize_admin_activation") {
+    const { data: claimsData, error: claimsError } = await caller.auth.getClaims(authHeader.slice(7));
+    if (claimsError || claimsData?.claims?.aal !== "aal2") {
+      return json({ error: "Two-step verification is required. Sign in again and complete your authenticator check." }, 403);
+    }
+  }
+
   try {
     if (body.action === "finalize_admin_activation") {
       const email = String(userData.user.email ?? "").trim().toLowerCase();
