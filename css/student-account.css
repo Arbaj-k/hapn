@@ -1,0 +1,46 @@
+:root{--account-ink:#151515;--account-muted:#6c7078;--account-line:#e7e9ee;--account-blue:#2f45ff;--account-lime:#c8ff65}
+.account-shell{min-height:100vh;background:#f7f8fb;color:var(--account-ink);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;padding:28px 18px 56px}
+.account-top{max-width:1040px;margin:0 auto 28px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.account-brand{display:inline-flex;align-items:center;gap:9px;color:#111;text-decoration:none;font-size:24px;font-weight:850;letter-spacing:-1px}
+.account-brand img{width:34px;height:34px}
+.account-top a:not(.account-brand){color:#343a45;text-decoration:none;font-size:14px;font-weight:650}
+.account-card{width:min(100%,460px);margin:40px auto;background:#fff;border:1px solid var(--account-line);border-radius:22px;padding:30px;box-shadow:0 18px 55px rgba(20,30,60,.06)}
+.account-card.wide{width:min(100%,900px);margin:0 auto}
+.account-kicker{font-size:11px;letter-spacing:.15em;font-weight:800;color:#59606d;text-transform:uppercase}
+.account-card h1{font-size:30px;line-height:1.1;letter-spacing:-1.2px;margin:10px 0 8px}
+.account-intro{color:var(--account-muted);font-size:14px;line-height:1.6;margin:0 0 24px}
+.account-form{display:grid;gap:14px}
+.account-field{display:grid;gap:7px}
+.account-field label{font-size:13px;font-weight:700}
+.account-field input,.account-field select,.account-field textarea{width:100%;min-height:46px;border:1px solid #dfe2e8;border-radius:11px;padding:11px 13px;background:#fff;color:#171717;font:inherit;font-size:14px}
+.account-field textarea{min-height:94px;resize:vertical}
+.account-field input:focus,.account-field select:focus,.account-field textarea:focus{outline:2px solid rgba(47,69,255,.16);border-color:var(--account-blue)}
+.account-btn{min-height:48px;border:0;border-radius:11px;background:var(--account-blue);color:#fff;padding:12px 18px;font:750 14px Inter,system-ui,sans-serif;cursor:pointer}
+.account-btn:disabled{opacity:.55;cursor:wait}
+.account-btn.secondary{background:#111;color:#fff}
+.account-btn.light{background:#f0f2f6;color:#20232a}
+.account-google{width:100%;min-height:48px;background:#fff;border:1px solid #dfe2e8;border-radius:11px;font:700 14px Inter,system-ui,sans-serif;cursor:pointer}
+.account-divider{display:flex;align-items:center;gap:12px;color:#9096a1;font-size:11px;text-transform:uppercase;letter-spacing:.12em;margin:4px 0}
+.account-divider:before,.account-divider:after{content:"";height:1px;background:var(--account-line);flex:1}
+.account-links{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:13px;margin-top:18px}
+.account-links a{color:#2f45ff;font-weight:700;text-decoration:none}
+.account-notice{display:none;padding:12px 14px;border-radius:11px;font-size:13px;line-height:1.5;background:#eef2ff;color:#2436a8}
+.account-notice.show{display:block}
+.account-notice.error{background:#fff0ef;color:#a22d25}
+.account-notice.success{background:#edf9ee;color:#216b2a}
+.account-layout{display:grid;grid-template-columns:280px minmax(0,1fr);gap:20px;align-items:start}
+.account-panel{background:#fff;border:1px solid var(--account-line);border-radius:18px;padding:22px}
+.account-panel h2{font-size:17px;letter-spacing:-.3px;margin:0 0 14px}
+.account-avatar{width:92px;height:92px;border-radius:50%;object-fit:cover;background:#eef0f5;border:1px solid var(--account-line)}
+.account-avatar-wrap{display:flex;align-items:center;gap:14px;margin-bottom:20px}
+.account-avatar-wrap p{font-size:12px;color:var(--account-muted);line-height:1.5;margin:4px 0}
+.account-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.account-status{border:1px solid var(--account-line);border-radius:12px;padding:13px 14px;font-size:13px;line-height:1.5;margin:12px 0}
+.account-status strong{display:block;margin-bottom:3px}
+.account-status.verified{background:#f0faed;border-color:#d5edca}
+.account-status.pending{background:#fff8e8;border-color:#f4e4b6}
+.account-small{font-size:12px;color:var(--account-muted);line-height:1.55}
+.account-danger{color:#b42318}
+.account-actions{display:flex;gap:10px;flex-wrap:wrap}
+.account-actions>*{flex:1}
+@media(max-width:720px){.account-shell{padding:18px 12px 40px}.account-card{padding:23px;margin:20px auto}.account-card h1{font-size:27px}.account-layout{grid-template-columns:1fr}.account-grid{grid-template-columns:1fr}.account-top{margin-bottom:16px}}
