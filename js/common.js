@@ -64,6 +64,39 @@
 
   const CE = (window.CE = window.CE || {});
   const ROOT = document.body.getAttribute('data-root') || '';   // "" on public pages, "../" in /admin
+  /* Firebase Performance Monitoring is deferred until load so it does not distort page-load metrics.
+     Supabase remains the data/auth layer, OneSignal remains push, and existing Google Analytics is unchanged. */
+  (function initHapnFirebasePerformance() {
+    if (window.__hapnFirebasePerformanceRequested) return;
+    window.__hapnFirebasePerformanceRequested = true;
+    const firebaseConfig = {
+      apiKey: "AIzaSyCNb0PlfSKGmVFI8ddEPZ2zTMtOgo68V_E",
+      authDomain: "hapn-36557.firebaseapp.com",
+      projectId: "hapn-36557",
+      storageBucket: "hapn-36557.firebasestorage.app",
+      messagingSenderId: "361525231901",
+      appId: "1:361525231901:web:1a035182e1d2e0c6c721f4",
+      measurementId: "G-MVF5183FQP"
+    };
+    function startPerformanceMonitoring() {
+      if (window.HapnFirebasePerformance || !document.head) return;
+      const sdk = document.createElement("script");
+      sdk.src = "https://www.gstatic.com/firebasejs/13.4.0/firebase-performance-standalone.js";
+      sdk.async = true;
+      sdk.onload = function () {
+        try {
+          if (!window.firebase || typeof window.firebase.initializeApp !== "function") throw new Error("Firebase Performance SDK did not initialize");
+          window.HapnFirebasePerformance = window.firebase.initializeApp(firebaseConfig).performance();
+        } catch (error) {
+          console.warn("Hapn Firebase Performance initialization failed.", error && error.message ? error.message : "unknown");
+        }
+      };
+      sdk.onerror = function () { console.warn("Hapn Firebase Performance SDK could not be loaded."); };
+      document.head.appendChild(sdk);
+    }
+    if (document.readyState === "complete") window.setTimeout(startPerformanceMonitoring, 0);
+    else window.addEventListener("load", startPerformanceMonitoring, { once: true });
+  })();
 
   CE.ROOT = ROOT;
   CE.BUCKET = 'event-posters';
