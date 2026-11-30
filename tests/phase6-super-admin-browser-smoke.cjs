@@ -42,7 +42,7 @@ function mockClient(){
         mfa:{getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:'aal2',nextLevel:'aal2'},error:null})}
       },
       functions:{invoke:async(name,args)=>({data:{ok:true,checks:{api:'ok',database:'ok',session:'ok'}},error:null})},
-      rpc:async()=>({data:null,error:null})
+      rpc:async(name,args)=>({data:name==='get_platform_maintenance_mode'?false:args?.p_enabled,error:null})
     };
     window.supabase={createClient:()=>client};
     window.CE_CONFIG={SUPABASE_URL:'http://127.0.0.1:54321',SUPABASE_ANON_KEY:'browser-test-key'};
@@ -72,6 +72,11 @@ async function run(){
     await page.locator('#reassign-dialog').waitFor({state:'visible'});
     assert.equal(await page.locator('#reassign-college option').count(),2);
     assert.equal(await page.locator('#reassign-college').inputValue(),'college-1');
+    await page.locator('[data-view="settings"]').click();
+    await page.waitForFunction(()=>document.querySelector('#maintenance-status')?.textContent.includes('disabled'));
+    await page.locator('#maintenance-enabled').check();
+    await page.locator('#save-maintenance').click();
+    await page.getByText('Maintenance setting saved and audited.').waitFor();
     console.log('Phase 6 Chromium smoke passed: audit history, AAL2 security centre, protected health status, and accessible admin reassignment dialog.');
   }finally{await browser.close();server.close();}
 }
