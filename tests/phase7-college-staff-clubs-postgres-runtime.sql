@@ -70,6 +70,7 @@ create table public.admin_audit_log (
 );
 
 \i supabase/migrations/20261130250000_phase7_college_staff_and_clubs.sql
+\i supabase/migrations/20261130260000_phase7_staff_invitation_management.sql
 
 insert into public.college_staff(user_id,college_id,status,permissions,invited_by)
 values ('33333333-3333-4333-8333-333333333333','aaaaaaaa-1111-4111-8111-111111111111','active',array['clubs_manage'],'11111111-1111-4111-8111-111111111111');
