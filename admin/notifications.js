@@ -123,6 +123,45 @@
         return;
       }
 
+      const testFcmButton = $('test-fcm-push');
+      if (testFcmButton) {
+        testFcmButton.addEventListener('click', async () => {
+          if (testFcmButton.disabled) return;
+          testFcmButton.disabled = true;
+          const originalText = testFcmButton.textContent;
+          testFcmButton.textContent = 'Sending test…';
+          notice('Sending a private FCM test to your signed-in admin account…', 'info');
+          try {
+            const { data: currentSessionData, error: currentSessionError } = await window.sb.auth.getSession();
+            if (currentSessionError) throw currentSessionError;
+            const currentSession = currentSessionData && currentSessionData.session;
+            if (!currentSession || !currentSession.access_token) {
+              throw new Error('Your admin session has expired. Please sign in again.');
+            }
+            const { data, error } = await window.sb.functions.invoke('fcm-notifications', {
+              body: { action: 'test' },
+              headers: { Authorization: 'Bearer ' + currentSession.access_token }
+            });
+            if (error) {
+              const detail = await responseError(error);
+              throw new Error(detail || 'Firebase test notification could not be sent.');
+            }
+            if (!data || !data.success) throw new Error((data && data.error) || 'Firebase test failed.');
+            if (!data.sent) {
+              notice(data.message || 'No FCM device is registered for this admin account yet. Open Hapn, enable notifications, then retry.', 'warn');
+            } else {
+              notice('Firebase accepted a test notification for this device. Check your phone/desktop notification centre; delivery also depends on browser and OS notification settings.', 'success');
+            }
+          } catch (error) {
+            console.warn('[admin-notifications] FCM test failed:', safeErrorMessage(error));
+            notice(safeErrorMessage(error) || 'Could not send the Firebase test notification.', 'error');
+          } finally {
+            testFcmButton.disabled = false;
+            testFcmButton.textContent = originalText;
+          }
+        });
+      }
+
       form.addEventListener('submit', async (event) => {
         event.preventDefault();
         const title = $('broadcast-title').value.trim();
