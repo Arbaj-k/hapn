@@ -275,23 +275,23 @@ begin
      or v_college.checked_in_count<>1 or v_college.pending_count<>0 then
     raise exception 'Super Admin per-college attendance aggregates are inaccurate';
   end if;
-end $;
+end $$;
 reset role;
 update public.profiles set role='college_admin' where user_id='99999999-9999-4999-8999-999999999999';
 set role authenticated;
-do $
+do $$
 declare v_session uuid; v_count bigint; v_failed boolean:=false;
 begin
   perform set_config('request.jwt.claim.sub','99999999-9999-4999-8999-999999999999',true);
   perform set_config('request.jwt.claims','{"sub":"99999999-9999-4999-8999-999999999999","aal":"aal2","session_id":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"}',true);
   v_session:=public.open_event_attendance('aaaaaaaa-0000-4000-8000-000000000001');
   if v_session is null then raise exception 'second attendance session did not open'; end if;
-end $;
+end $$;
 reset role;
 update public.events set registration_mode='external'
   where id='aaaaaaaa-0000-4000-8000-000000000001';
 set role authenticated;
-do $
+do $$
 declare v_count bigint; v_failed boolean:=false;
 begin
   perform set_config('request.jwt.claim.sub','99999999-9999-4999-8999-999999999999',true);
@@ -301,7 +301,7 @@ begin
   begin perform * from public.issue_event_attendance_qr('aaaaaaaa-0000-4000-8000-000000000001');
   exception when others then if sqlstate='P0002' then v_failed:=true; else raise; end if; end;
   if not v_failed then raise exception 'unavailable event continued issuing QR challenges'; end if;
-end $;
+end $$;
 reset role;
 
 -- A checked-in registration cannot be cancelled and attendance evidence prevents event deletion.
