@@ -80,20 +80,23 @@
     };
     function startPerformanceMonitoring() {
       if (window.HapnFirebasePerformance || !document.head) return;
-      const sdk = document.createElement("script");
-      sdk.src = "https://www.gstatic.com/firebasejs/13.4.0/firebase-performance-standalone.js";
-      sdk.async = true;
-      sdk.onload = function () {
-        try {
-          if (!window.firebase || typeof window.firebase.initializeApp !== "function") throw new Error("Firebase Performance SDK did not initialize");
+      const loadScript = (src) => new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = src;
+        script.async = true;
+        script.onload = resolve;
+        script.onerror = () => reject(new Error("Firebase SDK could not be loaded"));
+        document.head.appendChild(script);
+      });
+      Promise.resolve()
+        .then(() => loadScript("https://www.gstatic.com/firebasejs/13.4.0/firebase-app-compat.js"))
+        .then(() => loadScript("https://www.gstatic.com/firebasejs/13.4.0/firebase-performance-compat.js"))
+        .then(() => {
+          if (!window.firebase || typeof window.firebase.initializeApp !== "function" || typeof window.firebase.performance !== "function") throw new Error("Firebase Performance SDK did not initialize");
           const app = window.firebase.apps && window.firebase.apps.length ? window.firebase.app() : window.firebase.initializeApp(firebaseConfig);
-          window.HapnFirebasePerformance = app.performance();
-        } catch (error) {
-          console.warn("Hapn Firebase Performance initialization failed.", error && error.message ? error.message : "unknown");
-        }
-      };
-      sdk.onerror = function () { console.warn("Hapn Firebase Performance SDK could not be loaded."); };
-      document.head.appendChild(sdk);
+          window.HapnFirebasePerformance = window.firebase.performance(app);
+        })
+        .catch((error) => console.warn("Hapn Firebase Performance initialization failed.", error && error.message ? error.message : "unknown"));
     }
     if (document.readyState === "complete") window.setTimeout(startPerformanceMonitoring, 0);
     else window.addEventListener("load", startPerformanceMonitoring, { once: true });
