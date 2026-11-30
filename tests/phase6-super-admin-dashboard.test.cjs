@@ -37,5 +37,6 @@ assert.match(js, /callApi\(\{action:'health_check'\}\)/);
 assert.match(api, /is_live_auth_session/);
 assert.match(api, /claimsData\?\.claims\?\.aal !== "aal2"/);
 assert.match(api, /body\.action === "health_check"/);
+assert.match(api, /Typed deletion confirmation does not match/);
 assert.match(api, /from\("colleges"\)\.select\("id", \{ head: true, count: "exact" \}\)/);
 console.log('Phase 6 dashboard audit, MFA gating, truthful telemetry and protected health-check checks passed.');
