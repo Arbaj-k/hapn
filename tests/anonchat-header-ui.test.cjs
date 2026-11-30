@@ -6,7 +6,7 @@ const headerMatch = html.match(/<header class="header">[\s\S]*?<\/header>/);
 assert.ok(headerMatch, 'Anonchat must retain the established shared header');
 
 const header = headerMatch[0];
-const navMatch = header.match(/<nav class="nav"[\\s\\S]*?<\\/nav>/);
+const navMatch = header.match(/<nav class="nav"[\s\S]*?<\/nav>/);
 assert.ok(navMatch, 'Primary navigation must exist');
 const nav = navMatch[0];
 assert.ok(header.includes('class="brand" href="/"'), 'Hapn logo must link to the homepage');
