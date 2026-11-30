@@ -18,6 +18,21 @@ function safeNext(value){
  }catch(_){return '/profile/';}
 }
 function getNext(){return safeNext(new URL(location.href).searchParams.get('next')||'/profile/');}
+async function continueToNext(destination){
+ const next=safeNext(destination);
+ if(next.startsWith('/connect/board/')){
+  try{
+   const {data:{user}}=await sb.auth.getUser();
+   if(user){
+    const {data:profile}=await sb.from('profiles').select('role,college_id,college_email_verified').eq('user_id',user.id).maybeSingle();
+    if(!profile||profile.role!=='student'||!profile.college_email_verified||!profile.college_id){
+     location.replace('/profile/?next='+encodeURIComponent(next));return;
+    }
+   }
+  }catch(_){location.replace('/profile/?next='+encodeURIComponent(next));return;}
+ }
+ location.replace(next);
+}
 function setBusy(button,busy,label){
  if(!button)return;
  button.disabled=busy;
@@ -43,7 +58,7 @@ async function init(){
     const {data,error}=await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});
     if(error)throw error;
     if(!data.user)throw new Error('Could not sign in. Please try again.');
-    location.replace(getNext());
+    await continueToNext(getNext());
    }catch(error){notice(/invalid login credentials/i.test(error.message||'')?'Email or password is incorrect.':(error.message||'Sign-in failed.'),'error');setBusy(button,false);}
   });
  }
@@ -55,9 +70,9 @@ async function init(){
     const name=$('full-name').value.trim(),email=$('email').value.trim().toLowerCase(),password=$('password').value;
     if(name.length<2||name.length>100)throw new Error('Enter your full name (2–100 characters).');
     if(password.length<8)throw new Error('Use a password with at least 8 characters.');
-    const {data,error}=await sb.auth.signUp({email,password,options:{data:{full_name:name},emailRedirectTo:location.origin+'/auth/callback/?next='+encodeURIComponent('/profile/')}});
+    const {data,error}=await sb.auth.signUp({email,password,options:{data:{full_name:name},emailRedirectTo:location.origin+'/auth/callback/?next='+encodeURIComponent(getNext())}});
     if(error)throw error;
-    if(data.session){location.replace('/profile/');return;}
+    if(data.session){await continueToNext(getNext());return;}
     notice('Your Hapn account is created. Check your email and confirm it, then sign in to complete your profile.','success');
     $('signup-form').reset();
     setBusy(button,false);
