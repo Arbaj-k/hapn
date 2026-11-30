@@ -17,7 +17,7 @@ const publicEventsJs = read('js/events.js');
 const campusDomains = read('supabase/migrations/20261115000000_campus_board_email_domains.sql');
 const campusPosts = read('supabase/migrations/20261115000100_campus_board_posts.sql');
 const campusAdminRbac = read('supabase/migrations/20261119000100_campus_board_admin_rbac_hardening.sql');
-const campusReportRouting = read('supabase/migrations/20261130000600_route_campus_reports_to_post_college.sql');
+const campusReportRouting = read('supabase/migrations/20261130160000_route_campus_reports_to_post_college.sql');
 const campusLogin = read('connect/index.html');
 const campusBoard = read('connect/board/index.html');
 
