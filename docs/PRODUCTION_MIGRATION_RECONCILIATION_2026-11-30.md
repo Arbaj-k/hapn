@@ -1,0 +1,276 @@
+# Hapn production migration reconciliation — 30 November 2026
+
+## Status and safety boundary
+
+This is a read-only reconciliation of the Hapn production Supabase project `xeablvxtlxdwuiiawsgq` against the repository's `main` branch at commit `84e68da18ce08a2bbb1d0ac8d26a09c87cf4084b`.
+
+**No production writes were made.** No migration was applied or repaired; no SQL data mutation, Edge Function deployment, secret change, Cloudflare change, merge, or site deployment was performed.
+
+The inventory is complete for the migration filenames and hosted migration-history rows visible on 30 November 2026. It is not safe to call every unmatched row "pending": some changes are already present under a different migration name, some have been superseded, and some historical SQL source is not present in the current migrations directory.
+
+## 1. Inventory
+
+| Measure | Result |
+|---|---:|
+| SQL files in `main/supabase/migrations` | 68 |
+| Rows in production `supabase_migrations.schema_migrations` | 68 |
+| Distinct production migration names | 67 |
+| Current files with an exact normalized name in production history | 25 |
+| Current files without an exact normalized name in production history | 43 |
+| Production history rows without an exact normalized filename in `main` | 42 |
+| Duplicate production migration name | 1 |
+
+The highest recorded production version is **`20261130071303`**.
+
+Exact-name matching removes the leading numeric filename prefix and `.sql`, then compares the remainder with the hosted migration `name`. It is a useful inventory key, not proof that two SQL definitions are equivalent.
+
+### Exact-name matches
+
+These files have a same-name production history record. The production version is often different from the filename prefix; do not rewrite either side to make them look alike.
+
+| Repository file | Production version |
+|---|---|
+| `20261021_add_fest_activities.sql` | `20261020203653` |
+| `20261021_add_fest_registration_link.sql` | `20261020210045` |
+| `20261021_remove_fest_activity_limit.sql` | `20261020212123`, **and duplicate** `20261020212316` |
+| `20261112_multi_college_platform.sql` | `20261112084941` |
+| `20261114_fest_carousel_order.sql` | `20261113190526` |
+| `20261114_fests_college_admin_permissions.sql` | `20261113190954` |
+| `20261115000000_campus_board_email_domains.sql` | `20261115052100` |
+| `20261115000100_campus_board_posts.sql` | `20261115052106` |
+| `20261115000300_campus_connect_original_backend.sql` | `20261115065431` |
+| `20261115000400_security_function_grants.sql` | `20261115081250` |
+| `20261115000500_privacy_hardening_campus_board.sql` | `20261115082820` |
+| `20261115000600_disable_event_archive.sql` | `20261115084023` |
+| `20261115190000_sharencare_home_carousel.sql` | `20261115175231` |
+| `20261119_add_missing_foreign_key_indexes.sql` | `20261118220258` |
+| `20261119_harden_campus_profile_and_request_rpcs.sql` | `20261118220839` |
+| `20261119_harden_chat_match_leave_identity_check.sql` | `20261118220604` |
+| `20261119_optimize_rls_auth_initplans.sql` | `20261118220320` |
+| `20261124000100_event_visibility_scope.sql` | `20261124131649` |
+| `20261126000100_public_campus_board_preview.sql` | `20261126072215` |
+| `20261126000200_revoke_anon_private_campus_reads.sql` | `20261126072359` |
+| `20261126000900_centralize_chat_reports_and_protect_private_chats.sql` | `20261126113553` |
+| `20261126113628_complete_hapn_central_report_routing` | No standalone current file; follows `20261126000900` | Both group/private report AFTER INSERT triggers and inbox status-sync trigger exist; helper functions are SECURITY DEFINER, empty search_path, and not browser-executable | Production completion effect verified; original standalone SQL not in current migration directory |
+| `20261126001000_limit_chat_admin_access_to_reported_messages.sql` | `20261126113835` |
+| `20261126001100_student_in_app_notifications.sql` | `20261126115003` |
+| `20261129000100_scope_event_submissions_to_college_admins.sql` | `20261129133941` |
+| `20261129090000_allow_undated_event_submissions.sql` | `20261129114004` |
+
+### Duplicate production history row
+
+The production history contains `remove_fest_activity_limit` twice:
+- `20261020212123`
+- `20261020212316`
+
+Do not delete either history row, rename the local file, or mark anything applied until the original migration SQL and the resulting schema change have been independently reconciled.
+
+## 2. Same change under a different name — evidence-based candidates
+
+The following are candidate aliases, not automatic migration repairs. A name or a matching table alone is not sufficient to mark a migration applied.
+
+| Current repository file | Production history candidate | Live evidence | Assessment |
+|---|---|---|---|
+| `20261115173000_allow_anonymous_chat_signup.sql` | `20261115171720_allow_anonymous_chat_signup_without_campus_email` | Live `handle_campus_member_signup()` body matches, including anonymous-user bypass and verified college-domain mapping; auth.users AFTER INSERT trigger is present | Verified function/trigger effect |
+| `20261117000100_campus_board_college_push_deliveries.sql` | `20261117043409_campus_board_college_scoped_push_deliveries` | All seven columns, both FKs, PK, checks, college-created index and owner/service_role-only ACL match | Verified table/ACL effect |
+| `20261126000300_share_n_care_college_scoping.sql` | `20261126110700_share_n_care_college_scoped_public_feed` | College discovery RPC matches. Live posts RPC adds `visibility='all'` and excludes reported posts, stricter than the local SQL | Production is a hardened replacement; not exact SQL-equivalent |
+| `20261126000400_hapn_inbox.sql` | `20261126111855_create_hapn_inbox_and_college_scoped_moderation` | All 18 base columns, primary/foreign keys, checks, base indexes, RLS and college-scoped read/update policies match; production has later chat-report source types and extra rate-limit indexes | Verified base schema/policy effect, with later extensions |
+| `20261126000500_route_campus_reports_to_inbox.sql` | `20261126112152_route_campus_post_reports_to_hapn_inbox` | Live trigger is AFTER INSERT on `campus_post_reports`; function body and inbox destination match the local SQL | Verified trigger/function effect |
+| `20261126000600_hapn_inbox_rate_limit.sql` | `20261126112345_rate_limit_public_hapn_inbox_submissions` | Local file only limits email to 5/hour without locking. Live RPC is stronger: email 3/hour and 8/day plus signed-in account 5/hour and 12/day, with advisory locks | Hosted row is a stronger replacement, not SQL-equivalent; retain local file as superseded only after original hosted SQL is archived |
+| `20261126000700_hapn_inbox_column_permissions.sql` | `20261126112444_tighten_hapn_inbox_validation_and_admin_updates` | Authenticated has SELECT on all inbox columns and UPDATE only on `status`, `admin_reply`, `replied_by`, `replied_at`, `updated_at`; no anon table grants | Verified column-level moderation scope |
+| `20261126000800_enforce_event_report_routing.sql` | `20261126112723_enforce_event_report_college_routing` | Live RPC derives college/title from the referenced event, rejects a mismatched supplied college, and restricts source type to `message`/`event_report`; it also includes later stricter throttles | Verified routing behavior with subsequent rate-limit enhancements |
+| `20261129120000_college_scoped_event_submission_review.sql` | `20261129133941_scope_event_submissions_to_college_admins` | `event_submissions.college_id`, College Admin scoped read/update policies and Super Admin policy exist | Strong candidate; compare policy predicates and write scopes |
+| `20261119000200_lock_down_campus_push_deliveries.sql` | `20261130070542_restrict_push_delivery_tables_to_service_role` | `campus_push_deliveries` ACL shows only owner and service role | Effect appears present |
+| `20261119000300_pin_security_definer_trigger_search_paths.sql` and `20261119001300_harden_security_definer_trigger_search_path.sql` | `20261130070455_harden_security_definer_trigger_search_paths` | The three inspected SECURITY DEFINER trigger functions have an empty search_path | Effect appears present; the two local files overlap and should not both be replayed |
+
+The aliases above should be upgraded to **verified** only after comparing exact function definitions, trigger definitions, table constraints, RLS predicates, grants and indexes. Do not run `migration repair` from this table alone.
+
+### Earlier event/admin migration effects verified in the live catalog
+
+- Hosted migrations `restrict_security_definer_function_execution` and `move_admin_helper_to_private_schema` have matching live posture: `private.is_admin()` is SECURITY DEFINER with an empty search_path, authenticated-only EXECUTE, and the `private` schema is not usable by anon. A legacy `public.is_admin()` helper also remains authenticated-callable; no anon EXECUTE was found. The original SQL body for the two hosted migration entries was not recovered, so classify this as effect verified, not SQL equivalence.
+- The event poster bucket is public-read, limited to JPEG/PNG/WebP and 5 MiB. Public uploads are restricted by storage RLS to the `submissions` folder and UUID-style filenames; College Admin uploads/updates/deletes are college-folder scoped, and Super Admin policies are separate.
+- `event_submissions` has the expected poster URL HTTPS check, submitter email format/length checks, title/name/description/short-description/organizer limits, and nullable date/end-date ordering. Some overlapping legacy CHECK constraints exist; preserve them until the source SQL is fully mapped.
+
+### Historical anonymous/private chat migration effects observed
+
+- The live chat schema contains group rooms/messages/reports, private conversations/messages/reports, matchmaking queue/rate limits, community posts/comments, and reply snapshot columns on group messages.
+- Realtime publication includes only `chat_messages` and `chat_private_messages`, matching the intended live message-stream scope.
+- Current group/private message INSERT and SELECT policies are limited to anonymous-auth identities and conversation participants; report INSERT is limited to the reporter/participants. No global admin SELECT policy remains on raw message tables.
+- Historical hosted migrations `add_admin_moderation_policies_for_chat` and `chat_admin_read_messages_policy` are superseded: the later live policy set removed raw admin history access in favor of report-only inbox review.
+- The active hourly `hapn-chat-expiry-hourly` pg_cron job runs as postgres. Community post/comment expiry and old group/private chat cleanup functions are present.
+- `chat_match_start(text)` requires an anonymous-auth JWT, serializes matchmaking with an advisory lock, limits new queue joins to 8 per 10 minutes and enforces a 15-second retry interval; existing waiters can poll without consuming attempts. The rate-limit table is RLS-enabled and inaccessible to browser roles. This verifies the effects of the hosted chat abuse-limit migrations.
+- `fcm_device_tokens` is RLS-enabled with no client policies or anon/authenticated table grants; only postgres/service_role can access it. The hosted FCM device-token migration's security posture is present.
+- The live public Share N Care RPC filters for `visibility='all'` and excludes reported posts. The Inbox RPC has email/account rolling quotas and advisory locks; these confirm the later hosted hardening migrations rather than the older weaker local versions.
+- Remaining retention gaps are still live: both report tables have reporter/message `ON DELETE CASCADE`, no message snapshot columns, and the matchmaking queue has no conversation FK. Draft PR #171 addresses these forward-only; it is not production-applied.
+
+## 3. Production schema snapshot
+
+The following was checked using read-only catalog queries.
+
+### Present
+
+- Core `events`, `fests`, `profiles`, `event_submissions`, Campus Board and anonymous/private chat tables.
+- `events` already has `end_date`, `end_time`, `is_featured`, `is_pinned`, `college_id`, and `visibility_scope`.
+- `fests` already has `activities`, `registration_link`, `carousel_order`, and `college_id`. The base `20261121_create_fests.sql` source was recovered from Git history; the live table matches its expected base columns, constraints, `fests_start_date_idx`, `fests_set_updated_at` trigger, RLS enablement, and public-read/admin-write policy model, plus later multi-college additions. The migration name is not in the hosted ledger, so this is strong schema evidence of manual SQL Editor application, not a migration-history match.
+- `event_submissions` already has `college_id`; current RLS includes public INSERT, College Admin college-scoped read/update, and Super Admin review. Its scoped index/policies match the 20261129 migration; `date` is nullable as expected. Read-only catalog inspection found no event-submission rate-limit trigger/function or normalized-email/time index; the table currently has 2 rows. The College Admin UPDATE/DELETE review path also has no AAL2/live-session trigger. Several overlapping legacy CHECK constraints exist (e.g. duplicate HTTPS and length checks); do not drop them until their source migrations are reconciled.
+- `campus_push_deliveries` exists and its table ACL is limited to the owner and `service_role`.
+- `hapn_inbox` exists. Its authenticated column grants match the local limited-update migration; anon has no table grants. However, the current 9-argument `submit_hapn_inbox` RPC is still executable by anon/authenticated and has no Turnstile validation. The replacement 10-argument service-role-only RPC plus server-verifying Edge Function exists in the repository but is not production-activated; do not claim Turnstile protection is live.
+- The inspected SECURITY DEFINER trigger functions `campus_connect_request_notify_owner()`, `hapn_clear_private_chat_on_end()`, and `hapn_delete_old_group_messages()` have an empty search_path.
+- Current chat participant/anonymous policies exist; group/private report routing triggers and inbox status synchronization are present. The route/sync SECURITY DEFINER trigger helpers are executable only by postgres/service_role, and no global chat-moderator policy can read raw chat history.
+
+### Missing or not activated
+
+| Capability | Production evidence |
+|---|---|
+| Phase 2 audit/feature flag foundation | `admin_audit_log` and `college_feature_flags` absent |
+| Phase 3 database MFA/live-session enforcement | `require_admin_aal2_for_sensitive_writes()`, `require_live_admin_session_for_sensitive_writes()`, and `is_live_auth_session(uuid,uuid)` absent |
+| Phase 4 student verification | `profiles` lacks `college_email`, `college_email_verified`, `verified_campus_badge`, `verification_method`, and related profile fields; verification request/token tables absent |
+| Phase 4 email verification function deployment | `college-verification` Edge Function not deployed |
+| Phase 5 anonymous chat blocks | `chat_user_blocks` absent |
+| Phase 6 Super Admin controls | `platform_settings` and `require_live_super_admin_aal2()` absent |
+| Phase 7 staff/clubs | `college_staff`, `college_staff_invitations`, `clubs`, `club_memberships`, `club_join_requests` absent |
+| Phase 8 first-party event registration | `event_registrations` absent |
+| Phase 9 QR attendance | attendance sessions/challenges/records absent |
+| Phase 9 QR RPCs | `open_event_attendance` and `check_in_event_with_qr` absent |
+
+### Chat-retention and privilege gaps
+
+These are important blockers, not cosmetic differences:
+
+- Draft PR #171 contains the forward-only chat report retention and privilege fix: preserve public/private report evidence across reporter/message deletion, remove unsafe browser mutation privileges, and add a guarded matchmaking queue FK. Its five CI jobs passed; no production schema was changed.
+- The browser-role table ACL comparison found broad DML grants beyond the matching anon RLS policies. Forward-only draft PR #175 removes only anonymous operations with no anon policy: read/write access to event_archive; anon SELECT/UPDATE/DELETE on event_submissions while preserving public INSERT; and anon INSERT/UPDATE/DELETE on chat_rooms, college_email_domains, colleges, and fests. No production grants changed.
+- Function ACL review found `hapn_cleanup_expired_chat()` directly executable by anon/authenticated despite being an hourly pg_cron maintenance helper, and `set_updated_at()` directly executable despite only being a trigger helper. Draft PR #176 revokes those direct browser grants, locks the cleanup function search_path, and changes future postgres-owned function defaults to require explicit browser EXECUTE grants. Intentional public Campus Board and Hapn Inbox RPCs are retained. No production function grants changed.
+
+- A wider table-ACL audit found `TRUNCATE` granted to `anon` on 6 public tables and to `authenticated` on 23 public tables. Every affected table has RLS enabled, but TRUNCATE bypasses RLS. The `postgres` default ACL also grants TRUNCATE to browser roles on future public tables. No browser-code use of TRUNCATE was found. A forward-only revoke for existing and future public tables is in draft PR #173; no production grants were changed.
+
+- `chat_private_reports.reporter_id` currently has `ON DELETE CASCADE`; the report row can be deleted with its reporter account.
+- `chat_private_reports.message_id` currently has `ON DELETE CASCADE`; no `message_snapshot` or `message_created_at` columns exist.
+- The current `20261119000900_snapshot_chat_report_evidence_on_message_delete.sql` explicitly depends on a prerequisite file named `20261119000350_preserve_private_chat_report_evidence.sql`. That prerequisite is absent from the current migration directory and its required columns/FK behavior are absent in production. The snapshot migration must not be run as-is.
+- `chat_match_queue.conversation_id` has no foreign key to `chat_private_conversations`.
+- The inspected ACLs still grant `authenticated` broad table privileges on chat message/report/queue tables. RLS does not prevent TRUNCATE. The old hardening files that revoke DELETE/TRUNCATE and constrain UPDATE grants are not recorded under their own names.
+- `chat_moderation_audit` is absent in production. The newer `20261130170000_restore_chat_moderation_security.sql` creates it, but its initial definition has an `actor_id ON DELETE SET NULL` foreign key and an append-only trigger that rejects UPDATE. A user deletion would attempt that FK-driven UPDATE and can fail. The later hardening in `20261119001200_chat_moderation_audit_truncate_hardening.sql` removes this FK, adds `actor_role`, and revokes TRUNCATE/UPDATE/DELETE; those corrections are not folded into the newer migration yet.
+
+## 4. Local migration files requiring explicit disposition
+
+### Legacy files whose effects appear present, but need exact SQL comparison
+
+- `20261002_event_end_featured.sql` — event end/featured/pinned columns and indexes need full constraint/index comparison.
+- `20261003_allow_multiple_categories.sql` — compare current category constraints.
+- `20261010_all_event_fields_optional.sql` and `20261010_optional_event_date_time.sql` — compare nullability and constraints on both `events` and `event_submissions`.
+- `20261021_create_fests.sql` — `fests` exists with the expected later columns; original creation migration name is not recorded.
+- `20261020_admin_mfa_hardening.sql` — its legacy `is_admin_mfa()` helper is absent. Do not apply it blindly; the newer profiles/AAL2/live-session design supersedes this model.
+- `20261020_event_submission_rate_limit.sql` — `limit_event_submission_rate()` is absent. A reviewed forward-port is now proposed in draft PR #172 as `20261201100000_phase_event_submission_rate_limit.sql`: 3 per normalized email per rolling hour, serialized with an advisory transaction lock. It is not applied to production.
+- `20261201110000_phase3_event_submission_review_mfa_guard.sql` (draft PR #172) adds AAL2/live-session triggers for event-submission UPDATE/DELETE only. It depends on the Phase 3 helper functions; public/anonymous INSERT remains outside those admin triggers. It is not applied to production.
+
+### Old hardening files with live effects already supplied by newer production migrations
+
+- `20261119000200_lock_down_campus_push_deliveries.sql` — table ACL effect appears present under production migration `20261130070542`.
+- `20261119000300_pin_security_definer_trigger_search_paths.sql` and `20261119001300_harden_security_definer_trigger_search_path.sql` — inspected function search_path effect appears present under production migration `20261130070455`.
+- `20261119001600_scope_event_submission_moderation_to_super_admin.sql` — do not replay: the newer college-scoped event submission policy set is present and includes both assigned College Admin and Super Admin paths.
+
+### Old hardening files that still need a forward-only replacement or explicit supersession
+
+- `20261119000100_campus_board_admin_rbac_hardening.sql` — post author/college immutability and explicit Super Admin policy coverage need review against current Campus Board policy definitions.
+- `20261119000700_lock_down_private_chat_report_moderation.sql` — destructive/column-level chat table privileges still need hardening.
+- `20261119000800_preserve_chat_reports_on_account_deletion.sql` — reporter references still cascade in the inspected private-report table.
+- `20261119000900_snapshot_chat_report_evidence_on_message_delete.sql` — blocked by its missing prerequisite; implement the prerequisite and snapshot behavior in one reviewed forward migration.
+- `20261119001000_chat_moderator_role_scope.sql` and `20261119001100_chat_moderation_audit_log.sql` — do not apply separately; the newer `20261130170000` intentionally supersedes their raw-moderator access model and creates a narrower audit surface.
+- `20261119001200_chat_moderation_audit_truncate_hardening.sql` — its account-deletion/FK and TRUNCATE protections must be incorporated into the newer audit migration before activation.
+- `20261119001400_lock_down_chat_match_queue_truncate.sql` — queue TRUNCATE remains a gap.
+- `20261119001500_cascade_chat_queue_on_conversation_delete.sql` — queue conversation FK is absent; its stale-row cleanup is a data mutation and needs a row-count preview.
+- `20261119001600_scope_event_submission_moderation_to_super_admin.sql` — superseded as described above.
+
+## 5. Newer forward migrations and activation gates
+
+| Migration | Status | Gate before activation |
+|---|---|---|
+| `20261130160000_route_campus_reports_to_post_college.sql` | Not in production history | Preview affected `campus_post_reports` and `hapn_inbox` row counts/college changes; this migration updates existing rows |
+| `20261130170000_restore_chat_moderation_security.sql` | Not in production history | Fix the audit actor FK/append-only conflict by incorporating the audit hardening before it is applied; verify the intended no-raw-chat-moderator model |
+| `20261130180000_inbox_turnstile_server_verification.sql` | Not in production history | Configure `TURNSTILE_SECRET_KEY` in Supabase, deploy the matching `submit-hapn-inbox` Edge Function with JWT verification, and test valid/invalid/replayed/wrong-hostname tokens |
+| Phase 4 migrations `20261130190000`–`20261130220000` | Not in production history | Phase 3 dependency, approved college domains, Resend sender/API secret, OAuth callback configuration, email delivery tests, and `college-verification` deployment |
+| Phase 5 `20261130230000` | Not in production history | Phase 4 identity/profile prerequisites and anonymous chat regression tests |
+| Phase 6 `20261130240000` | Not in production history | Phase 2 audit foundation, Phase 3 live-session guard, Super Admin AAL2 and updated `super-admin-api` |
+
+Phase 7–9 migrations are on their respective draft PR branches, not the inspected `main` migration directory. They remain dependent on the earlier phases and must not be activated ahead of them.
+
+## 6. Migration timestamp collisions and ordering
+
+The current directory contains duplicate 8-digit date prefixes:
+
+- `20261010`: 2 files
+- `20261020`: 2 files
+- `20261021`: 4 files
+- `20261114`: 2 files
+- `20261119`: 4 files
+
+These date-only prefixes are not the same as the 14-digit hosted migration versions. Do not rename them or fabricate timestamps.
+
+Many unmatched local files are older than the latest production version `20261130071303`. A normal `db push` may reject or omit migrations that would be inserted before the latest remote version. Do not use `--include-all`, `migration repair`, manual SQL-editor replay, or manual history edits to bypass this discrepancy.
+
+The old local files must first be assigned one of these reviewed outcomes:
+1. already applied under a different production name/version, with exact SQL/schema evidence;
+2. superseded by a later migration, with the replacement recorded;
+3. genuinely missing and safe to forward-port into a new migration with a timestamp later than the production head; or
+4. unresolved because the original SQL/history evidence is unavailable.
+
+Only after every file and every hosted history row has one of these outcomes should the active migration directory be normalized in a separate reviewed PR. Preserve original SQL in an archive; never silently discard migration source.
+
+## 7. Required next implementation sequence
+
+1. Recover the original SQL for the 42 production history rows that have no exact current filename, using repository history/backups where available. The current production migration ledger stores version/name metadata, not the original SQL body.
+2. Compare exact SQL definitions for all candidate aliases in section 2; inspect every affected policy, grant, trigger, index and constraint.
+3. Chat report retention and privilege hardening is implemented in draft PR #171. It preserves report evidence across reporter/message deletion, removes unsafe browser mutation privileges, and adds a guarded matchmaking queue FK. All five CI jobs passed; keep it unmerged/unapplied until review.
+4. Event-submission rate limiting and the Phase 3 AAL2/live-session review guard are implemented in draft PR #172. All five CI jobs passed; keep it unmerged/unapplied until the Phase 3 dependency order is reviewed.
+5. Revoke browser-role TRUNCATE from existing and future public tables. Implemented in draft PR #173; all five CI jobs passed.
+6. Revoke browser REFERENCES/TRIGGER privileges from existing and future postgres-owned public tables. Implemented in draft PR #174; all five CI jobs passed.
+7. Remove unused anon DML grants where no anon RLS policy exists. Implemented in draft PR #175; all five CI jobs passed.
+8. Restrict direct EXECUTE on internal cleanup/trigger helpers and future postgres-owned functions. Implemented in draft PR #176; all five CI jobs passed after correcting both global PUBLIC and schema-specific anon/authenticated function defaults.
+9. Reconcile the older local migration files and duplicate production history row without altering production history until the complete evidence table is reviewed.
+10. Run the CLI migration inventory and `db push --dry-run` from a trusted local checkout linked to the exact Hapn project. Inspect the entire proposed list and stop if any unrelated or out-of-order migration appears.
+11. Only after a separate explicit production approval: take/verify backup readiness, apply the reviewed migrations in dependency order, then deploy required Edge Functions and verify live flows with test accounts.
+
+## 8. Read-only verification queries
+
+Use only SELECT queries for the preflight. Examples:
+
+```sql
+-- Production migration ledger
+select version, name
+from supabase_migrations.schema_migrations
+order by version;
+
+-- Missing Phase 2–9 objects
+select to_regclass('public.admin_audit_log') as admin_audit_log,
+       to_regclass('public.college_feature_flags') as college_feature_flags,
+       to_regclass('public.college_verification_requests') as college_verification_requests,
+       to_regclass('public.college_verification_tokens') as college_verification_tokens,
+       to_regclass('public.chat_user_blocks') as chat_user_blocks,
+       to_regclass('public.platform_settings') as platform_settings,
+       to_regclass('public.chat_moderation_audit') as chat_moderation_audit,
+       to_regclass('public.event_registrations') as event_registrations,
+       to_regclass('public.college_staff') as college_staff,
+       to_regclass('public.clubs') as clubs,
+       to_regclass('public.event_attendance_sessions') as event_attendance_sessions;
+
+-- Report retention and queue-FK checks
+select conrelid::regclass, conname, pg_get_constraintdef(oid)
+from pg_constraint
+where conrelid in ('public.chat_private_reports'::regclass,
+                   'public.chat_reports'::regclass,
+                   'public.chat_match_queue'::regclass);
+
+-- Relevant browser grants
+select table_name, grantee, privilege_type
+from information_schema.role_table_grants
+where table_schema = 'public'
+  and table_name in ('chat_messages','chat_reports','chat_private_messages',
+                     'chat_private_reports','chat_private_conversations',
+                     'chat_match_queue','campus_push_deliveries','hapn_inbox')
+order by table_name, grantee, privilege_type;
+```
+
+## Final decision
+
+**Production migration activation is not ready.** The inventory and live-schema comparison identify concrete aliases, already-applied effects, absent Phase 2–9 objects, chat-retention/privilege gaps, and migration-order hazards. The unresolved historical SQL and duplicate ledger row prevent a safe blanket repair or push.
+
+This report does not authorize production changes. No production migration, repair, SQL write, Edge Function deployment, secret update, Cloudflare change, merge, or site deployment was performed.
