@@ -105,7 +105,6 @@ begin
 
   perform set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
   perform set_config('request.jwt.claims','{"sub":"11111111-1111-4111-8111-111111111111","aal":"aal1"}',true);
-  foreach v in array array[]::record[] loop null; end loop;
   v_failed:=false;
   begin perform * from public.register_for_event('aaaaaaaa-0000-4000-8000-000000000002');
   exception when others then if sqlstate='22023' then v_failed:=true; else raise; end if; end;
