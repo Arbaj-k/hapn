@@ -44,11 +44,14 @@ create table storage.objects (
 
 insert into public.profiles(user_id, role, is_active)
 values ('11111111-1111-4111-8111-111111111111', 'super_admin', true),
-       ('22222222-2222-4222-8222-222222222222', 'college_admin', true);
+       ('22222222-2222-4222-8222-222222222222', 'college_admin', true),
+       ('55555555-5555-4555-8555-555555555555', 'college_admin', false);
 insert into public.admins(user_id, role)
-values ('33333333-3333-4333-8333-333333333333', 'admin');
+values ('33333333-3333-4333-8333-333333333333', 'admin'),
+       ('55555555-5555-4555-8555-555555555555', 'admin');
 
 \i supabase/migrations/20261130000200_phase3_admin_mfa_enforcement.sql
+\i supabase/migrations/20261130000300_phase3_inactive_admin_mfa_guard.sql
 
 -- Active Super Admin: AAL1 must be rejected.
 select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', false);
@@ -94,6 +97,19 @@ begin
     raise notice 'PASS: legacy AAL1 admin write rejected';
   end;
 end $$;
+
+-- Inactive profile plus stale legacy admins row must be denied even at AAL2.
+select set_config('request.jwt.claim.sub', '55555555-5555-4555-8555-555555555555', false);
+select set_config('request.jwt.claims', '{"sub":"55555555-5555-4555-8555-555555555555","aal":"aal2"}', false);
+do $
+begin
+  begin
+    insert into public.events(title) values ('must reject inactive legacy-linked admin');
+    raise exception 'FAIL: inactive admin with legacy row was accepted';
+  exception when insufficient_privilege then
+    raise notice 'PASS: inactive admin with legacy row rejected even at AAL2';
+  end;
+end $;
 
 -- Ordinary student and anonymous paths are not MFA-gated by this admin-only trigger.
 select set_config('request.jwt.claim.sub', '44444444-4444-4444-8444-444444444444', false);

@@ -41,6 +41,15 @@ for (const [table, trigger] of [['colleges', 'colleges'], ['events', 'events'], 
 assert.match(migration, /coalesce\(\(select auth\.jwt\(\) ->> 'aal'\), ''\) <> 'aal2'/);
 assert.match(migration, /set search_path = ''/);
 
+const inactiveGuard = read('supabase/migrations/20261130000300_phase3_inactive_admin_mfa_guard.sql');
+assert.match(inactiveGuard, /v_profile_found\s*:=\s*found/i);
+assert.match(inactiveGuard, /if\s+v_profile_found\s+then[\s\S]*?v_actor_role in \('super_admin', 'college_admin'\)[\s\S]*?v_actor_active is not true/i);
+assert.match(inactiveGuard, /Inactive administrator accounts cannot perform privileged writes/);
+assert.match(inactiveGuard, /else[\s\S]*?from public\.admins as a[\s\S]*?end if;/);
+assert.match(inactiveGuard, /v_admin_actor[\s\S]*?auth\.jwt\(\) ->> 'aal'/);
+assert.match(read('tests/admin-mfa-postgres-runtime.sql'), /inactive admin with legacy row rejected even at AAL2/);
+
+
 // This endpoint is intentionally student-facing: it sends a push only for the
 // caller's own post and verifies approved college membership and ownership.
 const campusPush = read('supabase/functions/send-campus-post-push/index.ts');
