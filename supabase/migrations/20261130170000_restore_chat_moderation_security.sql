@@ -92,7 +92,8 @@ using (reporter_id = (select auth.uid()));
 -- Append-only audit trail; message contents and reporter contact details are not copied.
 create table if not exists public.chat_moderation_audit (
   id bigint generated always as identity primary key,
-  actor_id uuid references auth.users(id) on delete set null,
+  actor_id uuid,
+  actor_role text not null default 'unknown',
   event_type text not null check (event_type in (
     'public_report_status_changed',
     'private_report_status_changed',
@@ -131,12 +132,23 @@ language plpgsql
 security definer
 set search_path = ''
 as $function$
+declare
+  v_actor_role text;
 begin
   if old.status is distinct from new.status then
+    v_actor_role := case
+      when auth.uid() is null then coalesce(nullif(pg_catalog.current_setting('request.jwt.claim.role', true), ''), 'system')
+      when exists (
+        select 1 from public.profiles p
+        where p.user_id = auth.uid() and p.role = 'super_admin' and p.is_active is true
+      ) then 'super_admin'
+      else 'authenticated_user'
+    end;
+
     insert into public.chat_moderation_audit
-      (actor_id,event_type,report_id,message_id,old_status,new_status)
+      (actor_id,actor_role,event_type,report_id,message_id,old_status,new_status)
     values
-      (auth.uid(),
+      (auth.uid(),v_actor_role,
        case when tg_table_name = 'chat_reports'
          then 'public_report_status_changed'
          else 'private_report_status_changed' end,
@@ -152,16 +164,34 @@ language plpgsql
 security definer
 set search_path = ''
 as $function$
+declare
+  v_actor_role text;
+  v_conversation_id uuid;
 begin
   if old.deleted_at is distinct from new.deleted_at and new.deleted_at is not null then
+    v_actor_role := case
+      when auth.uid() is null then coalesce(nullif(pg_catalog.current_setting('request.jwt.claim.role', true), ''), 'system')
+      when exists (
+        select 1 from public.profiles p
+        where p.user_id = auth.uid() and p.role = 'super_admin' and p.is_active is true
+      ) then 'super_admin'
+      else 'authenticated_user'
+    end;
+
+    if tg_table_name = 'chat_private_messages' then
+      v_conversation_id := new.conversation_id;
+    else
+      v_conversation_id := null;
+    end if;
+
     insert into public.chat_moderation_audit
-      (actor_id,event_type,message_id,old_deleted_at,new_deleted_at)
+      (actor_id,actor_role,event_type,message_id,conversation_id,old_deleted_at,new_deleted_at)
     values
-      (auth.uid(),
+      (auth.uid(),v_actor_role,
        case when tg_table_name = 'chat_messages'
          then 'public_message_hidden'
          else 'private_message_hidden' end,
-       new.id,old.deleted_at,new.deleted_at);
+       new.id,v_conversation_id,old.deleted_at,new.deleted_at);
   end if;
   return new;
 end
