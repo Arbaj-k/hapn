@@ -58,10 +58,10 @@ create table public.college_feature_flags (
 alter table public.college_feature_flags enable row level security;
 create function public.is_real_campus_user()
 returns boolean language sql stable security definer set search_path = ''
-as $ select auth.uid() is not null $;
+as $function$ select auth.uid() is not null $function$;
 create function public.is_super_admin()
 returns boolean language sql stable security definer set search_path = ''
-as $ select exists(select 1 from public.profiles p where p.user_id=auth.uid() and p.role='super_admin' and p.is_active is true) $;
+as $function$ select exists(select 1 from public.profiles p where p.user_id=auth.uid() and p.role='super_admin' and p.is_active is true) $function$;
 create table public.admin_audit_log (
   id bigint generated always as identity primary key,
   actor_user_id uuid,
