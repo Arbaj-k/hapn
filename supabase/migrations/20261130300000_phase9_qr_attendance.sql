@@ -305,7 +305,7 @@ begin
   return query
     select count(r.id),count(a.id),count(r.id)-count(a.id),
       case when count(r.id)=0 then 0::numeric else round(count(a.id)::numeric*100/count(r.id)::numeric,1) end,
-      count(distinct r.event_id)
+      count(distinct a.event_id)
     from public.event_registrations r
     join public.events e on e.id=r.event_id and e.registration_mode='internal'
     left join public.event_attendance a on a.registration_id=r.id
