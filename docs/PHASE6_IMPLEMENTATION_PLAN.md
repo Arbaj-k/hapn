@@ -1,6 +1,8 @@
 # Phase 6 — Super Admin Control Centre
 
-Status: implementation in progress on `phase6-super-admin-control-centre`.
+Status: implementation in progress on `phase6-super-admin-control-centre`. Draft PR: #165.
+
+Initial implementation now includes Audit History, Security Centre, System Health, guarded maintenance-mode configuration, actor-attributed Super Admin API audit writes, event/invitation audit triggers, AAL2/live-session restrictions on audit and feature-flag access, accessible admin reassignment, and typed deletion confirmation. CI is still being verified; this is not complete or production-activated.
 Production database, Edge Functions, Cloudflare, secrets, and live settings are not changed by this phase branch.
 
 ## Goal
@@ -32,27 +34,27 @@ Strengthen the existing `/admin/super-admin.html` Control Centre. Do not create 
 ## Phase 6 work packages
 
 ### 6.1 Audit and action history
-- Extend audit coverage for event and invitation lifecycle changes.
-- Preserve minimal, allowlisted before/after fields; never copy private messages, inbox bodies, tokens, passwords, or full profile records.
-- Record actor identity for Edge Function/service-role actions explicitly; do not rely on `auth.uid()` inside a service-role request.
-- Keep the log append-only, inaccessible to anon, and readable only by active Super Admins with AAL2/live-session enforcement.
-- Add filters for date, actor, action, target type, and target ID.
+- [x] Extend audit coverage for event and invitation lifecycle changes.
+- [x] Preserve minimal, allowlisted before/after fields; invitation email addresses are excluded.
+- [x] Record actor identity for Super Admin Edge Function/service-role lifecycle actions explicitly; do not rely on `auth.uid()` inside a service-role request.
+- [x] Keep the log append-only, inaccessible to anon, and readable only by active Super Admins with AAL2/live-session enforcement.
+- [x] Add filters for action, target type, actor, and target ID (recent bounded history).
 
 ### 6.2 College Admin lifecycle
-- Accessible reassignment dialog with a validated active-college selector.
-- Suspend/reactivate actions with immediate refresh-session revocation on suspension.
-- Keep permanent account deletion separate from routine status controls; require typed confirmation and explicit audit reason if retained.
+- [x] Accessible reassignment dialog with a validated active-college selector.
+- [x] Suspend/reactivate actions with immediate refresh-session revocation on suspension.
+- [x] Keep permanent account deletion separate from routine status controls; require typed confirmation in both browser and API.
 - Audit invitation creation, acceptance, revocation, and expiry without storing invite tokens.
 
 ### 6.3 Security centre
-- Surface current MFA/session state and auditable privileged actions.
-- Add a security-event feed sourced only from trustworthy server/database events.
+- [x] Surface current MFA/session state and auditable privileged actions.
+- [x] Add an audit feed sourced only from trustworthy database/server events.
 - Failed-login and suspicious-login indicators remain unavailable until an approved, supported Auth log source is integrated. No guessed counters or browser-only telemetry.
 
 ### 6.4 Maintenance and health
-- Add a guarded maintenance-mode setting with a clear preview/status and an audited change history.
-- Make the maintenance flag informational/configurable first; do not automatically block public traffic or change Cloudflare routing in this phase.
-- Add health checks for supported Supabase/Edge Function dependencies only where a safe, non-secret, read-only probe exists. Report unknown when a dependency cannot be checked.
+- [x] Add a guarded maintenance-mode setting with a clear preview/status and an audited change history.
+- [x] Keep the maintenance flag informational/configurable; do not automatically block public traffic or change Cloudflare routing in this phase.
+- [x] Add a protected read-only health check for the Super Admin API, database connectivity, and live session. Broader dependency checks remain future work.
 
 ### 6.5 Platform overview and analytics
 - Expand useful, privacy-safe counts using existing tables and bounded queries.
