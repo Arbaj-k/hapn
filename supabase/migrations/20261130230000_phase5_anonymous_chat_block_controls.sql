@@ -175,12 +175,6 @@ begin
 
   v_conversation := pg_catalog.gen_random_uuid();
   insert into public.chat_private_conversations(id, user_a, user_b)
-  values (v_partner.user_id, v_uid, v_conversation);
-  -- The previous insert is intentionally replaced below with the canonical
-  -- conversation column order to keep the UUID and participant IDs explicit.
-  delete from public.chat_private_conversations where id = v_partner.user_id and user_a = v_uid;
-
-  insert into public.chat_private_conversations(id, user_a, user_b)
   values (v_conversation, v_partner.user_id, v_uid);
 
   update public.chat_match_queue
