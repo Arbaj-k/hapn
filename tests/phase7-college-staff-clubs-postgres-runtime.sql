@@ -201,6 +201,9 @@ select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111'
 select set_config('request.jwt.claims','{"sub":"11111111-1111-4111-8111-111111111111","aal":"aal2","session_id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"}',false);
 set role authenticated;
 select public.issue_college_staff_invitation('new-staff@college.test',repeat('a',64));
+-- Inspect the cross-college expiry fixture as the privileged test runner. The
+-- authenticated role intentionally has no direct SELECT on invitation rows.
+reset role;
 do $expired_global_invite$ begin
  if not exists(select 1 from public.college_staff_invitations
    where token_hash=repeat('b',64) and status='expired') then
@@ -211,6 +214,7 @@ do $expired_global_invite$ begin
   raise exception 'FAIL: replacement invitation was not issued after global expiry';
  end if;
 end $expired_global_invite$;
+set role authenticated;
 do $staff_invite_issue$ begin
  if not exists(select 1 from jsonb_array_elements(public.list_college_staff_management()->'invitations') as x
    where x->>'email'='new-staff@college.test' and x->>'status'='pending') then
