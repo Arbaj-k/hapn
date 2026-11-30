@@ -91,6 +91,15 @@ The aliases above should be upgraded to **verified** only after comparing exact 
 - The event poster bucket is public-read, limited to JPEG/PNG/WebP and 5 MiB. Public uploads are restricted by storage RLS to the `submissions` folder and UUID-style filenames; College Admin uploads/updates/deletes are college-folder scoped, and Super Admin policies are separate.
 - `event_submissions` has the expected poster URL HTTPS check, submitter email format/length checks, title/name/description/short-description/organizer limits, and nullable date/end-date ordering. Some overlapping legacy CHECK constraints exist; preserve them until the source SQL is fully mapped.
 
+### Historical anonymous/private chat migration effects observed
+
+- The live chat schema contains group rooms/messages/reports, private conversations/messages/reports, matchmaking queue/rate limits, community posts/comments, and reply snapshot columns on group messages.
+- Realtime publication includes only `chat_messages` and `chat_private_messages`, matching the intended live message-stream scope.
+- Current group/private message INSERT and SELECT policies are limited to anonymous-auth identities and conversation participants; report INSERT is limited to the reporter/participants. No global admin SELECT policy remains on raw message tables.
+- Historical hosted migrations `add_admin_moderation_policies_for_chat` and `chat_admin_read_messages_policy` are superseded: the later live policy set removed raw admin history access in favor of report-only inbox review.
+- The active hourly `hapn-chat-expiry-hourly` pg_cron job runs as postgres. Community post/comment expiry and old group/private chat cleanup functions are present.
+- Remaining retention gaps are still live: both report tables have reporter/message `ON DELETE CASCADE`, no message snapshot columns, and the matchmaking queue has no conversation FK. Draft PR #171 addresses these forward-only; it is not production-applied.
+
 ## 3. Production schema snapshot
 
 The following was checked using read-only catalog queries.
