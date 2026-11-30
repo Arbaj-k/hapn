@@ -25,10 +25,12 @@ for (const column of ['phone','roll_number','college_email','college_email_verif
 }
 assert.match(migration, /create table if not exists public\.college_verification_requests/);
 assert.match(migration, /create table if not exists public\.college_verification_tokens/);
+assert.match(migration, /create or replace function public\.complete_college_email_verification\(p_token_hash text,p_user_id uuid\)/);
+assert.match(migration, /token_hash=p_token_hash and user_id=p_user_id/);
 assert.match(migration, /A confirmed primary Hapn login email is not, by itself, college verification/);
 assert.match(migration, /if profile_verified is not true or verified_email is null or profile_college is null/);
 assert.match(migration, /token_hash text primary key/);
-assert.match(migration, /grant execute on function public\.complete_college_email_verification\(text\) to service_role/);
+assert.match(migration, /grant execute on function public\.complete_college_email_verification\(text,uuid\) to service_role/);
 assert.match(migration, /create or replace function public\.request_manual_college_verification/);
 assert.match(migration, /create or replace function public\.review_college_verification_request/);
 assert.match(migration, /public\.current_college_id\(\) is distinct from v_request\.college_id/);
