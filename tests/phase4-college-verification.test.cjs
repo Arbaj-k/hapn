@@ -42,7 +42,7 @@ for (const fn of ['review_college_verification_request','get_my_college_verifica
 }
 assert.ok(!/grant\s+(?:select|all).*college_verification_requests.*authenticated/i.test(migration), 'Verification queue must not be directly readable through Data API');
 assert.match(migration, /create policy "Students update own profile"/);
-assert.match(migration, /revoke insert, update, delete on public\.campus_members from anon, authenticated/);
+assert.match(migration, /revoke insert, update, delete on public\.campus_members from public, anon, authenticated/);
 assert.match(migration, /create or replace function public\.update_campus_member_profile/);
 assert.match(migration, /guard_student_profile_update/);
 assert.match(migration, /new\.college_email_verified is distinct from old\.college_email_verified/);
