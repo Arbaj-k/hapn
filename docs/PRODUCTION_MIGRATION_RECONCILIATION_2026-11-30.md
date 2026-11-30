@@ -354,3 +354,25 @@ These are code-complete / CI-validated features, not live production features. D
 6. Only after explicit approval, run a read-only dry-run and share the exact proposed migration list. Production apply, Edge Function deployment, secret changes, and Cloudflare Worker deployment remain separate approval gates.
 
 No production SQL, data, migration history, Edge Functions, secrets, or Cloudflare resources were changed during this refresh.
+
+
+## 10. 1 December read-only access-scope finding: college-filtered events
+
+A separate read-only review of production RLS and the current public event client found an important distinction between *UI filtering* and *database access control*:
+
+- Production `events` has an `anon` SELECT grant and an RLS policy named `Public read published events` whose predicate is only `is_published = true`. It does not constrain `visibility_scope` or `college_id`.
+- Current `js/events.js` loads `events` through `window.sbPublic || window.sb` and applies the college selection filter in browser code. The event detail page also fetches a row through that public client, then compares `visibility_scope` and `college_id` against the locally selected college ID.
+- The browser's selected college is not proof of a verified student identity. At the time of the production schema check, Phase 4 verification columns were absent from `profiles` and the `college-verification` Edge Function was not deployed.
+- Production `fests` also has a public SELECT policy for published rows without a college predicate.
+
+**Impact:** A published event marked `visibility_scope='college'` is hidden by normal Hapn UI filtering unless a matching college is selected, but it is still readable directly through the anonymous Supabase API if its ID is known or queried. The same applies to published fests if their college association is meant to be private. This finding does not prove that the content is intended to be confidential; it proves that the current college scoping is a discovery/UI rule, not an authorization boundary.
+
+**Do not hot-fix the RLS policy alone.** The current event listing and detail page deliberately use the public client to fetch college-filtered rows. Changing the anon policy to `visibility_scope='all'` without first implementing a verified-student read path would break the existing college event discovery flow.
+
+For actual student-only access, complete Phase 4 production activation first, then implement and test:
+1. An anonymous policy that exposes only genuinely public `visibility_scope='all'` events.
+2. An authenticated policy or narrow SECURITY DEFINER RPC that returns college-scoped rows only when the signed-in student's verified college matches the event's college.
+3. A client change that loads college-scoped events through the authenticated session and does not trust localStorage college selection as identity.
+4. Equivalent explicit policy decisions for fests, including whether published college fests are intended to be publicly discoverable.
+
+Until that work is activated and verified, product copy should say college-filtered / college-selected rather than implying that these records are protected from direct public API access. No production data or policy was changed during this inspection.
