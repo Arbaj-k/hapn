@@ -79,6 +79,11 @@ begin
   if v_event.registration_mode<>'internal' then
     raise exception 'This event uses its organiser registration link' using errcode='22023';
   end if;
+  if v_event.college_id is not null and not exists (
+    select 1 from public.colleges c where c.id=v_event.college_id and c.is_active is true
+  ) then
+    raise exception 'The event college is not active on Hapn' using errcode='42501';
+  end if;
   if v_event.visibility_scope<>'all' and v_event.college_id is distinct from v_profile.college_id then
     raise exception 'This event is only available to students from its college' using errcode='42501';
   end if;
