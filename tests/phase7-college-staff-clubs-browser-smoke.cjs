@@ -67,7 +67,8 @@ async function run(){
     await page.getByText('Membership updated.').waitFor();
     await page.locator('#club-memberships-list').getByText('active').waitFor();
     const staffPage = await browser.newPage();
-    await staffPage.addInitScript({content:'window.__phase7Rows='+JSON.stringify(rows)+';'});
+    const staffRows = {...rows, clubs:[{id:'club-1',college_id:'college-1',name:'Robotics Club',slug:'robotics-club',description:'Build and learn.',category:'Technology',status:'pending',created_by:'admin-1'}]};
+    await staffPage.addInitScript({content:'window.__phase7Rows='+JSON.stringify(staffRows)+';'});
     await staffPage.route('https://cdn.jsdelivr.net/**',route=>route.fulfill({status:200,contentType:'application/javascript',body:''}));
     await staffPage.route('**/js/config.js',route=>route.fulfill({status:200,contentType:'application/javascript',body:'window.CE_CONFIG={};'}));
     await staffPage.route('**/js/supabase.js*',route=>route.fulfill({status:200,contentType:'application/javascript',body:supabaseMock}));
