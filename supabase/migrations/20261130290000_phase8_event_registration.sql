@@ -57,7 +57,7 @@ declare
 begin
   if v_user is null then raise exception 'Sign in to register' using errcode='42501'; end if;
   select p.role,p.is_active,p.college_id,p.college_email_verified
-    into v_profile from public.profiles p where p.user_id=v_user;
+    into v_profile from public.profiles p where p.user_id=v_user for share;
   if not found or v_profile.role<>'student' or v_profile.is_active is not true
      or v_profile.college_email_verified is not true or v_profile.college_id is null then
     raise exception 'An active, college-verified student account is required' using errcode='42501';
