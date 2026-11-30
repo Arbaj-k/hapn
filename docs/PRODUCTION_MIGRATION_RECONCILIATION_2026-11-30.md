@@ -274,3 +274,27 @@ order by table_name, grantee, privilege_type;
 **Production migration activation is not ready.** The inventory and live-schema comparison identify concrete aliases, already-applied effects, absent Phase 2–9 objects, chat-retention/privilege gaps, and migration-order hazards. The unresolved historical SQL and duplicate ledger row prevent a safe blanket repair or push.
 
 This report does not authorize production changes. No production migration, repair, SQL write, Edge Function deployment, secret update, Cloudflare change, merge, or site deployment was performed.
+
+
+## 2026-12-01 read-only addendum: inbox and anonymous-chat abuse controls
+
+A fresh read-only Supabase migration-history check still returns 68 hosted rows. It confirms these four production migrations are recorded under their own versions:
+
+| Hosted version | Hosted migration name |
+|---|---|
+| `20261130071034` | `strengthen_hapn_inbox_abuse_limits` |
+| `20261130071051` | `harden_anonymous_chat_matching_rate_limits` |
+| `20261130071120` | `remove_unneeded_anon_table_privileges` |
+| `20261130071303` | `preserve_next_chat_flow_with_abuse_limits` |
+
+The current repository does not contain exact local migration files for those four hosted version/name pairs. PR #140's combined file `20261130000100_harden_inbox_and_anonymous_chat_abuse.sql` is **not** a substitute: it is a different version, predates the four hosted rows, and must not be pushed or marked applied as a proxy. Reconstruct exact per-version SQL or verify the original migration bodies before any future migration push. Do not use `migration repair`, `--include-all`, or manual history edits.
+
+Read-only live-definition checks confirmed:
+- `submit_hapn_inbox` has advisory-lock-backed caps of 3/hour and 8/day per normalized email, plus 5/hour and 12/day per authenticated user.
+- `chat_match_start` has an anonymous-auth-only path, advisory-lock serialization, an 8-attempt/10-minute cap and a 15-second retry interval.
+- `chat_match_rate_limits` is private to backend/service access; private chat queue/conversation/message browser grants are restricted to the authenticated DB role rather than the `anon` role.
+- The existing `chat_messages.chat_message_rate_limit` trigger is present. Community post/comment rate-limit triggers and `hapn_guard_private_chat_report_insert` were absent at inspection time; PR #196 adds a separate forward-only migration for those gaps.
+- Existing chat/community length checks are already present (group message body 1–500, community post title 3–140 and body 1–2000, community comment body 1–1000). Do not add duplicate constraints from the old PR #106 migration.
+- The hourly `hapn-chat-expiry-hourly` job and existing cleanup triggers/functions are present. The old PR #106 stale-session cleanup migration is intentionally not carried forward; it would duplicate/change existing expiry behavior.
+
+No production SQL, data, migration history, secrets, Edge Functions or Cloudflare resources were changed during this inspection.
