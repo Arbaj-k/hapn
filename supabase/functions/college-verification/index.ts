@@ -196,7 +196,7 @@ Deno.serve(async (req: Request) => {
       try {
         const candidate = new URL(requestedReturn, "https://hapn.info");
         if ((candidate.origin === "https://hapn.info" || candidate.origin === "https://www.hapn.info") &&
-            (candidate.pathname === "/profile/" || candidate.pathname.startsWith("/connect/board/"))) {
+            (candidate.pathname === "/profile/" || candidate.pathname === "/connect/board/")) {
           returnPath = candidate.pathname;
         }
       } catch { /* Keep the safe profile default. */ }
