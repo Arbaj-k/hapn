@@ -31,11 +31,11 @@ const supabaseMock = [
   'else if(operation==="delete"){const matched=list.filter(row=>filters.every(test=>test(row)));rows[table]=list.filter(row=>!filters.every(test=>test(row)));result={data:matched,error:null};}',
   'else{const matched=list.filter(row=>filters.every(test=>test(row))).map(row=>table==="club_memberships"?{...row,clubs:{name:"Robotics Club"}}:{...row});result={data:matched,error:null};}',
   'return Promise.resolve(result).then(resolve,reject);}catch(error){return Promise.reject(error).then(resolve,reject);}}};return q;}',
-  'window.sb={from:query,rpc:async(name)=>({data:name==="current_college_id"?"college-1":null,error:null})};',
+  'window.sb={from:query,auth:{getUser:async()=>({data:{user:{id:'admin-1',email:'admin@example.test'}},error:null})},rpc:async(name)=>({data:name==='current_college_id'?'college-1':name==='list_college_staff_management'?{staff:[],invitations:[]}:null,error:null}),functions:{invoke:async()=>({data:{sent:true},error:null})}};',
   '})();'
 ].join('\n');
 const commonStub = 'window.CE = window.CE || {};';
-const authStub = "window.CE.currentProfile={role:'college_admin',college_id:'college-1'};window.CE.auth={requireAdmin:async()=>({id:'admin-1',email:'admin@example.test'})};";
+const authStub = "window.CE.currentProfile={role:'college_admin',college_id:'college-1'};window.CE.auth={getProfile:async()=>({role:'college_admin',is_active:true,college_id:'college-1'}),requireAdmin:async()=>({id:'admin-1',email:'admin@example.test'})};";
 async function run(){
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   const base='http://127.0.0.1:'+server.address().port;
@@ -50,6 +50,10 @@ async function run(){
     await page.route('**/js/auth.js',route=>route.fulfill({status:200,contentType:'application/javascript',body:authStub}));
     await page.goto(base+'/admin/clubs.html');
     await page.waitForFunction(()=>document.querySelector('#admin-content')?.hidden===false);
+    await page.getByRole('heading',{name:'College staff access'}).waitFor();
+    await page.locator('#staff-invite-email').fill('staff@example.test');
+    await page.locator('#staff-invite-submit').click();
+    await page.getByText(/Invitation sent/).waitFor();
     await page.locator('#club-name').fill('Robotics Club');
     await page.locator('#club-slug').fill('robotics-club');
     await page.locator('#club-category').fill('Technology');
