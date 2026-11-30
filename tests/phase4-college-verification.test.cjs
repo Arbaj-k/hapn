@@ -97,7 +97,7 @@ assert.match(adminJs, /review_college_verification_request/);
 assert.match(adminJs, /getAuthenticatorAssuranceLevel/);
 assert.match(postgresRuntime, /Existing campus member was not backfilled/);
 assert.match(postgresRuntime, /Normal account with unapproved email domain was not created/);
-assert.match(postgresRuntime, /College Admin did not receive the college-scoped verification queue/);
+assert.match(postgresRuntime, /College Admin received a request from another college/);\nassert.match(postgresRuntime, /College Admin reviewed a request belonging to another college/);
 assert.match(postgresRuntime, /College switch did not reset verification/);
 assert.match(postgresRuntime, /College email token was not consumed/);
 assert.match(common, /student-header\.js/);
