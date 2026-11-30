@@ -75,6 +75,13 @@ begin
     v_after := case when v_new is null then null else
       jsonb_build_object('name',v_new->>'name','is_active',v_new->>'is_active') end;
     if tg_op = 'UPDATE' then v_relevant_change := v_before is distinct from v_after; end if;
+  elsif tg_table_name = 'college_feature_flags' then
+    v_id := coalesce(v_new->>'id',v_old->>'id');
+    v_before := case when v_old is null then null else
+      jsonb_build_object('feature_key',v_old->>'feature_key','college_id',v_old->>'college_id','enabled',v_old->>'enabled') end;
+    v_after := case when v_new is null then null else
+      jsonb_build_object('feature_key',v_new->>'feature_key','college_id',v_new->>'college_id','enabled',v_new->>'enabled') end;
+    if tg_op = 'UPDATE' then v_relevant_change := v_before is distinct from v_after; end if;
   elsif tg_table_name = 'hapn_inbox' then
     if tg_op <> 'UPDATE' then
       if tg_op = 'DELETE' then return old; end if;
@@ -156,6 +163,11 @@ create unique index if not exists college_feature_flags_college_key
   on public.college_feature_flags(feature_key,college_id) where college_id is not null;
 create index if not exists college_feature_flags_college_idx
   on public.college_feature_flags(college_id);
+
+drop trigger if exists college_feature_flags_security_audit on public.college_feature_flags;
+create trigger college_feature_flags_security_audit
+  after insert or update or delete on public.college_feature_flags
+  for each row execute function public.capture_admin_security_audit();
 
 alter table public.college_feature_flags enable row level security;
 revoke all on public.college_feature_flags from public, anon, authenticated;
