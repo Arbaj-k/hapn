@@ -67,9 +67,23 @@ insert into public.chat_private_reports(id,reporter_id,message_id,reason) values
 
 \i supabase/migrations/20261130170000_restore_chat_moderation_security.sql
 
--- Active Super Admin can review global reports and evidence, and changes are audited.
+-- Super Admin at AAL1 cannot review global chat evidence.
 select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
-select set_config('request.jwt.claims','{"sub":"11111111-1111-4111-8111-111111111111","aal":"aal2","is_anonymous":false}',false);
+select set_config('request.jwt.claims','{"sub":"11111111-1111-4111-8111-111111111111","aal":"aal1","session_id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","is_anonymous":false}',false);
+set role authenticated;
+do $aal1_denied$
+begin
+ if (select count(*) from public.chat_reports) <> 0
+   or (select count(*) from public.chat_messages) <> 0
+   or (select count(*) from public.chat_private_reports) <> 0 then
+   raise exception 'FAIL: AAL1 Super Admin received chat moderation access';
+ end if;
+end
+$aal1_denied$;
+reset role;
+
+-- Active Super Admin with AAL2 and a live Auth session can moderate; actions are audited.
+select set_config('request.jwt.claims','{"sub":"11111111-1111-4111-8111-111111111111","aal":"aal2","session_id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","is_anonymous":false}',false);
 set role authenticated;
 do $super_admin_access$
 begin
@@ -99,6 +113,20 @@ begin
  end if;
 end
 $audit_assert$;
+
+-- AAL2 without a live Auth session must not retain moderator access.
+select set_config('request.jwt.claims','{"sub":"11111111-1111-4111-8111-111111111111","aal":"aal2","session_id":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee","is_anonymous":false}',false);
+set role authenticated;
+do $stale_session_denied$
+begin
+ if (select count(*) from public.chat_reports) <> 0
+   or (select count(*) from public.chat_messages) <> 0
+   or (select count(*) from public.chat_private_reports) <> 0 then
+   raise exception 'FAIL: stale Super Admin session retained chat moderation access';
+ end if;
+end
+$stale_session_denied$;
+reset role;
 
 -- College Admins and legacy admins must not receive global chat moderation.
 select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',false);
