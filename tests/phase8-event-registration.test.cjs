@@ -16,6 +16,7 @@ assert.match(migration,/registration_mode text not null default 'external'/);
 assert.match(migration,/registration_capacity integer/);
 assert.match(migration,/internal_registration_deadline timestamptz/);
 assert.match(migration,/unique \(event_id,user_id\)/);
+assert.match(migration,/on delete restrict/);
 assert.match(migration,/alter table public\.event_registrations enable row level security/);
 assert.match(migration,/user_id=\(select auth\.uid\(\)\)/);
 assert.match(migration,/college_email_verified is not true/);
