@@ -567,6 +567,11 @@
         if (nextId) {
           await OneSignal.login(nextId);
           activeExternalId = nextId;
+          // Existing OneSignal subscribers should also receive an FCM token without
+          // another permission prompt. The /fcm/ worker remains isolated from OneSignal.
+          if ("Notification" in window && Notification.permission === "granted") {
+            await registerHapnFcm(nextId);
+          }
         } else if (activeExternalId) {
           await OneSignal.logout();
           activeExternalId = null;

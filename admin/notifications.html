@@ -24,7 +24,7 @@
       <div class="field"><label for="broadcast-audience">Audience</label><select id="broadcast-audience" required><option value="all">All Hapn push subscribers</option><option value="college">One college's verified Connect members</option></select></div>
       <div class="field" id="college-field" hidden><label for="broadcast-college">College</label><select id="broadcast-college"><option value="">Choose a college</option></select></div>
       <div class="field"><label for="broadcast-url">Open this Hapn page</label><input id="broadcast-url" type="text" maxlength="300" value="/" required placeholder="/events/"><span class="hint">Use a Hapn path such as /events/, /fests/, /connect/ or /hapnx/.</span></div>
-      <div class="form-actions"><button class="btn btn-primary" id="send-broadcast" type="submit">Send notification</button><span class="hint">Only users who enabled push notifications can receive a browser push.</span></div>
+      <div class="form-actions"><button class="btn btn-primary" id="send-broadcast" type="submit">Send notification</button><button class="btn btn-outline" id="test-fcm-push" type="button">Send me a test notification</button><span class="hint">The test goes only to your signed-in admin account. Broadcasts still use the existing OneSignal flow.</span></div>
     </form>
   </main>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
