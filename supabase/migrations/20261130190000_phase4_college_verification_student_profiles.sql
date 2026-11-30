@@ -405,6 +405,29 @@ create policy "Students and assigned admins read verification requests"
         and college_id=public.current_college_id())
   );
 
+create or replace function public.close_stale_college_verification_requests()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+begin
+  if new.college_id is distinct from old.college_id then
+    update public.college_verification_requests
+      set status='rejected',
+          admin_note='This request was closed because the student changed their selected college.',
+          reviewed_at=pg_catalog.now()
+    where user_id=old.user_id and status='pending';
+  end if;
+  return new;
+end
+$function$;
+revoke all on function public.close_stale_college_verification_requests() from public, anon, authenticated;
+drop trigger if exists profiles_close_stale_verification_requests on public.profiles;
+create trigger profiles_close_stale_verification_requests
+  after update of college_id on public.profiles
+  for each row execute function public.close_stale_college_verification_requests();
+
 create or replace function public.request_manual_college_verification(
   p_college_email text,
   p_student_note text default null
@@ -439,6 +462,14 @@ begin
     where r.user_id=auth.uid() and r.status='pending'
   ) then
     raise exception 'You already have a pending verification request';
+  end if;
+
+  if exists (
+    select 1 from public.college_verification_requests r
+    where r.user_id=auth.uid() and r.created_at > pg_catalog.now()-interval '24 hours'
+    group by r.user_id having count(*) >= 3
+  ) then
+    raise exception 'You have submitted too many manual verification requests. Try again tomorrow';
   end if;
 
   insert into public.college_verification_requests(user_id,college_id,college_email,student_note)
