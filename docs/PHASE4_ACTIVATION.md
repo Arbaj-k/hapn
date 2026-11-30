@@ -10,7 +10,8 @@ This runbook is for a deliberate production activation after the Phase 3 migrati
 - Single-use, 30-minute email tokens with SHA-256 hashes stored in Postgres.
 - Manual College Admin review for colleges without an approved email-domain mapping.
 - College-scoped review queue and server-side live AAL2 checks.
-- College switching clears the previous badge, campus membership, private campus contact, pending manual request, and outstanding verification tokens.
+- College switching clears the previous badge, campus membership, private campus contact, pending manual request, and outstanding verification tokens. Automatically closed manual requests are recorded as `cancelled`, distinct from an actual admin `rejected` decision.
+- Completing either email-domain verification or manual College Admin approval consumes outstanding email tokens and cancels any competing pending manual request.
 - Campus Board membership is created only after email verification or manual approval.
 
 ## Production activation prerequisites
@@ -21,7 +22,7 @@ This runbook is for a deliberate production activation after the Phase 3 migrati
    npx -y supabase@latest migration list --linked
    npx -y supabase@latest db push --dry-run
    ```
-3. Confirm that every pending migration is expected and ordered. Phase 3 migrations dated `20261130160000`, `20261130170000`, and `20261130180000` precede Phase 4 migration `20261130190000_phase4_college_verification_student_profiles.sql`. Stop if any additional, missing, or unexpected migration appears.
+3. Confirm that every pending migration is expected and ordered. Phase 3 migrations dated `20261130160000`, `20261130170000`, and `20261130180000` precede Phase 4 migrations in this exact order: `20261130190000_phase4_college_verification_student_profiles.sql`, `20261130200000_phase4_finalize_student_verification.sql`, and `20261130210000_phase4_verification_request_cancellation_status.sql`. Stop if any additional, missing, or unexpected migration appears.
 4. Confirm that `college_email_domains` contains only approved, lowercase domains mapped to the correct active colleges. Do not infer or bulk-add domains.
 5. In Supabase Auth URL Configuration, allow the production callback route for both canonical hosts:
    - `https://hapn.info/auth/callback/`
