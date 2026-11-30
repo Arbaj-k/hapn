@@ -160,7 +160,7 @@ $test$;
 
 -- Atomic email-token issuance enforces the hourly limit under a per-user DB lock.
 insert into auth.users(id,email,is_anonymous,email_confirmed_at,raw_user_meta_data)
-values ('20000000-0000-4000-8000-000000000006','ratelimit@gmail.com',false,now(),'{\"full_name\":\"Rate Limit Student\"}');
+values ('20000000-0000-4000-8000-000000000006','ratelimit@gmail.com',false,now(),'{"full_name":"Rate Limit Student"}');
 update public.profiles set college_id='10000000-0000-4000-8000-000000000001'
 where user_id='20000000-0000-4000-8000-000000000006';
 do $test$
