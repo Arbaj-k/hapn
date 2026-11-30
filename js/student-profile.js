@@ -63,14 +63,15 @@ async function loadColleges(){
 }
 async function loadManualStatus(){
  try{
-  const {data,error}=await sb.from('college_verification_requests').select('status,created_at,admin_note').eq('user_id',user.id).order('created_at',{ascending:false}).limit(1).maybeSingle();
-  if(error||!data)return;
-  if(data.status==='pending'){
+  const {data,error}=await sb.rpc('get_my_college_verification_request');
+  if(error||!data?.length)return;
+  const latest=data[0];
+  if(latest.status==='pending'){
    $('verification-status').className='account-status pending';
    $('verification-status').innerHTML='<strong>Manual review in progress</strong>Your request has been sent to your college admin. You will see the result here.';
    $('manual-submit').disabled=true;
-  }else if(data.status==='rejected'&&profile&&!profile.college_email_verified){
-   notice('Your previous manual verification request was not approved. '+(data.admin_note||'You can update your details and submit a new request.'),'error');
+  }else if(latest.status==='rejected'&&profile&&!profile.college_email_verified){
+   notice('Your previous manual verification request was not approved. '+(latest.admin_note||'You can update your details and submit a new request.'),'error');
   }
  }catch(_){}
 }
