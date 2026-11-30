@@ -52,7 +52,7 @@ assert.match(migration, /profiles_reset_verification_on_college_change/);
 assert.match(migration, /profiles_expire_college_verification_tokens/);
 assert.match(verificationFinalization, /create or replace function public\.finalize_student_college_verification/);
 assert.match(verificationFinalization, /set consumed_at = coalesce\(consumed_at, pg_catalog\.now\(\)\)/);
-assert.match(verificationFinalization, /Successful college verification/);
+assert.match(verificationFinalization, /student completed college verification/);
 assert.match(verificationFinalization, /status = 'pending'/);
 assert.match(migration, /delete from public\.campus_members where user_id = old\.user_id/);
 assert.match(migration, /create or replace view public\.public_profiles/);
