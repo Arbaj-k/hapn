@@ -118,9 +118,11 @@ async function loadSystemHealth(){
   $('health-api-status').textContent=result.checks?.api==='ok'?'Healthy':'Unknown';
   $('health-db-status').textContent=result.checks?.database==='ok'?'Healthy':'Unknown';
   $('health-session-status').textContent=result.checks?.session==='ok'?'Valid':'Unknown';
+  $('health-events-status').textContent=result.checks?.events==='ok'?'Healthy':'Unavailable';
+  $('health-audit-status').textContent=result.checks?.audit==='ok'?'Healthy':'Unavailable';
   $('health-checked-at').textContent='Last checked: '+new Date().toLocaleString();
  }catch(_){
-  $('health-api-status').textContent='Unavailable';$('health-db-status').textContent='Unknown';$('health-session-status').textContent='Unknown';
+  $('health-api-status').textContent='Unavailable';$('health-db-status').textContent='Unknown';$('health-session-status').textContent='Unknown';$('health-events-status').textContent='Unknown';$('health-audit-status').textContent='Unknown';
   $('health-checked-at').textContent='Health check failed. Retry after checking the protected API deployment.';
  }
 }
