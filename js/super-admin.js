@@ -58,13 +58,11 @@ async function loadAudit(){
  const holder=$('audit-list');holder.innerHTML='<div class="empty">Loading audit history…</div>';
  try{
   let query=sb.from('admin_audit_log').select('id,actor_user_id,action,target_table,target_id,before_data,after_data,created_at').order('created_at',{ascending:false}).limit(200);
-  const action=$('audit-action-filter').value,target=$('audit-target-filter').value;
-  if(action)query=query.eq('action',action);if(target)query=query.eq('target_table',target);
   const {data,error}=await query;if(error)throw error;auditRows=data||[];
   const actions=[...new Set(auditRows.map(x=>x.action).filter(Boolean))].sort();
   const targets=[...new Set(auditRows.map(x=>x.target_table).filter(Boolean))].sort();
   const actionSelect=$('audit-action-filter'),targetSelect=$('audit-target-filter');
-  const keepAction=action,keepTarget=target;
+  const keepAction=actionSelect.value,keepTarget=targetSelect.value;
   actionSelect.innerHTML='<option value="">All actions</option>'+actions.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join('');
   targetSelect.innerHTML='<option value="">All target types</option>'+targets.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join('');
   actionSelect.value=keepAction;targetSelect.value=keepTarget;renderAudit();
@@ -73,8 +71,8 @@ async function loadAudit(){
  }
 }
 function renderAudit(){
- const q=$('audit-search').value.trim().toLowerCase();
- const rows=auditRows.filter(x=>!q||[x.actor_user_id,x.action,x.target_table,x.target_id].some(v=>String(v||'').toLowerCase().includes(q)));
+ const q=$('audit-search').value.trim().toLowerCase(),action=$('audit-action-filter').value,target=$('audit-target-filter').value;
+ const rows=auditRows.filter(x=>(!action||x.action===action)&&(!target||x.target_table===target)&&(!q||[x.actor_user_id,x.action,x.target_table,x.target_id].some(v=>String(v||'').toLowerCase().includes(q))));
  $('audit-list').innerHTML=rows.length?table(['TIME','ACTOR','ACTION','TARGET','CHANGE SUMMARY'],rows.map(x=>{
   const before=x.before_data&&typeof x.before_data==='object'?JSON.stringify(x.before_data):'—';
   const after=x.after_data&&typeof x.after_data==='object'?JSON.stringify(x.after_data):'—';
