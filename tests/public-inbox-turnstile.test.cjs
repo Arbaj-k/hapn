@@ -17,6 +17,8 @@ assert.match(client, /action:\s*["']hapn_contact["']/);
 assert.match(client, /functions\.invoke\(["']submit-hapn-inbox["']/);
 assert.doesNotMatch(client, /rpc\(["']submit_hapn_inbox["']/,
   'Browser must not call the privileged inbox RPC directly');
+assert.match(edge, /Access-Control-Allow-Headers.*authorization, apikey, content-type, x-client-info, x-supabase-api-version/,
+  'Supabase Edge Function preflight must allow the SDK request headers');
 assert.match(edge, /Deno\.env\.get\(["']TURNSTILE_SECRET_KEY["']/);
 assert.match(edge, /challenges\.cloudflare\.com\/turnstile\/v0\/siteverify/);
 assert.match(edge, /maxBodyBytes = 16000/);
