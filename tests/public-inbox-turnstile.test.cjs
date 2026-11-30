@@ -9,7 +9,9 @@ const worker = fs.readFileSync('cloudflare/production-headers-worker.js', 'utf8'
 
 assert.match(html, /challenges\.cloudflare\.com\/turnstile\/v0\/api\.js/);
 assert.match(html, /id="turnstile-widget"/);
+assert.doesNotMatch(html, /onload=/i, "Inline event handlers are blocked by the production CSP");
 assert.match(client, /turnstile\.render/);
+assert.match(client, /addEventListener/);
 assert.match(client, /action:\s*["']hapn_contact["']/);
 assert.match(client, /functions\.invoke\(["']submit-hapn-inbox["']/);
 assert.doesNotMatch(client, /rpc\(["']submit_hapn_inbox["']/,
