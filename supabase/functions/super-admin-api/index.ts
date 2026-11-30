@@ -54,6 +54,21 @@ Deno.serve(async (req: Request) => {
     return json({ error: "Two-step verification is required. Sign in again and complete your authenticator check." }, 403);
   }
 
+  const writeAdminAudit = async (
+    action: string, targetTable: string, targetId: string,
+    beforeData: Record<string, unknown> | null, afterData: Record<string, unknown> | null,
+  ): Promise<boolean> => {
+    const { error } = await admin.from("admin_audit_log").insert({
+      actor_user_id: userData.user.id, action, target_table: targetTable, target_id: targetId,
+      before_data: beforeData, after_data: afterData,
+    });
+    if (error) {
+      console.error("[super-admin-api]", requestId, "admin_audit_write_failed");
+      return false;
+    }
+    return true;
+  };
+
   try {
     if (body.action === "finalize_admin_activation") {
       const email = String(userData.user.email ?? "").trim().toLowerCase();
@@ -102,12 +117,37 @@ Deno.serve(async (req: Request) => {
         if (acceptErr) return fail("invitation_accept_failed");
         return json({ error: "This invitation has already been used or is no longer pending." }, 409);
       }
-      return json({ ok: true, message: "College Admin account activated." });
+      const auditOk = await writeAdminAudit("admin_invitations.accepted", "admin_invitations", invitation.id,
+        { college_id: invitation.college_id, status: "pending", expires_at: invitation.expires_at },
+        { college_id: invitation.college_id, status: "accepted", expires_at: invitation.expires_at });
+      return json({ ok: true, message: auditOk ? "College Admin account activated." : "College Admin account activated, but audit logging failed. Do not repeat the activation.", audit_warning: !auditOk });
     }
 
     const { data: profile, error: profileErr } = await admin.from("profiles").select("role,is_active").eq("user_id", userData.user.id).maybeSingle();
     if (profileErr) return fail("admin_profile_lookup_failed");
     if (profile?.role !== "super_admin" || profile?.is_active !== true) return json({ error: "Super Admin access required" }, 403);
+    if (body.action === "health_check") {
+      const probes = await Promise.all([
+        admin.from("colleges").select("id", { head: true, count: "exact" }),
+        admin.from("profiles").select("user_id", { head: true, count: "exact" }),
+        admin.from("events").select("id", { head: true, count: "exact" }),
+        admin.from("admin_audit_log").select("id", { head: true, count: "exact" })
+      ]);
+      const [collegesProbe, profilesProbe, eventsProbe, auditProbe] = probes;
+      const coreOk = !collegesProbe.error && !profilesProbe.error && !eventsProbe.error;
+      return json({
+        ok: true,
+        checks: {
+          api: "ok",
+          database: coreOk ? "ok" : "degraded",
+          session: "ok",
+          colleges: collegesProbe.error ? "unavailable" : "ok",
+          profiles: profilesProbe.error ? "unavailable" : "ok",
+          events: eventsProbe.error ? "unavailable" : "ok",
+          audit: auditProbe.error ? "unavailable" : "ok"
+        }
+      });
+    }
     if (body.action === "invite_college_admin") {
       const email = String(body.email ?? "").trim().toLowerCase(), collegeId = String(body.college_id ?? ""), fullName = String(body.full_name ?? "").trim().slice(0, 80);
       if (!/^\S+@\S+\.\S+$/.test(email) || !collegeId) return json({ error: "Valid email and college are required" }, 400);
@@ -117,20 +157,30 @@ Deno.serve(async (req: Request) => {
       const { data: existing, error: existingErr } = await admin.from("profiles").select("user_id").eq("email", email).maybeSingle();
       if (existingErr) return fail("existing_admin_lookup_failed");
       if (existing) return json({ error: "This email already has an account. Reassign or deactivate the existing admin instead." }, 409);
-      const { data: invitation, error: createErr } = await admin.from("admin_invitations").insert({ email, college_id: collegeId, invited_by: userData.user.id, status: "pending", expires_at: new Date(Date.now() + 7 * 86400000).toISOString() }).select("id").single();
+      const { data: invitation, error: createErr } = await admin.from("admin_invitations").insert({ email, college_id: collegeId, invited_by: userData.user.id, status: "pending", expires_at: new Date(Date.now() + 7 * 86400000).toISOString() }).select("id,expires_at").single();
       if (createErr) return fail("invitation_create_failed");
       const redirectTo = Deno.env.get("ADMIN_INVITE_REDIRECT") ?? "https://hapn.info/admin/accept-invite.html";
       if (!redirectTo.startsWith("https://hapn.info/")) { await admin.from("admin_invitations").delete().eq("id", invitation.id); return fail("invalid_invite_redirect_configuration"); }
       const { data: invited, error: sendErr } = await admin.auth.admin.inviteUserByEmail(email, { redirectTo, data: { full_name: fullName, college_id: collegeId, invitation_id: invitation.id } });
       if (sendErr) { await admin.from("admin_invitations").delete().eq("id", invitation.id); return fail("auth_invitation_send_failed"); }
-      return json({ ok: true, message: "Invitation sent", user_id: invited.user?.id });
+      const auditOk = await writeAdminAudit("admin_invitations.invite_sent", "admin_invitations", invitation.id, null, {
+        college_id: collegeId, status: "pending", expires_at: invitation.expires_at,
+      });
+      return json({ ok: true, message: auditOk ? "Invitation sent" : "Invitation sent, but audit logging failed. Do not repeat the invitation.", user_id: invited.user?.id, audit_warning: !auditOk });
     }
     if (body.action === "revoke_invitation") {
       const id = String(body.invitation_id ?? "");
       if (!/^[0-9a-f-]{36}$/i.test(id)) return json({ error: "Invalid invitation" }, 400);
-      const { error } = await admin.from("admin_invitations").update({ status: "revoked" }).eq("id", id).eq("status", "pending");
+      const { data: prior, error: priorError } = await admin.from("admin_invitations").select("id,college_id,status,expires_at").eq("id", id).maybeSingle();
+      if (priorError) return fail("invitation_lookup_failed");
+      if (!prior || prior.status !== "pending") return json({ error: "Pending invitation not found" }, 404);
+      const { data: revoked, error } = await admin.from("admin_invitations").update({ status: "revoked" }).eq("id", id).eq("status", "pending").select("id,status").maybeSingle();
       if (error) return fail("invitation_revoke_failed");
-      return json({ ok: true });
+      if (!revoked) return json({ error: "Invitation is no longer pending" }, 409);
+      const auditOk = await writeAdminAudit("admin_invitations.revoked", "admin_invitations", id,
+        { college_id: prior.college_id, status: prior.status, expires_at: prior.expires_at },
+        { college_id: prior.college_id, status: "revoked", expires_at: prior.expires_at });
+      return json({ ok: true, audit_warning: !auditOk, message: auditOk ? "Invitation revoked" : "Invitation revoked, but audit logging failed. Do not repeat the action." });
     }
     if (body.action === "reassign_admin") {
       const userId = String(body.user_id ?? ""), collegeId = String(body.college_id ?? "");
@@ -138,28 +188,44 @@ Deno.serve(async (req: Request) => {
       const { data: college, error: collegeErr } = await admin.from("colleges").select("id,is_active").eq("id", collegeId).maybeSingle();
       if (collegeErr) return fail("reassign_college_lookup_failed");
       if (!college?.is_active) return json({ error: "Choose an active college" }, 400);
+      const { data: prior, error: priorError } = await admin.from("profiles").select("user_id,role,college_id,is_active").eq("user_id", userId).eq("role", "college_admin").maybeSingle();
+      if (priorError) return fail("admin_reassignment_lookup_failed");
+      if (!prior) return json({ error: "College Admin not found" }, 404);
       const { data, error } = await admin.from("profiles").update({ college_id: collegeId }).eq("user_id", userId).eq("role", "college_admin").select("user_id").maybeSingle();
       if (error) return fail("admin_reassignment_failed");
       if (!data) return json({ error: "College Admin not found" }, 404);
-      return json({ ok: true });
+      const auditOk = await writeAdminAudit("profiles.college_reassigned", "profiles", userId,
+        { role: prior.role, college_id: prior.college_id, is_active: prior.is_active },
+        { role: prior.role, college_id: collegeId, is_active: prior.is_active });
+      return json({ ok: true, audit_warning: !auditOk, message: auditOk ? "Administrator reassigned" : "Administrator reassigned, but audit logging failed. Do not repeat the action." });
     }
     if (body.action === "delete_college_admin") {
       const userId = String(body.user_id ?? "");
       if (!/^[0-9a-f-]{36}$/i.test(userId)) return json({ error: "Invalid admin" }, 400);
-      const { data: target, error: targetErr } = await admin.from("profiles").select("user_id,role").eq("user_id", userId).maybeSingle();
+      const { data: target, error: targetErr } = await admin.from("profiles").select("user_id,role,college_id,is_active,email").eq("user_id", userId).maybeSingle();
       if (targetErr) return fail("delete_admin_lookup_failed");
       if (!target || target.role !== "college_admin") return json({ error: "College Admin not found" }, 404);
+      if (String(body.confirmation_phrase ?? "") !== "DELETE " + String(target.email ?? "")) return json({ error: "Typed deletion confirmation does not match" }, 400);
       const { error } = await admin.auth.admin.deleteUser(userId);
       if (error) return fail("admin_deletion_failed");
-      return json({ ok: true });
+      const auditOk = await writeAdminAudit("profiles.college_admin_deleted", "profiles", userId,
+        { role: target.role, college_id: target.college_id, is_active: target.is_active }, null);
+      return json({ ok: true, audit_warning: !auditOk, message: auditOk ? "College Admin removed" : "College Admin removed, but audit logging failed. Do not repeat the action." });
     }
     if (body.action === "set_admin_status") {
       const userId = String(body.user_id ?? "");
       if (!/^[0-9a-f-]{36}$/i.test(userId)) return json({ error: "Invalid admin" }, 400);
-      const { data, error } = await admin.from("profiles").update({ is_active: body.is_active === true }).eq("user_id", userId).eq("role", "college_admin").select("user_id").maybeSingle();
+      const { data: prior, error: priorError } = await admin.from("profiles").select("user_id,role,college_id,is_active").eq("user_id", userId).eq("role", "college_admin").maybeSingle();
+      if (priorError) return fail("admin_status_lookup_failed");
+      if (!prior) return json({ error: "College Admin not found" }, 404);
+      const nextActive = body.is_active === true;
+      const { data, error } = await admin.from("profiles").update({ is_active: nextActive }).eq("user_id", userId).eq("role", "college_admin").select("user_id").maybeSingle();
       if (error) return fail("admin_status_update_failed");
       if (!data) return json({ error: "College Admin not found" }, 404);
-      return json({ ok: true });
+      const auditOk = await writeAdminAudit("profiles.college_admin_status_changed", "profiles", userId,
+        { role: prior.role, college_id: prior.college_id, is_active: prior.is_active },
+        { role: prior.role, college_id: prior.college_id, is_active: nextActive });
+      return json({ ok: true, audit_warning: !auditOk, message: auditOk ? "Admin status updated" : "Admin status updated, but audit logging failed. Do not repeat the action." });
     }
     return json({ error: "Unsupported action" }, 400);
   } catch (_) { return fail("unexpected_handler_error"); }
