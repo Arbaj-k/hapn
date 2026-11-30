@@ -8,7 +8,7 @@
 
   const CE = window.CE;
   const publicDb = window.sbPublic || window.sb;
-  const LIST_COLUMNS = 'id,title,poster_url,date,time,end_date,end_time,venue,category,short_description,registration_deadline,registration_link,is_featured,is_pinned,college_id,visibility_scope';
+  const LIST_COLUMNS = 'id,title,poster_url,date,time,end_date,end_time,venue,category,short_description,registration_deadline,registration_link,registration_mode,registration_capacity,internal_registration_deadline,is_featured,is_pinned,college_id,visibility_scope';
   const state = { events: [], colleges: [], category: 'All', query: '', selectedDate: '', college: '' };
   let shareCareCache = { key: '', at: 0, data: null, error: false };
   let shareCarePending = null;
@@ -44,14 +44,20 @@
     const link = CE.httpsUrl(ev.registration_link);
     const detailUrl = eventPath(ev);
     const canRegister = CE.registrationOpen(ev) && link;
+    const internalOpen = ev.registration_mode === 'internal' && status === 'upcoming' &&
+      (!ev.internal_registration_deadline || Date.parse(ev.internal_registration_deadline) > Date.now());
     const posterDate = ev.date ? new Date(String(ev.date).slice(0, 10) + 'T12:00:00') : null;
     const posterDateValid = posterDate && !Number.isNaN(posterDate.getTime());
     const posterDay = posterDateValid ? String(posterDate.getDate()) : '';
     const posterMonth = posterDateValid ? posterDate.toLocaleDateString('en', { month: 'short' }).toUpperCase() : '';
 
-    const button = canRegister
-      ? '<a class="btn btn-primary btn-block" href="' + CE.esc(link) + '" target="_blank" rel="noopener noreferrer">Register Now</a>'
-      : (link ? '<span class="btn btn-block btn-disabled" aria-disabled="true">' + (status !== 'upcoming' ? 'Event Ended' : 'Registration Closed') + '</span>' : '');
+    const button = ev.registration_mode === 'internal'
+      ? (internalOpen
+        ? '<a class="btn btn-primary btn-block" href="' + detailUrl + '">View &amp; Register</a>'
+        : '<span class="btn btn-block btn-disabled" aria-disabled="true">' + (status !== 'upcoming' ? 'Event Ended' : 'Registration Closed') + '</span>')
+      : (canRegister
+        ? '<a class="btn btn-primary btn-block" href="' + CE.esc(link) + '" target="_blank" rel="noopener noreferrer">Register Now</a>'
+        : (link ? '<span class="btn btn-block btn-disabled" aria-disabled="true">' + (status !== 'upcoming' ? 'Event Ended' : 'Registration Closed') + '</span>' : ''));
 
     const stagger = 'style="--i:' + (index % 12) + '"';
     const page = document.body.getAttribute('data-page');
@@ -370,10 +376,15 @@
     const status = CE.eventStatus(ev);
     const link = CE.httpsUrl(ev.registration_link);
     const canRegister = CE.registrationOpen(ev) && link;
-    const cta = canRegister
-      ? '<a class="btn btn-primary btn-lg" href="' + CE.esc(link) + '" target="_blank" rel="noopener noreferrer">Register</a>' +
-        '<small>Opens the registration form in a new tab.</small>'
-      : '<span class="btn btn-lg btn-disabled" aria-disabled="true">' + (status !== 'upcoming' ? 'This event has ended' : 'Registration closed') + '</span>';
+    const internalOpen = ev.registration_mode === 'internal' && status === 'upcoming' &&
+      (!ev.internal_registration_deadline || Date.parse(ev.internal_registration_deadline) > Date.now());
+    const cta = ev.registration_mode === 'internal'
+      ? (internalOpen
+        ? '<button class="btn btn-primary btn-lg" type="button" id="hapn-register-button" data-event-id="' + CE.esc(ev.id) + '">Register with Hapn</button><small>For active students with a verified college email. <a href="/my-registrations/">My registrations</a></small>'
+        : '<span class="btn btn-lg btn-disabled" aria-disabled="true">' + (status !== 'upcoming' ? 'This event has ended' : 'Registration closed') + '</span>')
+      : (canRegister
+        ? '<a class="btn btn-primary btn-lg" href="' + CE.esc(link) + '" target="_blank" rel="noopener noreferrer">Register</a><small>Opens the registration form in a new tab.</small>'
+        : '<span class="btn btn-lg btn-disabled" aria-disabled="true">' + (status !== 'upcoming' ? 'This event has ended' : 'Registration closed') + '</span>');
 
     // Treat empty values and literal "undefined"/"null" from older records as missing.
     const cleanValue = (value) => {
@@ -492,6 +503,42 @@
     document.head.appendChild(ld);
 
     box.innerHTML = detailHtml(data);
+    const registerButton = document.getElementById('hapn-register-button');
+    if (registerButton) registerButton.addEventListener('click', async () => {
+      const button = registerButton;
+      button.disabled = true;
+      button.textContent = 'Checking account…';
+      try {
+        const authDb = window.sb || publicDb;
+        const { data: userData, error: userError } = await authDb.auth.getUser();
+        if (userError) throw userError;
+        if (!userData?.user) {
+          location.href = '/login/?next=' + encodeURIComponent(location.pathname + location.search);
+          return;
+        }
+        button.textContent = 'Registering…';
+        const { data: result, error } = await authDb.rpc('register_for_event', { p_event_id: data.id });
+        if (error) throw error;
+        button.textContent = 'Registered ✓';
+        button.classList.remove('btn-primary');
+        button.classList.add('btn-disabled');
+        const note = document.createElement('small');
+        note.textContent = 'Your seat is confirmed. ';
+        const linkToList = document.createElement('a');
+        linkToList.href = '/my-registrations/';
+        linkToList.textContent = 'View my registrations';
+        note.appendChild(linkToList);
+        button.insertAdjacentElement('afterend', note);
+      } catch (error) {
+        button.disabled = false;
+        button.textContent = 'Register with Hapn';
+        const message = document.createElement('small');
+        message.className = 'registration-error';
+        message.setAttribute('role', 'alert');
+        message.textContent = error?.message || 'Could not complete your registration. Please try again.';
+        button.insertAdjacentElement('afterend', message);
+      }
+    });
     const ctaBar = box.querySelector('.detail-cta');
     if (ctaBar) ctaBar.setAttribute('data-registration-label', (CE.registrationOpen(data) && CE.httpsUrl(data.registration_link)) ? 'Registration open' : (CE.eventStatus(data) !== 'upcoming' ? 'Event ended' : 'Registration closed'));
   }
