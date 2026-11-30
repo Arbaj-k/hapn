@@ -57,65 +57,6 @@ values ('10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-00000000
 select * from public.chat_match_start('Alpha123');
 
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000002","is_anonymous":true}',false);
-\set ON_ERROR_STOP on
-
-create schema auth;
-do $roles$
-begin
-  if not exists (select 1 from pg_roles where rolname='anon') then create role anon; end if;
-  if not exists (select 1 from pg_roles where rolname='authenticated') then create role authenticated; end if;
-end
-$roles$;
-
-create table auth.users (
-  id uuid primary key,
-  is_anonymous boolean not null default true
-);
-create or replace function auth.jwt()
-returns jsonb language sql stable
-as $function$
-  select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb
-$function$;
-create or replace function auth.uid()
-returns uuid language sql stable
-as $function$
-  select nullif(auth.jwt() ->> 'sub', '')::uuid
-$function$;
-grant usage on schema auth to authenticated;
-grant execute on function auth.jwt(), auth.uid() to authenticated;
-
-create table public.chat_private_conversations (
-  id uuid primary key,
-  user_a uuid not null references auth.users(id),
-  user_b uuid not null references auth.users(id),
-  created_at timestamptz not null default now(),
-  ended_at timestamptz
-);
-create table public.chat_match_queue (
-  user_id uuid primary key references auth.users(id),
-  nickname text not null,
-  status text not null check (status in ('waiting','matched')),
-  conversation_id uuid,
-  queued_at timestamptz not null default now(),
-  matched_user_id uuid references auth.users(id)
-);
-grant usage on schema public to authenticated;
-
-insert into auth.users(id,is_anonymous) values
- ('10000000-0000-4000-8000-000000000001',true),
- ('10000000-0000-4000-8000-000000000002',true),
- ('10000000-0000-4000-8000-000000000003',true),
- ('10000000-0000-4000-8000-000000000004',false);
-
-\ir ../supabase/migrations/20261130230000_phase5_anonymous_chat_block_controls.sql
-
-set role authenticated;
-select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","is_anonymous":true}',false);
-insert into public.chat_user_blocks(blocker_id,blocked_id,blocked_nickname)
-values ('10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002','BlockedTwo');
-select * from public.chat_match_start('Alpha123');
-
-select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000002","is_anonymous":true}',false);
 select * from public.chat_match_start('Bravo123');
 do $assert_private_visibility$
 begin
