@@ -18,6 +18,8 @@ assert.match(migration,/auth\.sessions/);
 assert.match(migration,/is_anonymous/);
 assert.match(migration,/event_college_id is distinct from v_challenge\.college_id/);
 assert.match(migration,/unique\(registration_id\)/);
+assert.match(migration,/registration_id uuid references public\.event_registrations\(id\) on delete set null/);
+assert.match(migration,/user_id uuid references auth\.users\(id\) on delete set null/);
 assert.match(migration,/event_id uuid not null references public\.events\(id\) on delete restrict/);
 assert.match(migration,/Students read own event attendance/);
 assert.match(migration,/college_event_attendance_summary/);
