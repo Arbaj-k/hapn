@@ -74,6 +74,9 @@ async function loadManualStatus(){
   }else if(latest.status==='rejected'&&profile&&!profile.college_email_verified){
    notice('Your previous manual verification request was not approved. '+(latest.admin_note||'You can update your details and submit a new request.'),'error');
   }
+  else if(latest.status==='cancelled'&&profile&&!profile.college_email_verified){
+   notice(latest.admin_note||'Your previous verification request was closed because your college or verification status changed. You can submit a new request if needed.','info');
+  }
  }catch(_){}
 }
 async function saveProfile(event){
