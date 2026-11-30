@@ -98,8 +98,13 @@ async function changeCollege(){
   const {error}=await sb.from('profiles').update({college_id:next}).eq('user_id',user.id);
   if(error)throw error;
   await refreshProfile();
-  if(window.HapnCollegeSelection&&next)window.HapnCollegeSelection.set(next);
-  else if(next){try{localStorage.setItem('hapn_selected_college_id',next);}catch(_){}}
+  if(window.HapnCollegeSelection){
+   await window.HapnCollegeSelection.ready;
+   window.HapnCollegeSelection.set(next||'');
+  }else{
+   try{if(next)localStorage.setItem('hapn_selected_college_id',next);else localStorage.removeItem('hapn_selected_college_id');}catch(_){}
+   try{document.cookie='hapn_college_id='+(next?encodeURIComponent(next):'')+'; Path=/; Max-Age='+(next?31536000:0)+'; SameSite=Lax; Secure';}catch(_){}
+  }
   notice('College updated. Any previous campus verification has been reset. Verify your new college to restore your badge.','success');
  }catch(error){$('college-select').value=profile.college_id||'';notice(error.message||'Could not update your college.','error');}
  finally{$('college-select').disabled=false;paintStatus();}
