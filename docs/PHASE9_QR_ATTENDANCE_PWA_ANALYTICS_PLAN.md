@@ -1,6 +1,6 @@
 # Phase 9 — QR Attendance, PWA & Analytics
 
-Status: repository audit complete; implementation branch created. No production schema, data, or deployment changes.
+Status: core implementation committed on an isolated stacked branch; CI validation is in progress. No production schema, data, or deployment changes.
 
 ## Branching and dependency
 - Branch: `phase9-qr-attendance-pwa-analytics`
@@ -65,3 +65,23 @@ Status: repository audit complete; implementation branch created. No production 
 ## Activation boundary
 - Implementation and tests only on this branch.
 - No production migration, Edge Function deployment, secrets/Cloudflare changes, production data modification, merge, or deployment without explicit approval.
+
+## Implemented on the Phase 9 branch
+
+- Added short-lived 256-bit QR challenges; only SHA-256 digests are persisted and each challenge expires after 45 seconds.
+- Added event-scoped attendance sessions with one open session per event, College Admin AAL2/live-session enforcement, and college ownership checks.
+- Added server-side student check-in validation for active verified student accounts, active college, event visibility, current session/challenge, check-in time window, and active Phase 8 registration.
+- Added a unique attendance record per registration/event; students can read only their own attendance. Checked-in registrations cannot be cancelled and event/registration history is retained.
+- Added College Admin event roster and attendance aggregates plus Super Admin aggregate-only analytics; analytics do not return student emails or raw student rows.
+- Added the /attendance/ student check-in page with native QR camera scanning where supported and a manual token fallback. Added student menu/profile shortcuts and check-in status on My Registrations.
+- Added rotating QR display, session open/close controls, and event-scoped roster/summary to the existing College Admin event editor. No staff attendance permission was added.
+- Hardened the service worker: only a small allowlist of public navigation pages can be cached; profile, registration, attendance, admin, auth and other private routes are excluded. Cache cleanup only removes Hapn-owned caches.
+- Added service-worker update prompt and centralized public-page PWA install/update script loading.
+- Added static security tests, PostgreSQL QR attendance runtime tests, and Chromium PWA/student check-in browser tests; CI workflow includes Phase 9.
+
+## Remaining validation before review-ready
+
+- Confirm the latest Phase 9 CI head is green, especially the PostgreSQL runtime fixture and both browser tests.
+- Add/verify a Chromium test for the College Admin QR session/rotation controls.
+- Review aggregate analytics rendering and event roster UX on mobile.
+- No production migration, Edge Function deployment, secrets/Cloudflare changes, merge, or deployment has been performed.
