@@ -699,6 +699,237 @@ declare
   v_name text;
 begin
   if p_token_hash is null or p_token_hash !~ '^[0-9a-f]{64}
+  from public.college_verification_tokens
+  where token_hash=p_token_hash and user_id=p_user_id and consumed_at is null and expires_at>pg_catalog.now()
+  for update;
+  if not found then raise exception 'This verification link is invalid, expired, or already used'; end if;
+
+  if not exists (
+    select 1 from public.college_email_domains d
+    join public.colleges c on c.id=d.college_id and c.is_active=true
+    where d.college_id=v_token.college_id
+      and d.domain=lower(split_part(v_token.college_email,'@',2))
+      and d.is_active=true
+  ) then raise exception 'This college email domain is no longer approved'; end if;
+
+  if not exists (
+    select 1 from public.profiles p
+    where p.user_id=v_token.user_id and p.role='student' and p.is_active=true
+  ) then raise exception 'Student profile is unavailable'; end if;
+
+  update public.college_verification_tokens set consumed_at=pg_catalog.now()
+  where token_hash=p_token_hash;
+
+  -- Separate college change from verification so the reset trigger always runs.
+  update public.profiles set college_id=v_token.college_id
+  where user_id=v_token.user_id and college_id is distinct from v_token.college_id;
+  update public.profiles
+    set college_email=v_token.college_email,
+        college_email_verified=true,
+        verified_campus_badge=true,
+        campus_verified_at=pg_catalog.now(),
+        verification_method='email_domain'
+    where user_id=v_token.user_id and role='student'
+    returning full_name into v_name;
+
+  insert into public.campus_members(user_id,email,college_id,full_name)
+  values (v_token.user_id,v_token.college_email,v_token.college_id,v_name)
+  on conflict (user_id) do update
+    set email=excluded.email,college_id=excluded.college_id,
+        full_name=coalesce(excluded.full_name,campus_members.full_name),
+        updated_at=pg_catalog.now();
+
+  return jsonb_build_object('success',true,'college_id',v_token.college_id,'return_path',v_token.return_path);
+end
+$function$;
+
+revoke all on function public.complete_college_email_verification(text,uuid) from public, anon, authenticated;
+grant execute on function public.complete_college_email_verification(text,uuid) to service_role;
+
+-- Public profile projection deliberately exposes only the approved public fields.
+-- The view owner is the only role that reads the private base table for this view.
+create or replace view public.public_profiles
+with (security_barrier = true)
+as
+select
+  p.user_id as id,
+  p.full_name,
+  p.avatar_path as avatar_url,
+  p.college_id,
+  p.department,
+  p.bio,
+  p.verified_campus_badge
+from public.profiles p
+where p.is_active=true and p.role='student';
+
+revoke all on public.public_profiles from public;
+grant select on public.public_profiles to anon, authenticated;
+
+-- Public avatars contain no profile PII. Uploads are private to the owner folder.
+insert into storage.buckets (id,name,public,file_size_limit,allowed_mime_types)
+values ('profile-avatars','profile-avatars',true,2097152,array['image/jpeg','image/png','image/webp'])
+on conflict (id) do update set
+  public=excluded.public,
+  file_size_limit=excluded.file_size_limit,
+  allowed_mime_types=excluded.allowed_mime_types;
+
+drop policy if exists "Public can view profile avatars" on storage.objects;
+create policy "Public can view profile avatars"
+  on storage.objects for select to anon,authenticated
+  using (bucket_id='profile-avatars');
+
+drop policy if exists "Students upload own profile avatars" on storage.objects;
+create policy "Students upload own profile avatars"
+  on storage.objects for insert to authenticated
+  with check (
+    bucket_id='profile-avatars'
+    and public.is_real_campus_user()
+    and (storage.foldername(name))[1]=(select auth.uid())::text
+  );
+
+drop policy if exists "Students update own profile avatars" on storage.objects;
+create policy "Students update own profile avatars"
+  on storage.objects for update to authenticated
+  using (
+    bucket_id='profile-avatars'
+    and public.is_real_campus_user()
+    and (storage.foldername(name))[1]=(select auth.uid())::text
+  )
+  with check (
+    bucket_id='profile-avatars'
+    and public.is_real_campus_user()
+    and (storage.foldername(name))[1]=(select auth.uid())::text
+  );
+
+drop policy if exists "Students delete own profile avatars" on storage.objects;
+create policy "Students delete own profile avatars"
+  on storage.objects for delete to authenticated
+  using (
+    bucket_id='profile-avatars'
+    and public.is_real_campus_user()
+    and (storage.foldername(name))[1]=(select auth.uid())::text
+  );
+
+commit; or p_user_id is null then
+    raise exception 'Invalid or expired verification link' using errcode='22023';
+  end if;
+
+  select * into v_token
+  from public.college_verification_tokens
+  where token_hash=p_token_hash and consumed_at is null and expires_at>pg_catalog.now()
+  for update;
+  if not found then raise exception 'This verification link is invalid, expired, or already used'; end if;
+
+  if not exists (
+    select 1 from public.college_email_domains d
+    join public.colleges c on c.id=d.college_id and c.is_active=true
+    where d.college_id=v_token.college_id
+      and d.domain=lower(split_part(v_token.college_email,'@',2))
+      and d.is_active=true
+  ) then raise exception 'This college email domain is no longer approved'; end if;
+
+  if not exists (
+    select 1 from public.profiles p
+    where p.user_id=v_token.user_id and p.role='student' and p.is_active=true
+  ) then raise exception 'Student profile is unavailable'; end if;
+
+  update public.college_verification_tokens set consumed_at=pg_catalog.now()
+  where token_hash=p_token_hash;
+
+  -- Separate college change from verification so the reset trigger always runs.
+  update public.profiles set college_id=v_token.college_id
+  where user_id=v_token.user_id and college_id is distinct from v_token.college_id;
+  update public.profiles
+    set college_email=v_token.college_email,
+        college_email_verified=true,
+        verified_campus_badge=true,
+        campus_verified_at=pg_catalog.now(),
+        verification_method='email_domain'
+    where user_id=v_token.user_id and role='student'
+    returning full_name into v_name;
+
+  insert into public.campus_members(user_id,email,college_id,full_name)
+  values (v_token.user_id,v_token.college_email,v_token.college_id,v_name)
+  on conflict (user_id) do update
+    set email=excluded.email,college_id=excluded.college_id,
+        full_name=coalesce(excluded.full_name,campus_members.full_name),
+        updated_at=pg_catalog.now();
+
+  return jsonb_build_object('success',true,'college_id',v_token.college_id,'return_path',v_token.return_path);
+end
+$function$;
+
+revoke all on function public.complete_college_email_verification(text) from public, anon, authenticated;
+grant execute on function public.complete_college_email_verification(text) to service_role;
+
+-- Public profile projection deliberately exposes only the approved public fields.
+-- The view owner is the only role that reads the private base table for this view.
+create or replace view public.public_profiles
+with (security_barrier = true)
+as
+select
+  p.user_id as id,
+  p.full_name,
+  p.avatar_path as avatar_url,
+  p.college_id,
+  p.department,
+  p.bio,
+  p.verified_campus_badge
+from public.profiles p
+where p.is_active=true and p.role='student';
+
+revoke all on public.public_profiles from public;
+grant select on public.public_profiles to anon, authenticated;
+
+-- Public avatars contain no profile PII. Uploads are private to the owner folder.
+insert into storage.buckets (id,name,public,file_size_limit,allowed_mime_types)
+values ('profile-avatars','profile-avatars',true,2097152,array['image/jpeg','image/png','image/webp'])
+on conflict (id) do update set
+  public=excluded.public,
+  file_size_limit=excluded.file_size_limit,
+  allowed_mime_types=excluded.allowed_mime_types;
+
+drop policy if exists "Public can view profile avatars" on storage.objects;
+create policy "Public can view profile avatars"
+  on storage.objects for select to anon,authenticated
+  using (bucket_id='profile-avatars');
+
+drop policy if exists "Students upload own profile avatars" on storage.objects;
+create policy "Students upload own profile avatars"
+  on storage.objects for insert to authenticated
+  with check (
+    bucket_id='profile-avatars'
+    and public.is_real_campus_user()
+    and (storage.foldername(name))[1]=(select auth.uid())::text
+  );
+
+drop policy if exists "Students update own profile avatars" on storage.objects;
+create policy "Students update own profile avatars"
+  on storage.objects for update to authenticated
+  using (
+    bucket_id='profile-avatars'
+    and public.is_real_campus_user()
+    and (storage.foldername(name))[1]=(select auth.uid())::text
+  )
+  with check (
+    bucket_id='profile-avatars'
+    and public.is_real_campus_user()
+    and (storage.foldername(name))[1]=(select auth.uid())::text
+  );
+
+drop policy if exists "Students delete own profile avatars" on storage.objects;
+create policy "Students delete own profile avatars"
+  on storage.objects for delete to authenticated
+  using (
+    bucket_id='profile-avatars'
+    and public.is_real_campus_user()
+    and (storage.foldername(name))[1]=(select auth.uid())::text
+  );
+
+commit; or p_user_id is null then
+    raise exception 'Invalid or expired verification link' using errcode='22023';
+  end if;
+
   select * into v_token
   from public.college_verification_tokens
   where token_hash=p_token_hash and user_id=p_user_id and consumed_at is null and expires_at>pg_catalog.now()
