@@ -221,6 +221,30 @@ insert into public.college_staff_invitations(email,college_id,permissions,token_
 values('student-b@college.test','bbbbbbbb-2222-4222-8222-222222222222',array['clubs_manage'],
 'repeat0123456789abcdef0123456789abcdef0123456789abcdef0123456789','22222222-2222-4222-8222-222222222222');
 
+-- Unverified and mismatched email accounts cannot consume an invitation.
+reset role;
+select set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333',false);
+select set_config('request.jwt.claims','{"sub":"33333333-3333-4333-8333-333333333333","aal":"aal1"}',false);
+set role authenticated;
+do $unverified_email$ begin
+ begin
+  perform public.accept_college_staff_invitation('repeat0123456789abcdef0123456789abcdef0123456789abcdef0123456789');
+  raise exception 'FAIL: unverified email accepted a staff invitation';
+ exception when sqlstate '42501' then null;
+ end;
+end $unverified_email$;
+reset role;
+update auth.users set email_confirmed_at='2026-11-30T10:00:00Z' where id='33333333-3333-4333-8333-333333333333';
+select set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333',false);
+select set_config('request.jwt.claims','{"sub":"33333333-3333-4333-8333-333333333333","aal":"aal1"}',false);
+set role authenticated;
+do $mismatched_email$ begin
+ begin
+  perform public.accept_college_staff_invitation('repeat0123456789abcdef0123456789abcdef0123456789abcdef0123456789');
+  raise exception 'FAIL: mismatched email accepted a staff invitation';
+ exception when sqlstate '42501' then null;
+ end;
+end $mismatched_email$;
 reset role;
 select set_config('request.jwt.claim.sub','44444444-4444-4444-8444-444444444444',false);
 select set_config('request.jwt.claims','{"sub":"44444444-4444-4444-8444-444444444444","aal":"aal1","email":"student-b@college.test","email_confirmed_at":"2026-11-30T10:00:00Z"}',false);
