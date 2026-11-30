@@ -198,7 +198,7 @@ Only after every file and every hosted history row has one of these outcomes sho
 
 ## 7. Required next implementation sequence
 
-1. Recover the original SQL for the 43 production history rows that have no exact current filename, using repository history/backups where available. The current production migration ledger stores version/name metadata, not the original SQL body.
+1. Recover the original SQL for the 42 production history rows that have no exact current filename, using repository history/backups where available. The current production migration ledger stores version/name metadata, not the original SQL body.
 2. Compare exact SQL definitions for all candidate aliases in section 2; inspect every affected policy, grant, trigger, index and constraint.
 3. Chat report retention and privilege hardening is implemented in draft PR #171. It preserves report evidence across reporter/message deletion, removes unsafe browser mutation privileges, and adds a guarded matchmaking queue FK. All five CI jobs passed; keep it unmerged/unapplied until review.
 4. Event-submission rate limiting and the Phase 3 AAL2/live-session review guard are implemented in draft PR #172. All five CI jobs passed; keep it unmerged/unapplied until the Phase 3 dependency order is reviewed.
