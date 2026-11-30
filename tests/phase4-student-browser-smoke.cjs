@@ -36,7 +36,21 @@ const mockSupabase = `(() => {
     updateUser: async () => ({error:null}),
     signOut: async () => { saveSession(null); return {error:null}; }
   };
-  window.supabase = {createClient:() => ({auth})};
+  const from = table => {
+    const q = {
+      select(){return q;},
+      eq(){return q;},
+      maybeSingle: async () => ok(table==='profiles' ? {
+        user_id:user.id,email:user.email,full_name:'Browser Student',role:'student',is_active:true,
+        college_id:null,phone:null,department:null,graduation_year:null,bio:null,avatar_path:null,
+        college_email:null,college_email_verified:false,verified_campus_badge:false
+      } : null),
+      order: async () => ok([{id:'college-test',name:'Test College'}])
+    };
+    return q;
+  };
+  const client = {auth,from,rpc:async()=>ok([]),storage:{from:()=>({getPublicUrl:()=>({data:{publicUrl:'/avatar.png'}})})}};
+  window.supabase = {createClient:() => client};
 })();`;
 
 async function run() {
@@ -53,6 +67,7 @@ async function run() {
     await page.locator('#password').fill('test-password-123');
     await page.locator('#signup-submit').click();
     await page.waitForURL('**/profile/');
+    await page.waitForFunction(()=>document.querySelector('#full-name')?.value==='Browser Student');
     assert.equal(await page.evaluate(()=>window.__phase4Calls.at(-1)[0]),'signUp');
 
     await page.goto(base+'/login/');
