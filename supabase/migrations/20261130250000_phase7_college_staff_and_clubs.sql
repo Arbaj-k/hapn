@@ -195,7 +195,7 @@ create policy "Students request club membership"
     user_id = (select auth.uid())
     and status = 'pending'
     and club_role = 'member'
-    and exists (select 1 from public.clubs c where c.id = club_id and c.status = 'approved')
+    and exists (select 1 from public.clubs c where c.id = club_id and c.status = 'approved' and c.college_id = public.current_college_id())
   );
 drop policy if exists "Club admins manage memberships" on public.club_memberships;
 create policy "Club admins manage memberships"
@@ -224,6 +224,28 @@ create policy "Club admins manage memberships"
   ));
 
 -- Audit lifecycle changes without recording email addresses or invitation tokens.
+
+create or replace function public.guard_phase7_club_identity()
+returns trigger language plpgsql security definer set search_path = ''
+as $
+begin
+  if tg_op = 'INSERT' then
+    if new.created_by is distinct from auth.uid() then
+      raise exception 'Club creator must be the authenticated user' using errcode = '42501';
+    end if;
+  elsif new.college_id is distinct from old.college_id
+     or new.created_by is distinct from old.created_by then
+    raise exception 'Club college and creator are immutable' using errcode = '42501';
+  end if;
+  return new;
+end;
+$;
+revoke all on function public.guard_phase7_club_identity() from public, anon, authenticated;
+drop trigger if exists clubs_phase7_identity_guard on public.clubs;
+create trigger clubs_phase7_identity_guard
+  before insert or update on public.clubs
+  for each row execute function public.guard_phase7_club_identity();
+
 create or replace function public.audit_phase7_club_change()
 returns trigger language plpgsql security definer set search_path = ''
 as $$
