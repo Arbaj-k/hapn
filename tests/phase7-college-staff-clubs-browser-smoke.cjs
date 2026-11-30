@@ -15,8 +15,9 @@ const rows = {
 };
 const server = http.createServer((req,res)=>{
   const pathname=decodeURIComponent(new URL(req.url,'http://127.0.0.1').pathname);
-  const file=path.resolve(root,'.'+pathname);
+  let file=path.resolve(root,'.'+pathname);
   if(!file.startsWith(root+path.sep)){res.writeHead(403).end();return;}
+  if(pathname.endsWith('/'))file=path.join(file,'index.html');
   fs.readFile(file,(err,body)=>{if(err){res.writeHead(404).end('not found');return;}res.writeHead(200,{'Content-Type':mime[path.extname(file)]||'application/octet-stream'}).end(body);});
 });
 const supabaseMock = [
