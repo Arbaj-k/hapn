@@ -197,7 +197,7 @@ Deno.serve(async (req: Request) => {
         const candidate = new URL(requestedReturn, "https://hapn.info");
         if ((candidate.origin === "https://hapn.info" || candidate.origin === "https://www.hapn.info") &&
             (candidate.pathname === "/profile/" || candidate.pathname.startsWith("/connect/board/"))) {
-          returnPath = candidate.pathname + candidate.search + candidate.hash;
+          returnPath = candidate.pathname;
         }
       } catch { /* Keep the safe profile default. */ }
       const { error: insertError } = await service.from("college_verification_tokens").insert({
