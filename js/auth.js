@@ -140,6 +140,25 @@
       return null;
     }
 
+    // A Super Admin who lands on a College Admin route must be sent to the
+    // separate platform control centre, never shown the generic Access Denied
+    // screen or admitted through the College Admin guard.
+    if (CE.currentProfile && CE.currentProfile.role === 'super_admin' &&
+        CE.currentProfile.is_active === true) {
+      const { data: superAssurance, error: superAssuranceError } =
+        await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (superAssuranceError) {
+        gateMessage('<div class="card" role="alert"><h1>Security verification unavailable</h1><p>Please reload and try again.</p></div>');
+        return null;
+      }
+      if (superAssurance.currentLevel !== 'aal2') {
+        location.replace('/admin/mfa.html?next=' + encodeURIComponent('/admin/super-admin.html'));
+        return null;
+      }
+      location.replace('/admin/super-admin.html');
+      return null;
+    }
+
     if (!admin) {
       gateMessage(
         '<div class="card" role="alert"><h1>Access Denied</h1><p>You do not have administrator permission.</p>' +
