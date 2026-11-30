@@ -78,6 +78,7 @@ Deno.serve(async (req: Request) => {
       const title = String(body.title || "").trim().slice(0, 80);
       const message = String(body.message || "").trim().slice(0, 180);
       const audience = body.audience === "college" ? "college" : body.audience === "all" ? "all" : "";
+      if (audience === "all" && isCollegeAdmin) return json({ error: "Only Super Admins and legacy global admins can notify all users." }, 403);
       const collegeId = String(body.collegeId || "");
       const rawUrl = String(body.url || "/");
       if (!title || !message || !audience) return json({ error: "Title, message and audience are required." }, 400);
