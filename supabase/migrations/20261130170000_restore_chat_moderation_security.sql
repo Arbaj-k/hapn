@@ -26,12 +26,19 @@ security definer
 set search_path = ''
 as $function$
   select public.is_real_campus_user()
+    and coalesce((select auth.jwt() ->> 'aal'), '') = 'aal2'
     and exists (
       select 1
       from public.profiles p
       where p.user_id = (select auth.uid())
         and p.role = 'super_admin'
         and p.is_active = true
+    )
+    and exists (
+      select 1
+      from auth.sessions s
+      where s.user_id = (select auth.uid())
+        and s.id = nullif((select auth.jwt() ->> 'session_id'), '')::uuid
     );
 $function$;
 
