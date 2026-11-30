@@ -1,0 +1,63 @@
+# Phase 7 — College Admin, Staff & Clubs
+
+Status: initial repository audit complete; implementation plan prepared on an isolated branch. No production changes, merge, or deployment.
+
+## Goal
+
+Extend Hapn's existing multi-college administration with safely delegated college staff access and a college-scoped Clubs directory/management workflow. Preserve the current College Admin dashboard, event submission review, Fests, inbox, verification, notifications, and existing UI language. Do not create a second College Admin login or broaden the Super Admin dashboard.
+
+## Repository findings
+
+- `profiles.role` currently permits only `super_admin` and `college_admin`; `college_admin` requires a college assignment.
+- `js/auth.js` enforces the College Admin role, active profile, assigned active college, and AAL2 before showing the existing admin UI.
+- Existing College Admin workflows include event CRUD, college-scoped Fests, college-scoped event submission review, and existing inbox/verification/notification pages.
+- Fests already use `college_id` and college-scoped RLS.
+- No dedicated college staff membership/permission system or Clubs tables/pages were found in the current `main` tree.
+- The Phase 5 follow-up PR #164 remains open. Phase 7 is isolated on its own branch and must not overwrite that work.
+
+## Proposed work packages
+
+### 7.1 Delegated College Staff access
+- Add a distinct college-staff membership model rather than adding `college_staff` to `profiles.role`. This keeps `CE.auth.requireAdmin()` and Super Admin / College Admin authentication boundaries intact.
+- Support college-scoped staff invitations, activation, suspension, and revocation with expiry and one-time token verification.
+- Use an explicit permission allowlist (initial candidates: event submissions review, Campus Board moderation, inbox response, fest management, club management). Grant only the permissions approved for each staff account.
+- Staff can never manage College Admin accounts, invite other staff, change college ownership, access other colleges, use Super Admin controls, or change role/permission grants unless a narrowly defined permission is explicitly approved.
+- Every staff operation is authorized by database RLS/RPC or a protected Edge Function. Hiding buttons is not authorization.
+- Keep MFA/live-session requirements for privileged staff actions consistent with existing admin security controls; do not silently weaken the current AAL2 gate.
+
+### 7.2 Clubs data and lifecycle
+- Create college-owned clubs with validated names/slugs, descriptions, category, optional logo, lifecycle status, and timestamps.
+- Add club membership with explicit states and scoped roles (member, officer, club lead); one user cannot gain cross-college membership by changing a client-supplied college ID.
+- Define a clear review/approval path controlled by the owning College Admin or a staff account with the specific club-management permission.
+- Keep club ownership and membership college scope immutable through ordinary client updates.
+- Add audit events for club creation, approval/suspension, membership-role changes, and staff permission lifecycle. Never audit invite tokens or private message content.
+- Public discovery exposes only approved/published clubs and safe public fields. Private membership/contact data remains restricted.
+- Do not add club event registration/attendance in this phase; that belongs to the later event registration/QR roadmap phases.
+
+### 7.3 Existing College Admin UI integration
+- Add staff and clubs sections to the existing College Admin experience using the current Hapn admin styling.
+- Provide accessible invite/manage dialogs, clear empty/loading/error states, confirmation for suspension/removal, and responsive layouts.
+- Preserve existing event, fest, inbox, verification, and notification links and behavior.
+
+### 7.4 Tests and review
+- PostgreSQL runtime tests for RLS, role boundaries, cross-college isolation, invitation expiry/replay, membership constraints, and audit immutability.
+- Browser smoke tests for College Admin staff management and Clubs workflows, including keyboard/mobile behavior.
+- Static tests for migration/function grants and no exposure of service-role secrets.
+- Edge Function typecheck and existing Phase 3–6 regression suites.
+- Review migration ordering against the unapplied production migration queue before any activation. Do not apply migrations to production in this phase.
+
+## Security and compatibility invariants
+
+- Existing College Admin authentication and AAL2 checks remain intact.
+- Staff membership is not a Super Admin or College Admin profile role.
+- Every staff and club record is tenant-scoped by database-enforced college identity, not a client-supplied filter alone.
+- No cross-college data leakage; no access to student PII beyond what a specific permission requires.
+- Existing users, event records, Fests, clubs (if any external data appears during implementation), and historical records must be preserved.
+- No paid resources/services.
+- No production database writes/migrations, Edge Function deployment, Cloudflare changes, secret changes, merge, or deployment without explicit approval.
+
+## Current phase branch
+
+- Branch: `phase7-college-admin-staff-clubs`
+- Base: `main` at Phase 6 merge commit `84e68da18ce08a2bbb1d0ac8d26a09c87cf4084b`
+- This plan is an initial design checkpoint, not a claim that Phase 7 features are implemented.
