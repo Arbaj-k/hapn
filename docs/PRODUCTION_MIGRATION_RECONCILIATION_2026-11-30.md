@@ -51,6 +51,7 @@ These files have a same-name production history record. The production version i
 | `20261126000100_public_campus_board_preview.sql` | `20261126072215` |
 | `20261126000200_revoke_anon_private_campus_reads.sql` | `20261126072359` |
 | `20261126000900_centralize_chat_reports_and_protect_private_chats.sql` | `20261126113553` |
+| `20261126113628_complete_hapn_central_report_routing` | No standalone current file; follows `20261126000900` | Both group/private report AFTER INSERT triggers and inbox status-sync trigger exist; helper functions are SECURITY DEFINER, empty search_path, and not browser-executable | Production completion effect verified; original standalone SQL not in current migration directory |
 | `20261126001000_limit_chat_admin_access_to_reported_messages.sql` | `20261126113835` |
 | `20261126001100_student_in_app_notifications.sql` | `20261126115003` |
 | `20261129000100_scope_event_submissions_to_college_admins.sql` | `20261129133941` |
@@ -103,7 +104,7 @@ The following was checked using read-only catalog queries.
 - `campus_push_deliveries` exists and its table ACL is limited to the owner and `service_role`.
 - `hapn_inbox` exists. Its authenticated column grants match the local limited-update migration; anon has no table grants. However, the current 9-argument `submit_hapn_inbox` RPC is still executable by anon/authenticated and has no Turnstile validation. The replacement 10-argument service-role-only RPC plus server-verifying Edge Function exists in the repository but is not production-activated; do not claim Turnstile protection is live.
 - The inspected SECURITY DEFINER trigger functions `campus_connect_request_notify_owner()`, `hapn_clear_private_chat_on_end()`, and `hapn_delete_old_group_messages()` have an empty search_path.
-- Current chat participant/anonymous policies exist; the raw chat tables are not currently exposed to a global chat-moderator policy.
+- Current chat participant/anonymous policies exist; group/private report routing triggers and inbox status synchronization are present. The route/sync SECURITY DEFINER trigger helpers are executable only by postgres/service_role, and no global chat-moderator policy can read raw chat history.
 
 ### Missing or not activated
 
