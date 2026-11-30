@@ -4,3 +4,6 @@
 .domain-list{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 2px}.domain-list .pill{overflow-wrap:anywhere;max-width:100%}#college-domains{width:100%;min-height:88px;padding:11px 12px;border:1px solid var(--line);border-radius:9px;background:var(--input,#0b1425);color:inherit;font:inherit;resize:vertical}#college-dialog label small.muted{display:block;margin-top:6px;font-size:11px;line-height:1.5}
 
 .audit-summary{display:block;max-width:420px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#aebbd2;font-size:11px}.view .panel h3{margin-bottom:10px}.view .panel p{line-height:1.65}
+
+/* Phase 6 dashboard navigation and compact security panels. */
+.sidebar nav{max-height:calc(100vh - 190px);overflow-y:auto;overscroll-behavior:contain}.sidebar nav::-webkit-scrollbar{width:5px}.sidebar nav::-webkit-scrollbar-thumb{background:#2a3854;border-radius:99px}#view-security .stats-grid,#view-system .stats-grid{grid-template-columns:repeat(3,minmax(0,1fr))}@media(max-width:760px){#view-security .stats-grid,#view-system .stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
