@@ -133,7 +133,9 @@ select public.submit_hapn_inbox(
   'dddddddd-dddd-4ddd-8ddd-dddddddddddd',null
 );
 
-do $$
+reset role;
+
+do $
 begin
   if not exists (
     select 1 from public.hapn_inbox
