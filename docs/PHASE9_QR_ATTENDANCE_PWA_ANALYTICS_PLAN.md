@@ -73,7 +73,7 @@ Status: core implementation committed on an isolated stacked branch; CI validati
 - Added server-side student check-in validation for active verified student accounts, active college, event visibility, current session/challenge, check-in time window, and active Phase 8 registration.
 - Added a unique attendance record per registration/event; students can read only their own attendance. Checked-in registrations cannot be cancelled. Event attendance evidence survives student account deletion in anonymized form, and event history is retained.
 - Attendance sessions can only be opened during the event's check-in window (2 hours before start through 12 hours after end); check-in is independently enforced against the same window.
-- Added College Admin event roster and attendance aggregates plus Super Admin aggregate-only analytics; analytics do not return student emails or raw student rows.
+- Added College Admin event roster and attendance aggregates plus Super Admin global and per-college aggregate analytics; analytics do not return student emails or raw student rows.
 - Added the /attendance/ student check-in page with native QR camera scanning where supported and a manual token fallback. Added student menu/profile shortcuts and check-in status on My Registrations.
 - Added rotating QR display, session open/close controls, and event-scoped roster/summary to the existing College Admin event editor. No staff attendance permission was added.
 - Hardened the service worker: only a small allowlist of public navigation pages can be cached; profile, registration, attendance, admin, auth and other private routes are excluded. Cache cleanup only removes Hapn-owned caches.
