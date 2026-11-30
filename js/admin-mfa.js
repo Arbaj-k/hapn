@@ -9,6 +9,7 @@
   let challengeId = null;
   let mode = 'challenge';
   let verifiedFactors = [];
+  let isStaffAccount = false;
 
   async function selectFactor(id) {
     const selected = verifiedFactors.find((factor) => factor.id === id);
@@ -88,8 +89,12 @@
       isAdminAccount = !!legacyAdmin;
     }
     if (!isAdminAccount) {
+      const { data: staffContext, error: staffError } = await sb.rpc('current_college_staff_clubs_context');
+      isStaffAccount = !staffError && !!staffContext && !!staffContext.college_id;
+    }
+    if (!isAdminAccount && !isStaffAccount) {
       await sb.auth.signOut();
-      throw new Error('This account is not an active Hapn administrator.');
+      throw new Error('This account is not an active Hapn administrator or delegated Clubs staff member.');
     }
 
     const level = await assurance();
@@ -129,7 +134,9 @@
     factorId = enrolled.data.id;
     mode = 'enrol';
     $('mfa-title').textContent = 'Set up two-step verification';
-    $('mfa-description').textContent = 'Admin accounts must register an authenticator app before accessing the dashboard.';
+    $('mfa-description').textContent = isStaffAccount
+      ? 'Delegated College Staff must register an authenticator app before managing Clubs.'
+      : 'Admin accounts must register an authenticator app before accessing the dashboard.';
     $('mfa-enrolment').hidden = false;
     $('mfa-qr').src = enrolled.data.totp.qr_code;
     $('mfa-secret').textContent = enrolled.data.totp.secret;
