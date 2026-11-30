@@ -57,9 +57,10 @@ Strengthen the existing `/admin/super-admin.html` Control Centre. Do not create 
 - [x] Add a protected read-only health check for the Super Admin API, database connectivity, and live session. Broader dependency checks remain future work.
 
 ### 6.5 Platform overview and analytics
-- Expand useful, privacy-safe counts using existing tables and bounded queries.
-- Distinguish current totals from time-window metrics; show freshness and errors.
-- Avoid querying private chat content or exposing student-level personal data in aggregate analytics.
+- [x] Add an aggregate student-profile count using a head/count query; no student profile rows or personal fields are loaded for this metric.
+- [ ] Expand additional privacy-safe platform metrics using bounded aggregate queries.
+- [ ] Distinguish current totals from time-window metrics; show freshness and errors.
+- [x] Avoid querying private chat content or exposing student-level personal data in aggregate analytics.
 
 ## Security invariants
 
