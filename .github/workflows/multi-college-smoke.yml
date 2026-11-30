@@ -52,3 +52,24 @@ jobs:
       - name: Run chat match queue conversation cascade checks
         run: node tests/chat-match-queue-conversation-cascade.test.cjs
 
+  postgres-mfa-runtime:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply Phase 3 migration and test AAL1/AAL2 role behavior
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f tests/admin-mfa-postgres-runtime.sql
