@@ -5,7 +5,7 @@ const CACHE_NAME = 'hapn-shell-v5';
 const CACHE_PREFIX = 'hapn-shell-';
 const APP_SHELL = ['/', '/offline.html', '/assets/images/logo.svg', '/assets/images/pwa-icon.svg'];
 const PUBLIC_NAVIGATION = new Set(['/', '/events/', '/about/', '/help/', '/terms/', '/fests/', '/clubs/']);
-const PRIVATE_PATH = /^\/(?:admin|profile|my-registrations|login|signup|auth|verify|reset-password|chat|anonchat|inbox|campus-board|campus-connect|notifications)(?:\/|$)/i;
+const PRIVATE_PATH = /^\/(?:admin|profile|my-registrations|attendance|login|signup|auth|verify|reset-password|chat|anonchat|inbox|campus-board|campus-connect|notifications)(?:\/|$)/i;
 const PRIVATE_ASSET = /^\/(?:js\/(?:config|supabase|auth|student-auth|student-profile|admin[^/]*|accept-staff-invite|my-registrations)\.js|admin\/)/i;
 
 self.addEventListener('install', (event) => {
