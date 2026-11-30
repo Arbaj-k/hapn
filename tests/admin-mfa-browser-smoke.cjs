@@ -66,6 +66,17 @@ async function run() {
     // redirect only after the mock Auth client confirms AAL2.
     await page.addInitScript(mockInit({data:{role:'college_admin',is_active:true,college_id:'college-1'},error:null}));
     await page.goto(base + '/admin/mfa.html?next=%2Fadmin%2Fdashboard.html');
+    await page.waitForTimeout(300);
+    if (await page.locator('#mfa-submit').isDisabled()) {
+      const state = await page.evaluate(() => ({
+        message: document.querySelector('#mfa-message')?.textContent,
+        title: document.querySelector('#mfa-title')?.textContent,
+        hasClient: !!window.sb,
+        config: window.CE_CONFIG,
+        library: !!window.supabase?.createClient
+      }));
+      throw new Error('MFA page did not initialize: ' + JSON.stringify(state));
+    }
     await page.locator('#mfa-code').fill('123456');
     await page.locator('#mfa-form button[type=submit]').click();
     await page.waitForURL('**/admin/dashboard.html');
