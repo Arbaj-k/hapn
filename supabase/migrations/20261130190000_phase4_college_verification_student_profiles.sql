@@ -275,48 +275,62 @@ declare
   current_email text;
   mapped_college uuid;
   profile_role text;
+  profile_active boolean;
+  profile_college uuid;
+  verified_email text;
+  profile_verified boolean;
   display_name text;
 begin
   if auth.uid() is null then
     raise exception 'Sign in required' using errcode = '42501';
   end if;
 
-  select p.role,p.full_name into profile_role,display_name
-  from public.profiles p where p.user_id=auth.uid() and p.is_active=true;
+  select p.role,p.is_active,p.full_name,p.college_id,p.college_email,p.college_email_verified
+    into profile_role,profile_active,display_name,profile_college,verified_email,profile_verified
+  from public.profiles p
+  where p.user_id=auth.uid();
 
-  if profile_role is not null and profile_role <> 'student' then
-    raise exception 'Admin accounts must use the Hapn Admin portal' using errcode = '42501';
+  if profile_role is not null and (profile_role <> 'student' or profile_active is not true) then
+    raise exception 'Active student account required' using errcode = '42501';
   end if;
 
-  select lower(u.email) into current_email
-  from auth.users u
-  where u.id=auth.uid() and u.email_confirmed_at is not null;
+  if profile_role='student' and profile_verified is true
+     and verified_email is not null and profile_college is not null then
+    -- This covers both approved-domain email verification and manual admin
+    -- verification. The verified college email is never inferred from login email.
+    current_email := verified_email;
+    mapped_college := profile_college;
+  else
+    select lower(u.email) into current_email
+    from auth.users u
+    where u.id=auth.uid() and u.email_confirmed_at is not null;
 
-  if current_email is null then
-    raise exception 'Verify your Hapn account email before entering Campus Board';
+    if current_email is null then
+      raise exception 'Verify your Hapn account email before entering Campus Board';
+    end if;
+
+    select d.college_id into mapped_college
+    from public.college_email_domains d
+    join public.colleges c on c.id=d.college_id and c.is_active=true
+    where d.domain=lower(split_part(current_email,'@',2)) and d.is_active=true
+    limit 1;
+
+    if mapped_college is null then
+      raise exception 'Verify your college email from your Hapn profile before entering Campus Board';
+    end if;
+
+    update public.profiles
+      set college_id=mapped_college
+      where user_id=auth.uid() and role='student' and college_id is distinct from mapped_college;
+
+    update public.profiles
+      set college_email=current_email,
+          college_email_verified=true,
+          verified_campus_badge=true,
+          campus_verified_at=coalesce(campus_verified_at,pg_catalog.now()),
+          verification_method='email_domain'
+      where user_id=auth.uid() and role='student';
   end if;
-
-  select d.college_id into mapped_college
-  from public.college_email_domains d
-  join public.colleges c on c.id=d.college_id and c.is_active=true
-  where d.domain=lower(split_part(current_email,'@',2)) and d.is_active=true
-  limit 1;
-
-  if mapped_college is null then
-    raise exception 'This account does not have an approved college email. Submit a manual verification request from your profile.';
-  end if;
-
-  update public.profiles
-    set college_id=mapped_college
-    where user_id=auth.uid() and role='student' and college_id is distinct from mapped_college;
-
-  update public.profiles
-    set college_email=current_email,
-        college_email_verified=true,
-        verified_campus_badge=true,
-        campus_verified_at=coalesce(campus_verified_at,pg_catalog.now()),
-        verification_method='email_domain'
-    where user_id=auth.uid() and role='student';
 
   insert into public.campus_members(user_id,email,college_id,full_name)
   values (auth.uid(),current_email,mapped_college,display_name)
@@ -332,7 +346,6 @@ begin
   where m.user_id=auth.uid();
 end
 $function$;
-
 revoke all on function public.ensure_campus_member() from public, anon;
 grant execute on function public.ensure_campus_member() to authenticated;
 
