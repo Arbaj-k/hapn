@@ -31,6 +31,8 @@ begin
   ) then
     raise exception 'This person already has a staff membership' using errcode = '23505';
   end if;
+  update public.college_staff_invitations set status='expired'
+    where college_id=v_college and lower(email)=v_email and status='pending' and expires_at<=now();
   insert into public.college_staff_invitations(email,college_id,permissions,token_hash,invited_by,expires_at)
   values(v_email,v_college,array['clubs_manage']::text[],p_token_hash,auth.uid(),now()+interval '7 days')
   returning id into v_id;
@@ -111,7 +113,7 @@ begin
   where s.college_id=v_college;
 
   select coalesce(jsonb_agg(jsonb_build_object(
-    'id',i.id,'email',i.email,'status',i.status,'permissions',i.permissions,
+    'id',i.id,'email',i.email,'status',case when i.status='pending' and i.expires_at<=now() then 'expired' else i.status end,'permissions',i.permissions,
     'expires_at',i.expires_at,'created_at',i.created_at
   ) order by i.created_at desc),'[]'::jsonb)
   into v_invites
