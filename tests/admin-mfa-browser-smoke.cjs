@@ -17,7 +17,7 @@ const server = http.createServer((req, res) => {
   });
 });
 
-function mockInit(profileResult, factorStatus = 'verified', initiallySignedIn = true) {
+function mockInit(profileResult, factorStatus = 'verified', initiallySignedIn = true, factorIds = ['factor-1']) {
   return `(() => {
     let aal = 'aal1';
     if (${initiallySignedIn}) localStorage.setItem('hapn-browser-test-auth', '1');
@@ -25,6 +25,8 @@ function mockInit(profileResult, factorStatus = 'verified', initiallySignedIn = 
     const user = { id: 'browser-test-user', email: 'admin@example.test' };
     const profileResponse = ${JSON.stringify(profileResult)};
     const factorStatus = ${JSON.stringify(factorStatus)};
+    const factorIds = ${JSON.stringify(factorIds)};
+    window.__mfaChallenges = [];
     const query = (table) => {
       const q = { select(){return q;}, eq(){return q;}, maybeSingle: async () => {
         if (table === 'profiles') return profileResponse;
@@ -42,8 +44,8 @@ function mockInit(profileResult, factorStatus = 'verified', initiallySignedIn = 
         signInWithPassword: async () => { signedIn = true; localStorage.setItem('hapn-browser-test-auth', '1'); return {data:{user},error:null}; },
         mfa: {
           getAuthenticatorAssuranceLevel: async () => ({data:{currentLevel:aal,nextLevel:aal},error:null}),
-          listFactors: async () => ({data:{totp:[{id:'factor-1',status:factorStatus}]},error:null}),
-          challenge: async () => ({data:{id:'challenge-1'},error:null}),
+          listFactors: async () => ({data:{totp:factorIds.map((id,index)=>({id,status:factorStatus,friendly_name:'Device '+(index+1)}))},error:null}),
+          challenge: async ({factorId}) => { window.__mfaChallenges.push(factorId); return {data:{id:'challenge-'+factorId},error:null}; },
           verify: async () => { aal='aal2'; return {data:{},error:null}; },
           enroll: async () => ({data:{id:'factor-new',totp:{qr_code:'data:image/png;base64,AA==',secret:'TESTSECRET'}},error:null})
         }
@@ -81,6 +83,20 @@ async function run() {
     await page.locator('#mfa-form button[type=submit]').click();
     await page.waitForURL('**/admin/dashboard.html');
     assert.match(page.url(), /\/admin\/dashboard\.html$/);
+
+    // Multiple verified authenticators must be selectable and each selection
+    // must create a challenge for the chosen factor.
+    const multiFactor = await browser.newPage();
+    await multiFactor.route('https://cdn.jsdelivr.net/**', route => route.fulfill({ status: 200, contentType: 'application/javascript', body: mockInit({data:{role:'college_admin',is_active:true,college_id:'college-1'},error:null}, 'verified', true, ['factor-1','factor-2']) }));
+    await multiFactor.goto(base + '/admin/mfa.html');
+    await multiFactor.locator('#mfa-factor-select').waitFor({state:'visible'});
+    assert.equal(await multiFactor.locator('#mfa-factor-select option').count(), 2);
+    await multiFactor.locator('#mfa-factor-select').selectOption('factor-2');
+    await multiFactor.waitForFunction(() => window.__mfaChallenges.at(-1) === 'factor-2');
+    await multiFactor.locator('#mfa-code').fill('123456');
+    await multiFactor.locator('#mfa-form button[type=submit]').click();
+    await multiFactor.waitForURL('**/admin/dashboard.html');
+    await multiFactor.close();
 
     // Dot-segment traversal in the post-MFA next parameter must not escape
     // the /admin/ namespace; it falls back to the admin dashboard.
