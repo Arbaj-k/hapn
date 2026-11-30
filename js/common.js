@@ -86,7 +86,59 @@
       sdk.onload = function () {
         try {
           if (!window.firebase || typeof window.firebase.initializeApp !== "function") throw new Error("Firebase Performance SDK did not initialize");
-          window.HapnFirebasePerformance = window.firebase.initializeApp(firebaseConfig).performance();
+          const firebaseApp = window.firebase.apps && window.firebase.apps.length
+            ? window.firebase.app()
+            : window.firebase.initializeApp(firebaseConfig);
+          window.HapnFirebasePerformance = firebaseApp.performance();
+          // Remote Config uses the same Firebase app; defaults keep the site working
+          // if the network or Firebase service is unavailable.
+          function startRemoteConfig() {
+            if (window.HapnRemoteConfig || !window.firebase.remoteConfig) return;
+            try {
+              const remoteConfig = window.firebase.remoteConfig(firebaseApp);
+              remoteConfig.settings = {
+                minimumFetchIntervalMillis: 60 * 60 * 1000,
+                fetchTimeoutMillis: 10000
+              };
+              remoteConfig.defaultConfig = {
+                maintenance_mode: false,
+                announcement_banner_enabled: false,
+                announcement_banner_text: "",
+                feature_hapnx_enabled: true,
+                feature_anonchat_enabled: true
+              };
+              window.HapnRemoteConfig = remoteConfig;
+              window.HapnRemoteConfigReady = remoteConfig.fetchAndActivate()
+                .catch(function (remoteConfigError) {
+                  console.warn("Hapn Firebase Remote Config fetch failed; using defaults or cached values.",
+                    remoteConfigError && remoteConfigError.message ? remoteConfigError.message : "unknown");
+                  return false;
+                });
+              window.HapnConfig = {
+                getBoolean: function (key) {
+                  return remoteConfig.getBoolean(String(key));
+                },
+                getString: function (key) {
+                  return remoteConfig.getString(String(key));
+                },
+                getNumber: function (key) {
+                  return remoteConfig.getNumber(String(key));
+                },
+                ready: window.HapnRemoteConfigReady
+              };
+            } catch (remoteConfigError) {
+              console.warn("Hapn Firebase Remote Config initialization failed.",
+                remoteConfigError && remoteConfigError.message ? remoteConfigError.message : "unknown");
+            }
+          }
+          const remoteSdk = document.createElement("script");
+          remoteSdk.src = "https://www.gstatic.com/firebasejs/13.4.0/firebase-remote-config-compat.js";
+          remoteSdk.async = true;
+          remoteSdk.onload = startRemoteConfig;
+          remoteSdk.onerror = function () {
+            console.warn("Hapn Firebase Remote Config SDK could not be loaded; site defaults remain active.");
+          };
+          document.head.appendChild(remoteSdk);
         } catch (error) {
           console.warn("Hapn Firebase Performance initialization failed.", error && error.message ? error.message : "unknown");
         }
