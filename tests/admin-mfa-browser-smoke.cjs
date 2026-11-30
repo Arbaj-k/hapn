@@ -20,7 +20,7 @@ const server = http.createServer((req, res) => {
 function mockInit(profileResult, factorStatus = 'verified', initiallySignedIn = true) {
   return `(() => {
     let aal = 'aal1';
-    let signedIn = initiallySignedIn;
+    let signedIn = ${initiallySignedIn};
     const user = { id: 'browser-test-user', email: 'admin@example.test' };
     const profileResponse = ${JSON.stringify(profileResult)};
     const factorStatus = ${JSON.stringify(factorStatus)};
