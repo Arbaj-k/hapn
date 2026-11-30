@@ -55,20 +55,11 @@
     }
     const { data: profile, error: profileError } = await sb.from('profiles')
       .select('role,is_active,college_id').eq('user_id', userData.user.id).maybeSingle();
-    const profilesTableMissing = profileError && (
-      profileError.code === '42P01' || profileError.code === 'PGRST205' ||
-      /relation .*profiles.* does not exist|could not find the table .*profiles/i.test(profileError.message || '')
-    );
-    if (profileError && !profilesTableMissing) throw profileError;
-
+    if (profileError) throw profileError;
     let isAdminAccount = !!profile && profile.is_active === true &&
       ['super_admin', 'college_admin'].includes(profile.role) &&
       (profile.role !== 'college_admin' || !!profile.college_id);
-
-    // Preserve the existing College Admin login only on deployments where the
-    // profiles table genuinely does not exist. Never use this fallback for a
-    // missing/inactive profile or for transient permission/network failures.
-    if (profilesTableMissing || (!profileError && !profile)) {
+    if (!profile) {
       const { data: legacyAdmin, error: legacyError } = await sb.from('admins')
         .select('user_id,role').eq('user_id', userData.user.id).eq('role', 'admin').maybeSingle();
       if (legacyError) throw legacyError;
