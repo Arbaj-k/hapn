@@ -19,4 +19,13 @@ assert.ok(worker.includes("https://firebaseperfm.com"), "Worker CSP must allow F
 assert.ok(home.includes("https://www.gstatic.com"), "Home CSP must allow Firebase SDK scripts");
 assert.ok(home.includes("https://firebaselogging.googleapis.com"), "Home CSP must allow Firebase performance logging");
 
-console.log("Firebase Performance Monitoring smoke test passed.");
+
+assert.ok(common.includes("firebase-remote-config-compat.js"), "Firebase Remote Config SDK must be loaded");
+assert.ok(common.includes("window.HapnRemoteConfig = remoteConfig"), "Remote Config instance must be exposed");
+assert.ok(common.includes("remoteConfig.fetchAndActivate()"), "Remote Config must fetch and activate values");
+assert.ok(common.includes("minimumFetchIntervalMillis: 60 * 60 * 1000"), "Remote Config fetches must be cached for at least one hour");
+assert.ok(common.includes("maintenance_mode: false"), "Safe maintenance-mode default must be disabled");
+assert.ok(common.includes("feature_hapnx_enabled: true"), "HapnX must remain enabled by default");
+assert.ok(worker.includes("https://firebaseremoteconfig.googleapis.com"), "Worker CSP must allow Firebase Remote Config requests");
+
+console.log("Firebase Performance and Remote Config smoke tests passed.");

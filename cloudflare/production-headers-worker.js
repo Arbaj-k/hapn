@@ -34,7 +34,7 @@ function buildCsp(nonce) {
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' data: https://fonts.gstatic.com",
     "img-src 'self' data: blob: https:",
-    "connect-src 'self' https://xeablvxtlxdwuiiawsgq.supabase.co wss://xeablvxtlxdwuiiawsgq.supabase.co https://www.google-analytics.com https://analytics.google.com https://region1.google-analytics.com https://firebaselogging.googleapis.com https://firebaseperfm.com https://firebaseinstallations.googleapis.com https://onesignal.com https://*.onesignal.com https://*.onesignal.net https://*.os.tc",
+    "connect-src 'self' https://xeablvxtlxdwuiiawsgq.supabase.co wss://xeablvxtlxdwuiiawsgq.supabase.co https://www.google-analytics.com https://analytics.google.com https://region1.google-analytics.com https://firebaselogging.googleapis.com https://firebaseperfm.com https://firebaseinstallations.googleapis.com https://firebaseremoteconfig.googleapis.com https://onesignal.com https://*.onesignal.com https://*.onesignal.net https://*.os.tc",
     "frame-src https://accounts.google.com"
   ].join("; ");
 }
