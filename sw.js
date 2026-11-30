@@ -45,7 +45,8 @@ self.addEventListener('fetch', (event) => {
     // Only fixed public pages may be cached. Event detail, account and all other
     // dynamic routes stay network-only and fall back to a generic offline page.
     event.respondWith((async () => {
-      if (!PUBLIC_NAVIGATION.has(url.pathname) || url.search) {
+      const pwaLaunch = url.pathname === '/' && url.searchParams.size === 1 && url.searchParams.get('source') === 'pwa';
+      if (!PUBLIC_NAVIGATION.has(url.pathname) || (url.search && !pwaLaunch)) {
         try { return await fetch(request); }
         catch (_) { return (await caches.match('/offline.html')) || Response.error(); }
       }
