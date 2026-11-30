@@ -32,7 +32,7 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
   try {
-    const token = (req.headers.get("authorization") || "").replace(/^Bearer\\s+/i, "");
+    const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
     if (!token) return json({ error: "Authentication required" }, 401);
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
@@ -81,7 +81,7 @@ Deno.serve(async (req: Request) => {
       const collegeId = String(body.collegeId || "");
       const rawUrl = String(body.url || "/");
       if (!title || !message || !audience) return json({ error: "Title, message and audience are required." }, 400);
-      if (!rawUrl.startsWith("/") || rawUrl.startsWith("//") || rawUrl.includes("\\\\") || /[\\r\\n]/.test(rawUrl)) {
+      if (!rawUrl.startsWith("/") || rawUrl.startsWith("//") || rawUrl.includes("\\") || /[\r\n]/.test(rawUrl)) {
         return json({ error: "Use a valid Hapn page link." }, 400);
       }
       let targetUrl: string;
