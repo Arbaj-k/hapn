@@ -71,6 +71,18 @@ async function run() {
     await page.waitForURL('**/admin/dashboard.html');
     assert.match(page.url(), /\/admin\/dashboard\.html$/);
 
+    // Dot-segment traversal in the post-MFA next parameter must not escape
+    // the /admin/ namespace; it falls back to the admin dashboard.
+    const traversal = await browser.newPage();
+    await traversal.route('https://cdn.jsdelivr.net/**', route => route.abort());
+    await traversal.addInitScript(mockInit({data:{role:'college_admin',is_active:true,college_id:'college-1'},error:null}));
+    await traversal.goto(base + '/admin/mfa.html?next=%2Fadmin%2F..%2F..%2Fevents%2F');
+    await traversal.locator('#mfa-code').fill('123456');
+    await traversal.locator('#mfa-form button[type=submit]').click();
+    await traversal.waitForURL('**/admin/dashboard.html');
+    assert.match(traversal.url(), /\\/admin\\/dashboard\\.html$/);
+    await traversal.close();
+
     // A profile query error must not silently turn into legacy-admin access.
     const denied = await browser.newPage();
     await denied.route('https://cdn.jsdelivr.net/**', route => route.abort());
