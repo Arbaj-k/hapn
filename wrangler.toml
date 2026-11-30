@@ -3,6 +3,8 @@ main = "cloudflare/production-headers-worker.js"
 compatibility_date = "2026-11-18"
 workers_dev = false
 
+[previews]
+
 routes = [
   { pattern = "hapn.info/*", zone_name = "hapn.info" },
   { pattern = "www.hapn.info/*", zone_name = "hapn.info" }
