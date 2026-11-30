@@ -26,7 +26,8 @@ create index if not exists admin_audit_log_target_idx
 
 alter table public.admin_audit_log enable row level security;
 revoke all on public.admin_audit_log from public, anon, authenticated;
-grant select, insert on public.admin_audit_log to service_role;
+grant select on public.admin_audit_log to authenticated, service_role;
+grant insert on public.admin_audit_log to service_role;
 drop policy if exists "Super admins read admin audit log" on public.admin_audit_log;
 create policy "Super admins read admin audit log"
   on public.admin_audit_log for select to authenticated
@@ -80,9 +81,10 @@ begin
     v_after := case when v_new is null then null else
       jsonb_build_object('status',v_new->>'status','replied_by',v_new->>'replied_by','replied_at',v_new->>'replied_at') end;
     if tg_op = 'UPDATE' and v_before is not distinct from v_after then return new; end if;
-    if tg_op <> 'UPDATE' then return coalesce(new,old); end if;
+    if tg_op <> 'UPDATE' then return new; end if;
   else
-    return coalesce(new,old);
+    if tg_op = 'DELETE' then return old; end if;
+  return new;
   end if;
 
   insert into public.admin_audit_log (
