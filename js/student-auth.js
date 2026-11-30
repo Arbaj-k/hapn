@@ -24,8 +24,8 @@ async function continueToNext(destination){
   try{
    const {data:{user}}=await sb.auth.getUser();
    if(user){
-    const {data:profile}=await sb.from('profiles').select('role,college_id,college_email_verified').eq('user_id',user.id).maybeSingle();
-    if(!profile||profile.role!=='student'||!profile.college_email_verified||!profile.college_id){
+    const {data:profile}=await sb.from('profiles').select('role,is_active,college_id,college_email_verified').eq('user_id',user.id).maybeSingle();
+    if(!profile||profile.role!=='student'||!profile.is_active||!profile.college_email_verified||!profile.college_id){
      location.replace('/profile/?next='+encodeURIComponent(next));return;
     }
    }
