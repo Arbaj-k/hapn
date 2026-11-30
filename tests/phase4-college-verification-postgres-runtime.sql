@@ -196,6 +196,14 @@ begin
   if exists(select 1 from public.campus_members where user_id='20000000-0000-4000-8000-000000000004') then
     raise exception 'Unverified account unexpectedly received campus membership';
   end if;
+  rejected := false;
+  begin
+    update public.profiles set college_email_verified=true
+    where user_id='20000000-0000-4000-8000-000000000004';
+  exception when insufficient_privilege then
+    rejected := true;
+  end;
+  if not rejected then raise exception 'Student changed their own protected college verification flag'; end if;
   begin
     perform 1 from public.ensure_campus_member();
   exception when others then
@@ -348,6 +356,20 @@ values (
 -- The production Edge Function calls this RPC with the service_role JWT.
 select set_config('request.jwt.claim.sub','',false);
 select set_config('request.jwt.claims','{"role":"service_role"}',false);
+do $test$
+declare rejected boolean := false;
+begin
+  begin
+    perform public.complete_college_email_verification(repeat('a',64),'20000000-0000-4000-8000-000000000004');
+  exception when others then
+    rejected := true;
+  end;
+  if not rejected then raise exception 'Verification token was accepted for a different user'; end if;
+  if not exists(select 1 from public.college_verification_tokens where token_hash=repeat('a',64) and consumed_at is null) then
+    raise exception 'Wrong-user verification attempt consumed the valid token';
+  end if;
+end
+$test$;
 select public.complete_college_email_verification(repeat('a',64),'20000000-0000-4000-8000-000000000003');
 do $test$
 begin
