@@ -118,6 +118,9 @@ The following was checked using read-only catalog queries.
 
 These are important blockers, not cosmetic differences:
 
+- The browser-role table ACL comparison found broad DML grants beyond the matching anon RLS policies. Forward-only draft PR #175 removes only anonymous operations with no anon policy: read/write access to event_archive; anon SELECT/UPDATE/DELETE on event_submissions while preserving public INSERT; and anon INSERT/UPDATE/DELETE on chat_rooms, college_email_domains, colleges, and fests. No production grants changed.
+- Function ACL review found `hapn_cleanup_expired_chat()` directly executable by anon/authenticated despite being an hourly pg_cron maintenance helper, and `set_updated_at()` directly executable despite only being a trigger helper. Draft PR #176 revokes those direct browser grants, locks the cleanup function search_path, and changes future postgres-owned function defaults to require explicit browser EXECUTE grants. Intentional public Campus Board and Hapn Inbox RPCs are retained. No production function grants changed.
+
 - A wider table-ACL audit found `TRUNCATE` granted to `anon` on 6 public tables and to `authenticated` on 23 public tables. Every affected table has RLS enabled, but TRUNCATE bypasses RLS. The `postgres` default ACL also grants TRUNCATE to browser roles on future public tables. No browser-code use of TRUNCATE was found. A forward-only revoke for existing and future public tables is in draft PR #173; no production grants were changed.
 
 - `chat_private_reports.reporter_id` currently has `ON DELETE CASCADE`; the report row can be deleted with its reporter account.
@@ -205,7 +208,9 @@ Only after every file and every hosted history row has one of these outcomes sho
    - harden the new moderation audit against account-deletion FK updates and TRUNCATE;
    - preserve the no-global-raw-chat-access policy model.
 4. Completed in draft PR #172: forward-port the missing event-submission rate limiter and add the Phase 3 AAL2/live-session review guard. CI passed 5/5; keep it unmerged/unapplied until the Phase 3 dependency order is reviewed.
-5. Revoke browser-role TRUNCATE from existing and future public tables. Implemented in draft PR #173; CI is pending. Keep it unmerged/unapplied until validation completes.
+5. Revoke browser-role TRUNCATE from existing and future public tables. Implemented in draft PR #173; all 5 CI jobs passed. Keep it unmerged/unapplied until review.
+6. Remove unused anon DML grants where no anon RLS policy exists. Implemented in draft PR #175; PostgreSQL runtime and 3 other CI jobs passed, Supabase Auth runtime still running.
+7. Restrict direct EXECUTE on internal cleanup/trigger helpers and future postgres-owned functions. Implemented in draft PR #176; CI running.
 5. Reconcile the older local migration files and duplicate production history row without altering production history until the complete evidence table is reviewed.
 6. Run the CLI migration inventory and `db push --dry-run` from a trusted local checkout linked to the exact Hapn project. Inspect the entire proposed list and stop if any unrelated or out-of-order migration appears.
 7. Only after a separate explicit production approval: take/verify backup readiness, apply the reviewed migrations in dependency order, then deploy required Edge Functions and verify live flows with test accounts.
