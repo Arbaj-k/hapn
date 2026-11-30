@@ -34,7 +34,7 @@ const server=http.createServer((req,res)=>{
     const registration=await page.evaluate(()=>window.__hapnRegistration);
     assert.equal(registration.url,'/sw.js');
     assert.equal(registration.options.updateViaCache,'none');
-    await page.getByRole('button',{name:'Update'}).click();
+    await page.getByRole('button',{name:'Update',exact:true}).click();
     const message=await page.evaluate(()=>window.__hapnPostedMessage);
     assert.equal(message.type,'HAPN_SKIP_WAITING');
     await page.getByRole('button',{name:'Dismiss update notice'}).click();
