@@ -1,0 +1,270 @@
+\set ON_ERROR_STOP on
+
+-- Minimal Supabase-compatible PostgreSQL fixture for the Phase 4 migration.
+do $roles$
+begin
+  if not exists (select 1 from pg_roles where rolname='anon') then create role anon nologin; end if;
+  if not exists (select 1 from pg_roles where rolname='authenticated') then create role authenticated nologin; end if;
+  if not exists (select 1 from pg_roles where rolname='service_role') then create role service_role nologin bypassrls; end if;
+end
+$roles$;
+
+create schema auth;
+create schema storage;
+
+create or replace function auth.uid()
+returns uuid language sql stable
+as $$
+  select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid;
+$$;
+create or replace function auth.jwt()
+returns jsonb language sql stable
+as $$
+  select coalesce(nullif(current_setting('request.jwt.claims',true),''),'{}')::jsonb;
+$$;
+
+create table auth.users(
+  id uuid primary key,
+  email text,
+  is_anonymous boolean not null default false,
+  email_confirmed_at timestamptz,
+  raw_user_meta_data jsonb not null default '{}'::jsonb
+);
+create table auth.sessions(
+  id uuid primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  aal text,
+  not_after timestamptz
+);
+
+create table public.colleges(
+  id uuid primary key,
+  name text not null,
+  is_active boolean not null default true
+);
+create table public.profiles(
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  email text not null,
+  full_name text,
+  role text not null check (role in ('super_admin','college_admin')),
+  college_id uuid references public.colleges(id) on delete restrict,
+  is_active boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint profile_college_role_check check (
+    (role='super_admin' and college_id is null) or (role='college_admin' and college_id is not null)
+  )
+);
+alter table public.profiles enable row level security;
+
+create table public.admin_invitations(
+  email text not null,
+  status text not null default 'pending',
+  expires_at timestamptz not null
+);
+create table public.college_email_domains(
+  id uuid primary key default gen_random_uuid(),
+  college_id uuid not null references public.colleges(id) on delete cascade,
+  domain text not null unique,
+  is_active boolean not null default true,
+  updated_at timestamptz not null default now()
+);
+create table public.campus_members(
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  email text not null unique,
+  college_id uuid not null references public.colleges(id) on delete cascade,
+  full_name text,
+  academic_year text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create table public.campus_member_private(
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  whatsapp_phone text
+);
+
+create or replace function public.is_real_campus_user()
+returns boolean language sql stable
+as $$
+  select auth.uid() is not null and coalesce((auth.jwt()->>'is_anonymous')::boolean,false)=false;
+$$;
+create or replace function public.is_super_admin()
+returns boolean language sql stable security definer set search_path=''
+as $$
+  select exists(select 1 from public.profiles p where p.user_id=auth.uid() and p.role='super_admin' and p.is_active);
+$$;
+create or replace function public.is_college_admin()
+returns boolean language sql stable security definer set search_path=''
+as $$
+  select exists(select 1 from public.profiles p join public.colleges c on c.id=p.college_id and c.is_active where p.user_id=auth.uid() and p.role='college_admin' and p.is_active);
+$$;
+create or replace function public.current_college_id()
+returns uuid language sql stable security definer set search_path=''
+as $$
+  select p.college_id from public.profiles p where p.user_id=auth.uid() and p.role='college_admin' and p.is_active limit 1;
+$$;
+
+create schema if not exists storage;
+create table storage.buckets(
+  id text primary key,
+  name text not null,
+  public boolean not null default false,
+  file_size_limit bigint,
+  allowed_mime_types text[]
+);
+create table storage.objects(
+  id uuid primary key default gen_random_uuid(),
+  bucket_id text not null,
+  name text not null
+);
+alter table storage.objects enable row level security;
+create or replace function storage.foldername(name text)
+returns text[] language sql immutable
+as $$ select string_to_array(name,'/'); $$;
+
+insert into public.colleges(id,name,is_active) values
+('10000000-0000-4000-8000-000000000001','Hapn Test College',true),
+('10000000-0000-4000-8000-000000000002','Second Test College',true);
+
+insert into public.college_email_domains(college_id,domain,is_active)
+values ('10000000-0000-4000-8000-000000000001','college.edu',true);
+
+insert into auth.users(id,email,is_anonymous,email_confirmed_at,raw_user_meta_data) values
+('20000000-0000-4000-8000-000000000001','admin@college.edu',false,now(),'{"full_name":"College Admin"}'),
+('20000000-0000-4000-8000-000000000002','existing@college.edu',false,now(),'{"full_name":"Existing Member"}');
+insert into public.profiles(user_id,email,full_name,role,college_id,is_active)
+values ('20000000-0000-4000-8000-000000000001','admin@college.edu','College Admin','college_admin','10000000-0000-4000-8000-000000000001',true);
+insert into public.campus_members(user_id,email,college_id,full_name)
+values ('20000000-0000-4000-8000-000000000002','existing@college.edu','10000000-0000-4000-8000-000000000001','Existing Member');
+
+\ir ../supabase/migrations/20261130190000_phase4_college_verification_student_profiles.sql
+
+-- Existing Campus Board members are backfilled as verified students.
+do $test$
+begin
+  if not exists (
+    select 1 from public.profiles
+    where user_id='20000000-0000-4000-8000-000000000002'
+      and role='student' and college_email_verified and verified_campus_badge
+  ) then raise exception 'Existing campus member was not backfilled as a verified student'; end if;
+end
+$test$;
+
+-- Unapproved primary email domains can still create normal Hapn accounts.
+insert into auth.users(id,email,is_anonymous,email_confirmed_at,raw_user_meta_data)
+values ('20000000-0000-4000-8000-000000000003','student@gmail.com',false,now(),'{"full_name":"Gmail Student"}');
+do $test$
+begin
+  if not exists(select 1 from public.profiles where user_id='20000000-0000-4000-8000-000000000003' and role='student' and college_id is null) then
+    raise exception 'Normal account with unapproved email domain was not created';
+  end if;
+  if exists(select 1 from public.campus_members where user_id='20000000-0000-4000-8000-000000000003') then
+    raise exception 'Unverified account unexpectedly received campus membership';
+  end if;
+end
+$test$;
+
+-- A confirmed email whose domain is approved is automatically verified.
+insert into auth.users(id,email,is_anonymous,email_confirmed_at,raw_user_meta_data)
+values ('20000000-0000-4000-8000-000000000004','domain@college.edu',false,now(),'{"full_name":"Domain Student"}');
+do $test$
+begin
+  if not exists(select 1 from public.profiles where user_id='20000000-0000-4000-8000-000000000004' and college_email_verified and verification_method='email_domain') then
+    raise exception 'Approved college domain was not verified';
+  end if;
+  if not exists(select 1 from public.campus_members where user_id='20000000-0000-4000-8000-000000000004') then
+    raise exception 'Approved domain student did not receive campus membership';
+  end if;
+end
+$test$;
+
+-- Manual verification requests are visible to the assigned College Admin and
+-- require an active AAL2 session for queue reads and review actions.
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000003',false);
+select set_config('request.jwt.claims','{"aal":"aal1","is_anonymous":false}',false);
+update public.profiles set college_id='10000000-0000-4000-8000-000000000001'
+where user_id='20000000-0000-4000-8000-000000000003';
+select public.request_manual_college_verification('manual@gmail.com','Manual student verification test');
+
+insert into auth.sessions(id,user_id,aal,not_after)
+values ('40000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','aal2',now()+interval '1 hour');
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',false);
+select set_config('request.jwt.claims','{"aal":"aal2","session_id":"40000000-0000-4000-8000-000000000001","is_anonymous":false}',false);
+
+do $test$
+begin
+  if (select count(*) from public.get_college_verification_queue()) <> 1 then
+    raise exception 'College Admin did not receive the college-scoped verification queue';
+  end if;
+end
+$test$;
+
+select public.review_college_verification_request(
+  (select id from public.college_verification_requests where user_id='20000000-0000-4000-8000-000000000003'),
+  true,
+  'Verified by test College Admin'
+);
+
+do $test$
+begin
+  if not exists (
+    select 1 from public.profiles
+    where user_id='20000000-0000-4000-8000-000000000003'
+      and college_email_verified and verified_campus_badge and verification_method='manual_admin'
+  ) then raise exception 'Manual approval did not activate the campus badge'; end if;
+  if not exists(select 1 from public.campus_members where user_id='20000000-0000-4000-8000-000000000003') then
+    raise exception 'Manual approval did not create Campus Board membership';
+  end if;
+end
+$test$;
+
+-- A student switching colleges loses the old verification and membership.
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000003',false);
+select set_config('request.jwt.claims','{"aal":"aal1","is_anonymous":false}',false);
+update public.profiles set college_id='10000000-0000-4000-8000-000000000002'
+where user_id='20000000-0000-4000-8000-000000000003';
+do $test$
+begin
+  if exists(select 1 from public.profiles where user_id='20000000-0000-4000-8000-000000000003' and college_email_verified) then
+    raise exception 'College switch did not reset verification';
+  end if;
+  if exists(select 1 from public.campus_members where user_id='20000000-0000-4000-8000-000000000003') then
+    raise exception 'College switch did not remove old campus membership';
+  end if;
+end
+$test$;
+
+-- A single-use email token completes only for the college/domain it was issued for.
+update public.profiles set college_id='10000000-0000-4000-8000-000000000001'
+where user_id='20000000-0000-4000-8000-000000000003';
+insert into public.college_verification_tokens(token_hash,user_id,college_id,college_email,return_path,expires_at)
+values (
+  repeat('a',64),'20000000-0000-4000-8000-000000000003',
+  '10000000-0000-4000-8000-000000000001','verify@college.edu','/connect/board/',now()+interval '30 minutes'
+);
+select public.complete_college_email_verification(repeat('a',64));
+do $test$
+begin
+  if not exists(select 1 from public.profiles where user_id='20000000-0000-4000-8000-000000000003' and college_email_verified and verification_method='email_domain') then
+    raise exception 'College email token did not verify the student';
+  end if;
+  if exists(select 1 from public.college_verification_tokens where token_hash=repeat('a',64) and consumed_at is null) then
+    raise exception 'College email token was not consumed';
+  end if;
+end
+$test$;
+
+do $test$
+declare column_count integer;
+begin
+  select count(*) into column_count
+  from information_schema.columns
+  where table_schema='public' and table_name='public_profiles';
+  if column_count<>7 then raise exception 'Public profile projection has unexpected columns: %',column_count; end if;
+  if not exists(select 1 from pg_policies where schemaname='storage' and tablename='objects' and policyname='Students upload own profile avatars') then
+    raise exception 'Avatar upload ownership policy is missing';
+  end if;
+end
+$test$;
+
+select 'phase4 postgres runtime checks passed' as result;
