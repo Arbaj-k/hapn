@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const migration = fs.readFileSync(
-  path.join(__dirname, '..', 'supabase/migrations/20261119001000_chat_moderator_role_scope.sql'),
+  path.join(__dirname, '..', 'supabase/migrations/20261130170000_restore_chat_moderation_security.sql'),
   'utf8'
 );
 
