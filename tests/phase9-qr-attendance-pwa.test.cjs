@@ -13,7 +13,7 @@ assert.match(migration,/extensions\.gen_random_bytes\(32\)/);
 assert.match(migration,/extensions\.digest\(convert_to\(v_token,'UTF8'\),'sha256'\)/);
 assert.match(migration,/interval '45 seconds'/);
 assert.match(migration,/expires_at>pg_catalog\.now\(\)/);
-assert.match(migration,/coalesce\(\(select auth\.jwt\(\)->>'aal'/);
+assert.match(migration,/coalesce\(\(select auth\.jwt\(\)\)->>'aal'/);
 assert.match(migration,/auth\.sessions/);
 assert.match(migration,/unique\(registration_id\)/);
 assert.match(migration,/event_id uuid not null references public\.events\(id\) on delete restrict/);
