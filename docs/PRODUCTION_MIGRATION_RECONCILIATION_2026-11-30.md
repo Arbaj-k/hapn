@@ -92,7 +92,7 @@ The following was checked using read-only catalog queries.
 
 - Core `events`, `fests`, `profiles`, `event_submissions`, Campus Board and anonymous/private chat tables.
 - `events` already has `end_date`, `end_time`, `is_featured`, `is_pinned`, `college_id`, and `visibility_scope`.
-- `fests` already has `activities`, `registration_link`, `carousel_order`, and `college_id`.
+- `fests` already has `activities`, `registration_link`, `carousel_order`, and `college_id`. The base `20261121_create_fests.sql` source was recovered from Git history; the live table matches its expected base columns, constraints, `fests_start_date_idx`, `fests_set_updated_at` trigger, RLS enablement, and public-read/admin-write policy model, plus later multi-college additions. The migration name is not in the hosted ledger, so this is strong schema evidence of manual SQL Editor application, not a migration-history match.
 - `event_submissions` already has `college_id`; current RLS includes public INSERT, College Admin college-scoped read/update, and Super Admin review. Read-only catalog inspection found no rate-limit trigger/function or normalized-email/time index; the table currently has 2 rows. The College Admin UPDATE/DELETE review path also has no AAL2/live-session trigger.
 - `campus_push_deliveries` exists and its table ACL is limited to the owner and `service_role`.
 - `hapn_inbox` exists. Its current browser table ACL is read-only; the public submission RPC exists.
@@ -117,6 +117,8 @@ The following was checked using read-only catalog queries.
 ### Chat-retention and privilege gaps
 
 These are important blockers, not cosmetic differences:
+
+- A wider table-ACL audit found `TRUNCATE` granted to `anon` on 6 public tables and to `authenticated` on 23 public tables. Every affected table has RLS enabled, but TRUNCATE bypasses RLS. The `postgres` default ACL also grants TRUNCATE to browser roles on future public tables. No browser-code use of TRUNCATE was found. A forward-only revoke for existing and future public tables is in draft PR #173; no production grants were changed.
 
 - `chat_private_reports.reporter_id` currently has `ON DELETE CASCADE`; the report row can be deleted with its reporter account.
 - `chat_private_reports.message_id` currently has `ON DELETE CASCADE`; no `message_snapshot` or `message_created_at` columns exist.
@@ -202,7 +204,8 @@ Only after every file and every hosted history row has one of these outcomes sho
    - protect chat matchmaking queue TRUNCATE and add the conversation FK after previewing stale queue rows;
    - harden the new moderation audit against account-deletion FK updates and TRUNCATE;
    - preserve the no-global-raw-chat-access policy model.
-4. Completed in draft PR #172: forward-port the missing event-submission rate limiter and add the Phase 3 AAL2/live-session review guard. Keep both unmerged/unapplied until CI passes and the Phase 3 dependency order is reviewed.
+4. Completed in draft PR #172: forward-port the missing event-submission rate limiter and add the Phase 3 AAL2/live-session review guard. CI passed 5/5; keep it unmerged/unapplied until the Phase 3 dependency order is reviewed.
+5. Revoke browser-role TRUNCATE from existing and future public tables. Implemented in draft PR #173; CI is pending. Keep it unmerged/unapplied until validation completes.
 5. Reconcile the older local migration files and duplicate production history row without altering production history until the complete evidence table is reviewed.
 6. Run the CLI migration inventory and `db push --dry-run` from a trusted local checkout linked to the exact Hapn project. Inspect the entire proposed list and stop if any unrelated or out-of-order migration appears.
 7. Only after a separate explicit production approval: take/verify backup readiness, apply the reviewed migrations in dependency order, then deploy required Edge Functions and verify live flows with test accounts.
