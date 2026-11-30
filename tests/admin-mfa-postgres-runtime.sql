@@ -1,4 +1,4 @@
-\\set ON_ERROR_STOP on
+\set ON_ERROR_STOP on
 
 -- Minimal Supabase-compatible PostgreSQL fixture for Phase 3 MFA trigger runtime tests.
 create schema auth;
@@ -42,7 +42,7 @@ values ('11111111-1111-4111-8111-111111111111', 'super_admin', true),
 insert into public.admins(user_id, role)
 values ('33333333-3333-4333-8333-333333333333', 'admin');
 
-\\i supabase/migrations/20261130000200_phase3_admin_mfa_enforcement.sql
+\i supabase/migrations/20261130000200_phase3_admin_mfa_enforcement.sql
 
 -- Active Super Admin: AAL1 must be rejected.
 select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
