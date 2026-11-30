@@ -82,25 +82,33 @@ end
 $aal1_denied$;
 reset role;
 
--- Active Super Admin with AAL2 and a live Auth session can moderate; actions are audited.
+-- Active Super Admin with AAL2 and a live Auth session can read the
+-- moderation audit, but raw chat history and report rows remain hidden.
 select set_config('request.jwt.claims','{"sub":"11111111-1111-4111-8111-111111111111","aal":"aal2","session_id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","is_anonymous":false}',false);
 set role authenticated;
-do $super_admin_access$
+do $super_admin_privacy$
 begin
- if (select count(*) from public.chat_reports) <> 1
-   or (select count(*) from public.chat_messages) <> 1
-   or (select count(*) from public.chat_private_reports) <> 1
-   or (select count(*) from public.chat_private_messages) <> 1
-   or (select count(*) from public.chat_private_conversations) <> 1 then
-   raise exception 'FAIL: active Super Admin cannot review global chat evidence';
+ if (select count(*) from public.chat_reports) <> 0
+   or (select count(*) from public.chat_messages) <> 0
+   or (select count(*) from public.chat_private_reports) <> 0
+   or (select count(*) from public.chat_private_messages) <> 0
+   or (select count(*) from public.chat_private_conversations) <> 0 then
+   raise exception 'FAIL: Super Admin can read raw chat history or report rows outside Hapn Inbox';
  end if;
- update public.chat_reports set status='reviewed'
-  where id='aaaaaaaa-0000-4000-8000-000000000002';
- update public.chat_messages set deleted_at=now()
-  where id='aaaaaaaa-0000-4000-8000-000000000001';
+ if (select count(*) from public.chat_moderation_audit) <> 0 then
+   raise exception 'FAIL: audit log should initially be empty';
+ end if;
 end
-$super_admin_access$;
+$super_admin_privacy$;
 reset role;
+
+-- Simulate the trusted inbox status-sync trigger running with the admin JWT
+-- context; report and message audit triggers must record actor and changes.
+update public.chat_reports set status='reviewed'
+ where id='aaaaaaaa-0000-4000-8000-000000000002';
+update public.chat_messages set deleted_at=now()
+ where id='aaaaaaaa-0000-4000-8000-000000000001';
+
 do $audit_assert$
 begin
  if (select count(*) from public.chat_moderation_audit
