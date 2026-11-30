@@ -293,7 +293,7 @@ Read-only live-definition checks confirmed:
 - `submit_hapn_inbox` has advisory-lock-backed caps of 3/hour and 8/day per normalized email, plus 5/hour and 12/day per authenticated user.
 - `chat_match_start` has an anonymous-auth-only path, advisory-lock serialization, an 8-attempt/10-minute cap and a 15-second retry interval.
 - `chat_match_rate_limits` is private to backend/service access; private chat queue/conversation/message browser grants are restricted to the authenticated DB role rather than the `anon` role.
-- The existing `chat_messages.chat_message_rate_limit` trigger is present. Community post/comment rate-limit triggers and `hapn_guard_private_chat_report_insert` were absent at inspection time; PR #196 adds a separate forward-only migration for those gaps.
+- The existing `chat_messages.chat_message_rate_limit` trigger is present. Community post/comment rate-limit triggers and `hapn_guard_private_chat_report_insert` were absent at inspection time; the forward-only fix is now merged in PR #196 as migration `20261201160000_chat_community_abuse_and_private_report_guard.sql`, but has not been applied to production.
 - Existing chat/community length checks are already present (group message body 1–500, community post title 3–140 and body 1–2000, community comment body 1–1000). Do not add duplicate constraints from the old PR #106 migration.
 - The hourly `hapn-chat-expiry-hourly` job and existing cleanup triggers/functions are present. The old PR #106 stale-session cleanup migration is intentionally not carried forward; it would duplicate/change existing expiry behavior.
 
