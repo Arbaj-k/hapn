@@ -8,6 +8,19 @@
   let factorId = null;
   let challengeId = null;
   let mode = 'challenge';
+  let verifiedFactors = [];
+
+  async function selectFactor(id) {
+    const selected = verifiedFactors.find((factor) => factor.id === id);
+    if (!selected) throw new Error('Choose a registered authenticator.');
+    factorId = selected.id;
+    challengeId = null;
+    const challenge = await sb.auth.mfa.challenge({ factorId });
+    if (challenge.error) throw challenge.error;
+    challengeId = challenge.data.id;
+    codeInput.value = '';
+    codeInput.focus();
+  }
 
   function show(text, ok) {
     message.hidden = false;
@@ -84,15 +97,25 @@
 
     const { data: factors, error: factorError } = await sb.auth.mfa.listFactors();
     if (factorError) throw factorError;
-    const verified = (factors.totp || []).find((factor) => factor.status === 'verified');
-    if (verified) {
-      factorId = verified.id;
-      const challenge = await sb.auth.mfa.challenge({ factorId });
-      if (challenge.error) throw challenge.error;
-      challengeId = challenge.data.id;
+    verifiedFactors = (factors.totp || []).filter((factor) => factor.status === 'verified');
+    if (verifiedFactors.length) {
       mode = 'challenge';
       $('mfa-title').textContent = 'Two-step verification';
-      $('mfa-description').textContent = 'Enter the current six-digit code from your registered authenticator app.';
+      $('mfa-description').textContent = verifiedFactors.length > 1
+        ? 'Choose one of your registered authenticator apps, then enter its current six-digit code.'
+        : 'Enter the current six-digit code from your registered authenticator app.';
+      const factorSelect = $('mfa-factor-select');
+      if (verifiedFactors.length > 1) {
+        factorSelect.hidden = false;
+        factorSelect.replaceChildren();
+        verifiedFactors.forEach((factor, index) => {
+          const option = document.createElement('option');
+          option.value = factor.id;
+          option.textContent = factor.friendly_name || ('Authenticator ' + (index + 1));
+          factorSelect.appendChild(option);
+        });
+      }
+      await selectFactor(verifiedFactors[0].id);
       return;
     }
 
@@ -110,6 +133,21 @@
     $('mfa-qr').src = enrolled.data.totp.qr_code;
     $('mfa-secret').textContent = enrolled.data.totp.secret;
   }
+
+  $('mfa-factor-select').addEventListener('change', async () => {
+    const select = $('mfa-factor-select');
+    select.disabled = true;
+    button.disabled = true;
+    try {
+      await selectFactor(select.value);
+      show('Authenticator selected. Enter its current code.', true);
+    } catch (error) {
+      show(error && error.message ? error.message : 'Could not start authenticator verification.');
+    } finally {
+      select.disabled = false;
+      button.disabled = false;
+    }
+  });
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
