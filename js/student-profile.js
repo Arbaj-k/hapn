@@ -134,7 +134,6 @@ async function requestManual(event){
   const {data,error}=await sb.rpc('request_manual_college_verification',{p_college_email:email,p_student_note:note||null});
   if(error)throw error;
   notice('Manual verification request submitted. Your assigned College Admin will review it.','success');
-  notice('Manual verification request submitted. Your assigned College Admin will review it.','success');
  }catch(error){notice(error.message||'Could not submit your manual verification request.','error');}
  finally{setBusy('manual-submit',false);await loadManualStatus();}
 }
