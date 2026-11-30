@@ -41,7 +41,20 @@ async function loadBase(){
  $('recent-events').innerHTML=events.slice(0,6).length?table(['EVENT','COLLEGE','DATE','STATUS'],events.slice(0,6).map(e=>[esc(e.title||'Untitled'),esc(collegeName(e.college_id)),esc(e.date||'—'),e.is_published?'<span class="pill">Published</span>':'<span class="pill off">Draft</span>'])):'<div class="empty">No events found.</div>';
  $('event-college-filter').innerHTML='<option value="">All colleges</option>'+colleges.map(c=>'<option value="'+c.id+'">'+esc(c.name)+'</option>').join('');
  $('invite-college').innerHTML='<option value="">Select college</option>'+colleges.filter(c=>c.is_active).map(c=>'<option value="'+c.id+'">'+esc(c.name)+'</option>').join('');
+ await loadAggregateAnalytics();
  renderAnalytics();
+}
+async function loadAggregateAnalytics(){
+ const since7=new Date(Date.now()-7*86400000).toISOString(),since30=new Date(Date.now()-30*86400000).toISOString();
+ const [activeStudents,events7,events30]=await Promise.all([
+  sb.from('profiles').select('user_id',{count:'exact',head:true}).eq('role','student').eq('is_active',true),
+  sb.from('events').select('id',{count:'exact',head:true}).gte('created_at',since7),
+  sb.from('events').select('id',{count:'exact',head:true}).gte('created_at',since30)
+ ]);
+ const setCount=(id,result)=>$(id).textContent=result.error||!Number.isFinite(result.count)?'—':String(result.count);
+ setCount('a-students-active',activeStudents);setCount('a-events-7d',events7);setCount('a-events-30d',events30);
+ const failures=[activeStudents,events7,events30].filter(x=>x.error||!Number.isFinite(x.count)).length;
+ $('analytics-status').textContent=(failures?failures+' aggregate metric(s) unavailable. ':'')+'Updated '+new Date().toLocaleString()+'. Counts use database aggregates only; no student rows are loaded.';
 }
 function table(headers,rows){return '<table class="data-table"><thead><tr>'+headers.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table>';}
 function renderColleges(){
