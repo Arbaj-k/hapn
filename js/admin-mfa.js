@@ -9,6 +9,7 @@
   let challengeId = null;
   let mode = 'challenge';
   let verifiedFactors = [];
+  let isStaffAccount = false;
 
   async function selectFactor(id) {
     const selected = verifiedFactors.find((factor) => factor.id === id);
@@ -28,23 +29,27 @@
     message.textContent = text;
   }
   function safeNext() {
-    const requested = new URLSearchParams(location.search).get('next') || '/admin/dashboard.html';
-    let safe = '/admin/dashboard.html';
+    const requested = new URLSearchParams(location.search).get('next') ||
+      (isStaffAccount ? '/admin/clubs.html' : '/admin/dashboard.html');
+    let safe = isStaffAccount ? '/admin/clubs.html' : '/admin/dashboard.html';
     try {
       const target = new URL(requested, location.origin);
       // URL parsing normalizes dot segments before this check, preventing
-      // /admin/../../... paths from escaping the admin route namespace.
+      // /admin/../../... paths from escaping the protected route namespace.
+      const allowedPath = isStaffAccount
+        ? target.pathname === '/admin/clubs.html'
+        : target.pathname.startsWith('/admin/');
       if (target.origin === location.origin &&
-          target.pathname.startsWith('/admin/') &&
+          allowedPath &&
           !target.pathname.includes(String.fromCharCode(92)) &&
           !/[\r\n]/.test(requested)) {
         safe = target.pathname + target.search + target.hash;
       }
     } catch (_) {
-      // Invalid or cross-origin destinations fall back to the admin dashboard.
+      // Invalid or cross-origin destinations fall back to the role's safe page.
     }
-    $('mfa-back').href = safe.includes('/admin/super-admin')
-      ? '/admin/super-admin-login.html' : '/admin/login.html';
+    $('mfa-back').href = isStaffAccount ? '/' :
+      (safe.includes('/admin/super-admin') ? '/admin/super-admin-login.html' : '/admin/login.html');
     return safe;
   }
   function goNext() { location.replace(safeNext()); }
@@ -88,8 +93,12 @@
       isAdminAccount = !!legacyAdmin;
     }
     if (!isAdminAccount) {
+      const { data: staffContext, error: staffError } = await sb.rpc('current_college_staff_clubs_context');
+      isStaffAccount = !staffError && !!staffContext && !!staffContext.college_id;
+    }
+    if (!isAdminAccount && !isStaffAccount) {
       await sb.auth.signOut();
-      throw new Error('This account is not an active Hapn administrator.');
+      throw new Error('This account is not an active Hapn administrator or delegated Clubs staff member.');
     }
 
     const level = await assurance();
@@ -129,7 +138,9 @@
     factorId = enrolled.data.id;
     mode = 'enrol';
     $('mfa-title').textContent = 'Set up two-step verification';
-    $('mfa-description').textContent = 'Admin accounts must register an authenticator app before accessing the dashboard.';
+    $('mfa-description').textContent = isStaffAccount
+      ? 'Delegated College Staff must register an authenticator app before managing Clubs.'
+      : 'Admin accounts must register an authenticator app before accessing the dashboard.';
     $('mfa-enrolment').hidden = false;
     $('mfa-qr').src = enrolled.data.totp.qr_code;
     $('mfa-secret').textContent = enrolled.data.totp.secret;
