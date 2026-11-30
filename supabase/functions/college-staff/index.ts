@@ -108,12 +108,19 @@ Deno.serve(async (req: Request) => {
         "<p>This invitation expires in 7 days and can be used only once by the matching verified Hapn account.</p>" +
         "<p><a href='" + escapeHtml(inviteUrl) + "' style='display:inline-block;padding:12px 18px;background:#263b75;color:white;text-decoration:none;border-radius:8px'>Review invitation</a></p>" +
         "<p>If you were not expecting this invitation, you can ignore this email.</p></div>";
-      const response = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: { Authorization: "Bearer " + resendKey, "Content-Type": "application/json" },
-        body: JSON.stringify({ from, to: [email], subject: "Your Hapn College Staff invitation", html }),
-        signal: AbortSignal.timeout(10000),
-      });
+      let response: Response;
+      try {
+        response = await fetch("https://api.resend.com/emails", {
+          method: "POST",
+          headers: { Authorization: "Bearer " + resendKey, "Content-Type": "application/json" },
+          body: JSON.stringify({ from, to: [email], subject: "Your Hapn College Staff invitation", html }),
+          signal: AbortSignal.timeout(10000),
+        });
+      } catch (deliveryError) {
+        await client.rpc("revoke_college_staff_invitation", { p_invitation_id: issued.invitation_id });
+        console.error("[college-staff] Invitation email transport failed.", deliveryError instanceof Error ? deliveryError.name : "unknown");
+        return json({ error: "The invitation could not be delivered. No active invitation was left behind." }, 502, origin);
+      }
       const mailResult = await response.json().catch(() => ({}));
       if (!response.ok || !mailResult.id) {
         await client.rpc("revoke_college_staff_invitation", { p_invitation_id: issued.invitation_id });
