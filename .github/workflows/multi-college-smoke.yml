@@ -25,8 +25,11 @@ jobs:
           node --check js/admin.js
           node --check js/events.js
           node --check js/invite-accept.js
+          node --check js/send-message.js
       - name: Run multi-college security smoke checks
         run: node tests/multi-college-smoke.cjs
+      - name: Run public inbox Turnstile enforcement checks
+        run: node tests/public-inbox-turnstile.test.cjs
       - name: Run admin MFA enforcement checks
         run: node tests/admin-mfa-enforcement.test.cjs
       - name: Run event-submission moderator role-scope checks
@@ -141,6 +144,7 @@ jobs:
           deno check --no-lock supabase/functions/super-admin-api/index.ts
           deno check --no-lock supabase/functions/send-event-push/index.ts
           deno check --no-lock supabase/functions/fcm-notifications/index.ts
+          deno check --no-lock supabase/functions/submit-hapn-inbox/index.ts
 
   admin-mfa-browser-runtime:
     # Playwright 1.58 currently supports Ubuntu 24.04 on GitHub-hosted runners.
