@@ -227,7 +227,7 @@ create policy "Club admins manage memberships"
 
 create or replace function public.guard_phase7_club_identity()
 returns trigger language plpgsql security definer set search_path = ''
-as $
+as $guard$
 begin
   if tg_op = 'INSERT' then
     if new.created_by is distinct from auth.uid() then
@@ -239,7 +239,7 @@ begin
   end if;
   return new;
 end;
-$;
+$guard$;
 revoke all on function public.guard_phase7_club_identity() from public, anon, authenticated;
 drop trigger if exists clubs_phase7_identity_guard on public.clubs;
 create trigger clubs_phase7_identity_guard
@@ -277,7 +277,7 @@ create trigger clubs_phase7_audit
 
 create or replace function public.audit_phase7_club_membership_change()
 returns trigger language plpgsql security definer set search_path = ''
-as $
+as $membership_audit$
 declare
   v_id text;
   v_club_id uuid;
@@ -299,7 +299,7 @@ begin
   if tg_op = 'DELETE' then return old; end if;
   return new;
 end;
-$;
+$membership_audit$;
 revoke all on function public.audit_phase7_club_membership_change() from public, anon, authenticated;
 drop trigger if exists club_memberships_phase7_audit on public.club_memberships;
 create trigger club_memberships_phase7_audit
