@@ -13,7 +13,8 @@ insert into auth.users(id,email) values
  ('11111111-1111-4111-8111-111111111111','admin-a@college.test'),
  ('22222222-2222-4222-8222-222222222222','admin-b@college.test'),
  ('33333333-3333-4333-8333-333333333333','student-a@college.test'),
- ('44444444-4444-4444-8444-444444444444','student-b@college.test');
+ ('44444444-4444-4444-8444-444444444444','student-b@college.test'),
+ ('55555555-5555-4555-8555-555555555555','unverified@college.test');
 update auth.users set email_confirmed_at='2026-11-30T10:00:00Z' where id='44444444-4444-4444-8444-444444444444';
 insert into auth.sessions values
  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','11111111-1111-4111-8111-111111111111'),
@@ -43,13 +44,15 @@ create table public.profiles (
  user_id uuid primary key,
  role text not null,
  is_active boolean not null default true,
- college_id uuid references public.colleges(id)
+ college_id uuid references public.colleges(id),
+ college_email_verified boolean not null default false
 );
-insert into public.profiles values
- ('11111111-1111-4111-8111-111111111111','college_admin',true,'aaaaaaaa-1111-4111-8111-111111111111'),
- ('22222222-2222-4222-8222-222222222222','college_admin',true,'bbbbbbbb-2222-4222-8222-222222222222'),
- ('33333333-3333-4333-8333-333333333333','student',true,'aaaaaaaa-1111-4111-8111-111111111111'),
- ('44444444-4444-4444-8444-444444444444','student',true,'bbbbbbbb-2222-4222-8222-222222222222');
+insert into public.profiles(user_id,role,is_active,college_id,college_email_verified) values
+ ('11111111-1111-4111-8111-111111111111','college_admin',true,'aaaaaaaa-1111-4111-8111-111111111111',false),
+ ('22222222-2222-4222-8222-222222222222','college_admin',true,'bbbbbbbb-2222-4222-8222-222222222222',false),
+ ('33333333-3333-4333-8333-333333333333','student',true,'aaaaaaaa-1111-4111-8111-111111111111',true),
+ ('44444444-4444-4444-8444-444444444444','student',true,'bbbbbbbb-2222-4222-8222-222222222222',true),
+ ('55555555-5555-4555-8555-555555555555','student',true,'aaaaaaaa-1111-4111-8111-111111111111',false);
 
 create function public.current_college_id() returns uuid
 language sql stable security definer set search_path=''
@@ -71,6 +74,7 @@ create table public.admin_audit_log (
 
 \i supabase/migrations/20261130250000_phase7_college_staff_and_clubs.sql
 \i supabase/migrations/20261130260000_phase7_staff_invitation_management.sql
+\i supabase/migrations/20261130270000_phase7_verified_student_club_join_requests.sql
 
 insert into public.college_staff(user_id,college_id,status,permissions,invited_by)
 values ('33333333-3333-4333-8333-333333333333','aaaaaaaa-1111-4111-8111-111111111111','active',array['clubs_manage'],'11111111-1111-4111-8111-111111111111');
@@ -147,6 +151,23 @@ do $$ begin
  if (select count(*) from public.club_memberships) <> 1 then raise exception 'FAIL: student can see another college membership'; end if;
 end $$;
 
+
+-- A student with a selected college but no verified college email cannot request membership.
+reset role;
+select set_config('request.jwt.claim.sub','55555555-5555-4555-8555-555555555555',false);
+select set_config('request.jwt.claims','{"sub":"55555555-5555-4555-8555-555555555555","aal":"aal1"}',false);
+set role authenticated;
+do $unverified_club_request$ begin
+ begin
+  insert into public.club_memberships(club_id,user_id)
+  select id,'55555555-5555-4555-8555-555555555555' from public.clubs where slug='approved-public';
+  raise exception 'FAIL: unverified student could request club membership';
+ exception when insufficient_privilege then null;
+ end;
+ if exists(select 1 from public.club_memberships where user_id='55555555-5555-4555-8555-555555555555') then
+  raise exception 'FAIL: unverified student membership request was persisted';
+ end if;
+end $unverified_club_request$;
 
 -- A normal student may request membership but cannot approve themselves or manage clubs.
 reset role;
