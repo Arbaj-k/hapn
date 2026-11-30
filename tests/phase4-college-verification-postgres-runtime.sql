@@ -140,6 +140,9 @@ insert into public.campus_members(user_id,email,college_id,full_name)
 values ('20000000-0000-4000-8000-000000000002','existing@college.edu','10000000-0000-4000-8000-000000000001','Existing Member');
 
 \ir ../supabase/migrations/20261130190000_phase4_college_verification_student_profiles.sql
+\ir ../supabase/migrations/20261130200000_phase4_finalize_student_verification.sql
+\ir ../supabase/migrations/20261130210000_phase4_verification_request_cancellation_status.sql
+\ir ../supabase/migrations/20261130220000_phase4_atomic_email_verification_rate_limit.sql
 
 do $test$
 begin
@@ -153,6 +156,48 @@ begin
   end if;
 end
 $test$;
+
+
+-- Atomic email-token issuance enforces the hourly limit under a per-user DB lock.
+insert into auth.users(id,email,is_anonymous,email_confirmed_at,raw_user_meta_data)
+values ('20000000-0000-4000-8000-000000000006','ratelimit@gmail.com',false,now(),'{"full_name":"Rate Limit Student"}');
+update public.profiles set college_id='10000000-0000-4000-8000-000000000001'
+where user_id='20000000-0000-4000-8000-000000000006';
+do $test$
+begin
+  if has_function_privilege('authenticated','public.issue_college_verification_token(text,uuid,uuid,text,text,timestamptz)','EXECUTE') then
+    raise exception 'Authenticated users can issue verification tokens through the service-only RPC';
+  end if;
+  if not has_function_privilege('service_role','public.issue_college_verification_token(text,uuid,uuid,text,text,timestamptz)','EXECUTE') then
+    raise exception 'Service role cannot issue verification tokens';
+  end if;
+end
+$test$;
+set role service_role;
+do $test$
+declare rejected boolean := false;
+begin
+  begin
+    perform public.issue_college_verification_token(repeat('0',64),'20000000-0000-4000-8000-000000000006','10000000-0000-4000-8000-000000000002','wrong-college@other.edu','/profile/',now()+interval '30 minutes');
+  exception when insufficient_privilege then rejected := true;
+  end;
+  if not rejected then raise exception 'Token issuance accepted a college different from the selected profile'; end if;
+end
+$test$;
+select public.issue_college_verification_token(repeat('1',64),'20000000-0000-4000-8000-000000000006','10000000-0000-4000-8000-000000000001','rate1@college.edu','/profile/',now()+interval '30 minutes');
+select public.issue_college_verification_token(repeat('2',64),'20000000-0000-4000-8000-000000000006','10000000-0000-4000-8000-000000000001','rate2@college.edu','/profile/',now()+interval '30 minutes');
+select public.issue_college_verification_token(repeat('3',64),'20000000-0000-4000-8000-000000000006','10000000-0000-4000-8000-000000000001','rate3@college.edu','/profile/',now()+interval '30 minutes');
+do $test$
+begin
+  if public.issue_college_verification_token(repeat('4',64),'20000000-0000-4000-8000-000000000006','10000000-0000-4000-8000-000000000001','rate4@college.edu','/profile/',now()+interval '30 minutes') then
+    raise exception 'Fourth verification email issuance bypassed the hourly rate limit';
+  end if;
+  if (select count(*) from public.college_verification_tokens where user_id='20000000-0000-4000-8000-000000000006' and created_at>=now()-interval '1 hour') <> 3 then
+    raise exception 'Atomic verification rate limit did not retain exactly three issuance records';
+  end if;
+end
+$test$;
+reset role;
 
 -- Existing Campus Board members are backfilled as verified students.
 do $test$
@@ -271,6 +316,23 @@ begin
 end
 $test$;
 
+-- Changing college cancels a pending manual request instead of labelling it rejected.
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000005',false);
+select set_config('request.jwt.claims','{"aal":"aal1","is_anonymous":false}',false);
+update public.profiles set college_id='10000000-0000-4000-8000-000000000001'
+where user_id='20000000-0000-4000-8000-000000000005';
+do $test$
+begin
+  if not exists(select 1 from public.college_verification_requests where user_id='20000000-0000-4000-8000-000000000005' and status='cancelled') then
+    raise exception 'College switch did not cancel the stale manual verification request';
+  end if;
+end
+$test$;
+
+-- Restore the College Admin session for the approval test.
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',false);
+select set_config('request.jwt.claims','{"aal":"aal2","session_id":"40000000-0000-4000-8000-000000000001","is_anonymous":false}',false);
+
 select public.review_college_verification_request(
   (select id from public.college_verification_requests where user_id='20000000-0000-4000-8000-000000000003'),
   true,
@@ -319,6 +381,9 @@ begin
   if exists(select 1 from public.campus_members where user_id='20000000-0000-4000-8000-000000000003') then
     raise exception 'College switch did not remove old campus membership';
   end if;
+  if exists(select 1 from public.college_verification_requests where user_id='20000000-0000-4000-8000-000000000003' and status='pending') then
+    raise exception 'College switch left a stale manual verification request pending';
+  end if;
 end
 $test$;
 
@@ -348,6 +413,10 @@ end
 $test$;
 
 -- A valid single-use email token completes only for the college/domain it was issued for.
+-- A successful email verification must also invalidate old links and close a pending manual request.
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000003',false);
+select set_config('request.jwt.claims','{"aal":"aal1","is_anonymous":false}',false);
+select public.request_manual_college_verification('verify-manual@college.edu','Must close after email verification');
 insert into public.college_verification_tokens(token_hash,user_id,college_id,college_email,return_path,expires_at)
 values (
   repeat('a',64),'20000000-0000-4000-8000-000000000003',
@@ -378,6 +447,12 @@ begin
   end if;
   if exists(select 1 from public.college_verification_tokens where token_hash=repeat('a',64) and consumed_at is null) then
     raise exception 'College email token was not consumed';
+  end if;
+  if exists(select 1 from public.college_verification_requests where user_id='20000000-0000-4000-8000-000000000003' and status='pending') then
+    raise exception 'Successful email verification left a competing manual request pending';
+  end if;
+  if not exists(select 1 from public.college_verification_requests where user_id='20000000-0000-4000-8000-000000000003' and status='cancelled') then
+    raise exception 'Successful email verification did not mark the competing manual request cancelled';
   end if;
 end
 $test$;

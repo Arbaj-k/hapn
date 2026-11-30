@@ -133,13 +133,16 @@ Deno.serve(async (req: Request) => {
       }
 
       const { data: profile, error: profileError } = await service
-        .from("profiles").select("role,is_active,college_id")
+        .from("profiles").select("role,is_active,college_id,college_email_verified")
         .eq("user_id", authData.user.id).maybeSingle();
       if (profileError || !profile || profile.role !== "student" || !profile.is_active) {
         return json({ error: "An active student profile is required." }, 403, origin);
       }
       if (profile.college_id !== collegeId) {
         return json({ error: "Your selected college changed. Refresh your profile and try again." }, 409, origin);
+      }
+      if (profile.college_email_verified) {
+        return json({ error: "Your college is already verified on this account." }, 409, origin);
       }
 
       const domain = collegeEmail.split("@").pop() || "";
@@ -161,19 +164,6 @@ Deno.serve(async (req: Request) => {
         }, 422, origin);
       }
 
-      const { count, error: rateError } = await service
-        .from("college_verification_tokens")
-        .select("token_hash", { count: "exact", head: true })
-        .eq("user_id", authData.user.id)
-        .gte("created_at", new Date(Date.now() - 60 * 60 * 1000).toISOString());
-      if (rateError) {
-        console.error("[college-verification] Rate limit lookup failed.");
-        return json({ error: "Could not start verification. Please try again." }, 503, origin);
-      }
-      if ((count || 0) >= 3) {
-        return json({ error: "You have requested too many verification emails. Try again in an hour." }, 429, origin);
-      }
-
       const resendKey = Deno.env.get("RESEND_API_KEY");
       const from = Deno.env.get("RESEND_FROM_EMAIL");
       const siteUrl = Deno.env.get("HAPN_SITE_URL") || "https://hapn.info";
@@ -188,14 +178,6 @@ Deno.serve(async (req: Request) => {
       crypto.getRandomValues(random);
       const rawToken = hex(random);
       const tokenHash = await sha256(rawToken);
-      // Invalidate previous outstanding links without deleting their rate-limit history.
-      const { error: invalidateError } = await service.from("college_verification_tokens")
-        .update({ consumed_at: new Date().toISOString() })
-        .eq("user_id", authData.user.id).is("consumed_at", null);
-      if (invalidateError) {
-        console.error("[college-verification] Previous token invalidation failed.");
-        return json({ error: "Could not start verification. Please try again." }, 503, origin);
-      }
       const requestedReturn = typeof body.return_to === "string" ? body.return_to : "/profile/";
       let returnPath = "/profile/";
       try {
@@ -205,17 +187,21 @@ Deno.serve(async (req: Request) => {
           returnPath = candidate.pathname;
         }
       } catch { /* Keep the safe profile default. */ }
-      const { error: insertError } = await service.from("college_verification_tokens").insert({
-        token_hash: tokenHash,
-        user_id: authData.user.id,
-        college_id: collegeId,
-        college_email: collegeEmail,
-        return_path: returnPath,
-        expires_at: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
+      // The database RPC serializes issuance per student and enforces the hourly limit.
+      const { data: issued, error: issueError } = await service.rpc("issue_college_verification_token", {
+        p_token_hash: tokenHash,
+        p_user_id: authData.user.id,
+        p_college_id: collegeId,
+        p_college_email: collegeEmail,
+        p_return_path: returnPath,
+        p_expires_at: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
       });
-      if (insertError) {
-        console.error("[college-verification] Token insert failed.");
+      if (issueError) {
+        console.error("[college-verification] Atomic token issuance failed.");
         return json({ error: "Could not start verification. Please try again." }, 503, origin);
+      }
+      if (issued !== true) {
+        return json({ error: "You have requested too many verification emails. Try again in an hour." }, 429, origin);
       }
 
       const verifyUrl = siteUrl.replace(/\/$/, "") + "/verify-college-email/?token=" + encodeURIComponent(rawToken);
@@ -238,7 +224,8 @@ Deno.serve(async (req: Request) => {
         signal: AbortSignal.timeout(10000),
       });
       if (!mail.ok) {
-        await service.from("college_verification_tokens").delete().eq("token_hash", tokenHash);
+        await service.from("college_verification_tokens")
+          .update({ consumed_at: new Date().toISOString() }).eq("token_hash", tokenHash);
         console.error("[college-verification] Email provider rejected delivery:", mail.status);
         return json({ error: "The verification email could not be sent. Try again or use manual verification." }, 503, origin);
       }
