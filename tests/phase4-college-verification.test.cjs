@@ -34,7 +34,7 @@ for (const fn of ['review_college_verification_request','get_my_college_verifica
   const count = (migration.match(new RegExp('create or replace function public\\.' + fn, 'g')) || []).length;
   assert.equal(count, 1, fn + ' must be defined once');
 }
-assert.ok(!/grant\\s+(?:select|all).*college_verification_requests.*authenticated/i.test(migration), 'Verification queue must not be directly readable through Data API');
+assert.ok(!/grant\s+(?:select|all).*college_verification_requests.*authenticated/i.test(migration), 'Verification queue must not be directly readable through Data API');
 assert.match(migration, /create policy "Students update own profile"/);
 assert.match(migration, /guard_student_profile_update/);
 assert.match(migration, /new\.college_email_verified is distinct from old\.college_email_verified/);
