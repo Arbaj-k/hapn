@@ -39,8 +39,8 @@ function mockInit(profileResult, factorStatus = 'verified', initiallySignedIn = 
         getUser: async () => ({data:{user},error:null}),
         signOut: async () => { signedIn = false; return {error:null}; },
         signInWithPassword: async () => { signedIn = true; return {data:{user},error:null}; },
-        getAuthenticatorAssuranceLevel: async () => ({data:{currentLevel:aal,nextLevel:aal},error:null}),
         mfa: {
+          getAuthenticatorAssuranceLevel: async () => ({data:{currentLevel:aal,nextLevel:aal},error:null}),
           listFactors: async () => ({data:{totp:[{id:'factor-1',status:factorStatus}]},error:null}),
           challenge: async () => ({data:{id:'challenge-1'},error:null}),
           verify: async () => { aal='aal2'; return {data:{},error:null}; },
