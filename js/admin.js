@@ -21,6 +21,7 @@
     if ((err && err.code === '42501') || /row-level security|permission denied/i.test(text)) return 'You do not have permission to do that.';
     if (err && (err.status === 401 || /jwt|token/i.test(text))) return 'Your session has expired. Please log in again.';
     if (err && err.code === '23514') return 'Some values are not allowed (check the dates, category and Google Form link).';
+    if (err && err.code === '23503') return 'This event has registration history and cannot be deleted. Unpublish it instead to preserve student records.';
     return text || 'Something went wrong. Please try again.';
   }
 
