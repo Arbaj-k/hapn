@@ -24,10 +24,10 @@ Phase 6 does not require a Cloudflare Worker deployment. The maintenance-mode se
 2. Verify the database functions `require_live_super_admin_aal2`, `get_platform_maintenance_mode`, and `set_platform_maintenance_mode` exist and are executable only by the intended authenticated role.
 3. Verify `admin_audit_log` reads require active Super Admin + AAL2 + live session, and anonymous/AAL1/revoked-session access is denied.
 4. Deploy the updated `super-admin-api` Edge Function only after the database migration succeeds.
-5. Verify API health check returns API/database/session healthy for a current AAL2 Super Admin.
+5. Verify API health check returns API/database/session healthy and independently reports college, profile, event, and audit-storage probes for a current AAL2 Super Admin. Treat any unavailable dependency as degraded; do not assume an API response alone means every table is healthy.
 6. Verify a controlled event update, invitation create/revoke/accept, admin reassignment, and admin status change create actor-attributed audit entries. Do not use real invitee addresses in test data.
 7. Verify maintenance mode reads as disabled by default. If explicitly testing the setting, enable and disable it using the guarded RPC, then verify both audit entries. Public traffic must remain unchanged.
-8. Verify a non-Super Admin, inactive Super Admin, AAL1 session, and revoked session cannot read audit history or modify feature flags/maintenance mode.
+8. Verify a non-Super Admin, inactive Super Admin, AAL1 session, and revoked session cannot read audit history or modify feature flags/maintenance mode. Confirm 7-day and 30-day analytics are aggregate counts only and that missing counts render as unavailable.
 9. Confirm the public Hapn homepage, Events, Anonchat, Campus Board, College Admin and student flows remain operational.
 
 ## Rollback and recovery
