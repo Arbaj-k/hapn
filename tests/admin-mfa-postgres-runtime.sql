@@ -46,6 +46,22 @@ create table public.admins (user_id uuid primary key, role text not null);
 create table public.colleges (id uuid primary key default gen_random_uuid(), name text);
 create table public.events (id uuid primary key default gen_random_uuid(), title text);
 create table public.admin_invitations (id uuid primary key default gen_random_uuid(), email text);
+create table public.college_feature_flags (
+  id uuid primary key default gen_random_uuid(),
+  feature_key text not null,
+  college_id uuid,
+  enabled boolean not null default false,
+  description text not null default '',
+  updated_by uuid,
+  updated_at timestamptz not null default now()
+);
+alter table public.college_feature_flags enable row level security;
+create function public.is_real_campus_user()
+returns boolean language sql stable security definer set search_path = ''
+as $ select auth.uid() is not null $;
+create function public.is_super_admin()
+returns boolean language sql stable security definer set search_path = ''
+as $ select exists(select 1 from public.profiles p where p.user_id=auth.uid() and p.role='super_admin' and p.is_active is true) $;
 create table public.admin_audit_log (
   id bigint generated always as identity primary key,
   actor_user_id uuid,
@@ -242,7 +258,18 @@ end $$;
 -- with a live Auth session. Its state changes create a privacy-safe audit row.
 select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', false);
 select set_config('request.jwt.claims', '{"sub":"11111111-1111-4111-8111-111111111111","aal":"aal1","session_id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"}', false);
-do $phase6_aal1$
+do $phase6_aal1$do $phase6_feature_flag_aal1$
+begin
+  begin
+    perform public.set_college_feature_flag('phase6_test_flag',true,null,'test');
+    raise exception 'FAIL: AAL1 Super Admin changed feature flags';
+  exception when insufficient_privilege then
+    raise notice 'PASS: AAL1 feature-flag change rejected';
+  end;
+end
+$phase6_feature_flag_aal1$;
+
+
 begin
   begin
     perform public.set_platform_maintenance_mode(true);
