@@ -189,12 +189,28 @@ do $student_boundary$ begin
  end if;
 end $student_boundary$;
 
+-- A stale pending invitation at another college must not block a fresh invite.
+reset role;
+insert into public.college_staff_invitations(email,college_id,permissions,token_hash,invited_by,status,expires_at)
+values ('new-staff@college.test','bbbbbbbb-2222-4222-8222-222222222222',array['clubs_manage'],repeat('b',64),
+'22222222-2222-4222-8222-222222222222','pending',now()-interval '1 minute');
+
 -- College Admin invitation issuance and cancellation are college-scoped and audited.
 reset role;
 select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
 select set_config('request.jwt.claims','{"sub":"11111111-1111-4111-8111-111111111111","aal":"aal2","session_id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"}',false);
 set role authenticated;
 select public.issue_college_staff_invitation('new-staff@college.test',repeat('a',64));
+do $expired_global_invite$ begin
+ if not exists(select 1 from public.college_staff_invitations
+   where token_hash=repeat('b',64) and status='expired') then
+  raise exception 'FAIL: expired invitation from another college was not normalized';
+ end if;
+ if not exists(select 1 from public.college_staff_invitations
+   where token_hash=repeat('a',64) and status='pending') then
+  raise exception 'FAIL: replacement invitation was not issued after global expiry';
+ end if;
+end $expired_global_invite$;
 do $staff_invite_issue$ begin
  if not exists(select 1 from jsonb_array_elements(public.list_college_staff_management()->'invitations') as x
    where x->>'email'='new-staff@college.test' and x->>'status'='pending') then
