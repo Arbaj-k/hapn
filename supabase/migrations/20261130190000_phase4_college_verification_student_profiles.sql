@@ -426,6 +426,12 @@ begin
   if p_student_note is not null and char_length(p_student_note)>500 then
     raise exception 'Note must be 500 characters or fewer';
   end if;
+  if not exists (
+    select 1 from auth.users u
+    where u.id=auth.uid() and u.email_confirmed_at is not null
+  ) then
+    raise exception 'Verify your Hapn account email before requesting college verification';
+  end if;
 
   select * into v_profile from public.profiles
   where user_id=auth.uid() and role='student' and is_active=true;
