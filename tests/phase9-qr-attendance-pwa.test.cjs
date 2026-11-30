@@ -24,6 +24,9 @@ assert.match(migration,/event_id uuid not null references public\.events\(id\) o
 assert.match(migration,/Students read own event attendance/);
 assert.match(migration,/college_event_attendance_summary/);
 assert.match(migration,/super_admin_attendance_analytics/);
+assert.match(migration,/super_admin_attendance_by_college/);
+assert.match(read('js/super-admin.js'),/super_admin_attendance_by_college/);
+assert.match(read('admin/super-admin.html'),/college-attendance-analytics/);
 assert.match(migration,/A checked-in registration cannot be cancelled/);
 assert.doesNotMatch(migration,/qr_token\s+text\s+not null/i,'raw QR token must never be persisted');
 
