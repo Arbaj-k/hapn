@@ -66,7 +66,7 @@ async function run(){
     await page.waitForFunction(()=>document.querySelector('#app')?.hidden===false);
     await page.waitForFunction(()=>document.querySelector('#a-students-active')?.textContent==='1');
     assert.equal(await page.locator('#a-attendance-registered').innerText(),'3');
-    assert.match(await page.locator('#college-attendance-analytics').innerText(),/Test College[\\s\\S]*66\\.7%/);
+    assert.match(await page.locator('#college-attendance-analytics').innerText(),/Test College[\s\S]*66\.7%/);
     assert.equal(await page.locator('#a-events-7d').innerText(),'0');
     assert.equal(await page.locator('#a-events-30d').innerText(),'0');
     await page.locator('[data-view="audit"]').click();
