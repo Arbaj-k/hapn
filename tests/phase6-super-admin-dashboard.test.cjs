@@ -15,6 +15,9 @@ for (const view of ['audit', 'security', 'system']) {
 }
 assert.match(html, /Failed-login and suspicious-login metrics are not shown until a verified Auth log source is connected/);
 assert.match(html, /id="reassign-dialog"/);
+assert.match(html, /id="delete-admin-dialog"/);
+assert.match(js, /delete-admin-confirm/);
+assert.match(js, /DELETE \+target.email/);
 assert.match(html, /id="reassign-college"/);
 assert.doesNotMatch(js, /prompt\('Enter the exact new college name/);
 assert.match(js, /reassign-form/);
