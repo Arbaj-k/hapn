@@ -260,7 +260,41 @@ begin
      or not coalesce(public.is_super_admin(),false) then
     raise exception 'Super Admin access required' using errcode = '42501';
   end if;
-  if p_feature_key !~ '^[a-z][a-z0-9_]{1,63} then
+  if p_feature_key !~ '^[a-z][a-z0-9_]{1,63}
+    raise exception 'Invalid feature key';
+  end if;
+  if p_college_id is not null and not exists (
+    select 1 from public.colleges c where c.id = p_college_id
+  ) then
+    raise exception 'College not found';
+  end if;
+  insert into public.college_feature_flags(
+    feature_key,college_id,enabled,description,updated_by,updated_at
+  ) values (
+    p_feature_key,p_college_id,p_enabled,left(coalesce(p_description,''),240),v_actor,pg_catalog.now()
+  )
+  on conflict do nothing;
+  if p_college_id is null then
+    update public.college_feature_flags
+      set enabled=p_enabled,description=left(coalesce(p_description,''),240),
+          updated_by=v_actor,updated_at=pg_catalog.now()
+      where feature_key=p_feature_key and college_id is null
+      returning * into v_row;
+  else
+    update public.college_feature_flags
+      set enabled=p_enabled,description=left(coalesce(p_description,''),240),
+          updated_by=v_actor,updated_at=pg_catalog.now()
+      where feature_key=p_feature_key and college_id=p_college_id
+      returning * into v_row;
+  end if;
+  return v_row;
+end
+$function$;
+revoke all on function public.set_college_feature_flag(text,boolean,uuid,text) from public, anon;
+grant execute on function public.set_college_feature_flag(text,boolean,uuid,text) to authenticated;
+
+commit;
+ then
     raise exception 'Invalid feature key';
   end if;
   if p_college_id is not null and not exists (
