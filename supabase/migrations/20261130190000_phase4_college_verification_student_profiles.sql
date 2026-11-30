@@ -376,7 +376,7 @@ create index if not exists college_verification_college_queue
   on public.college_verification_requests(college_id,status,created_at desc);
 
 alter table public.college_verification_requests enable row level security;
-revoke all on public.college_verification_requests from public, anon;
+revoke all on public.college_verification_requests from public, anon, authenticated;
 grant select on public.college_verification_requests to authenticated;
 
 drop policy if exists "Students and assigned admins read verification requests" on public.college_verification_requests;
