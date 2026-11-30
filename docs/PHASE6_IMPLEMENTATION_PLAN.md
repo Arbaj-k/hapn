@@ -2,7 +2,7 @@
 
 Status: implementation in progress on `phase6-super-admin-control-centre`. Draft PR: #165.
 
-Implementation includes Audit History, Security Centre, System Health, guarded maintenance-mode configuration, actor-attributed Super Admin API audit writes, event/invitation audit triggers, AAL2/live-session restrictions on audit and feature-flag access, accessible admin reassignment, typed deletion confirmation, privacy-safe aggregate metrics, and expanded dependency probes. CI is being re-run after the latest analytics and health-check changes; this is not complete or production-activated.
+Implementation includes Audit History, Security Centre, System Health, guarded maintenance-mode configuration, actor-attributed Super Admin API audit writes, event/invitation audit triggers, AAL2/live-session restrictions on audit and feature-flag access, accessible admin reassignment, typed deletion confirmation, privacy-safe aggregate metrics, and expanded dependency probes. The implementation code at `c18eeb2d267e38c796ba4524d938b01257e70f54` passed all required CI jobs: browser runtime, Supabase Auth MFA runtime, PostgreSQL MFA runtime, smoke tests, and Edge Function typecheck. The latest documentation-only follow-up does not change tested application code. This remains a draft for review and is not production-activated.
 Production database, Edge Functions, Cloudflare, secrets, and live settings are not changed by this phase branch.
 
 ## Goal
@@ -44,7 +44,7 @@ Strengthen the existing `/admin/super-admin.html` Control Centre. Do not create 
 - [x] Accessible reassignment dialog with a validated active-college selector.
 - [x] Suspend/reactivate actions with immediate refresh-session revocation on suspension.
 - [x] Keep permanent account deletion separate from routine status controls; require typed confirmation in both browser and API.
-- Audit invitation creation, acceptance, revocation, and expiry without storing invite tokens.
+- [x] Audit invitation creation, acceptance, revocation, and status/expiry transitions when the invitation row changes, without storing invite tokens.
 
 ### 6.3 Security centre
 - [x] Surface current MFA/session state and auditable privileged actions.
@@ -64,14 +64,14 @@ Strengthen the existing `/admin/super-admin.html` Control Centre. Do not create 
 
 ## Security invariants
 
-- Super Admin actions require an active `super_admin` profile, AAL2, and a live Auth session.
+- Super Admin privileged actions require an active `super_admin` profile, AAL2, and a live Auth session. College Admin invitation activation is a narrowly scoped exception to AAL2: it still requires a valid live session and a matching, unexpired pending invitation.
 - Browser UI checks are convenience only; authorization is enforced by RLS, database functions/triggers, or the privileged Edge Function.
 - Never expose the service-role key to browser code.
 - No production migration push, Edge Function deployment, Worker deployment, secret change, or production setting change without explicit approval.
 - No merge without explicit approval.
 - Preserve existing user data and the current Hapn design language.
 
-## Acceptance tests
+## Final verification snapshot\n\n- Application code commit: `c18eeb2d267e38c796ba4524d938b01257e70f54`.\n- Browser runtime (including Phase 6 dashboard): passed.\n- Supabase Auth TOTP runtime: passed.\n- PostgreSQL MFA/RLS runtime: passed.\n- Static smoke checks: passed.\n- Edge Function typecheck: passed.\n- GitHub Pages build: passed; the workflow deploy job was skipped for this draft branch.\n- `college-event-site` Worker build check: passed.\n- No merge, production migration, Edge Function deployment, Cloudflare change, or secret change was performed.\n\n## Acceptance tests
 
 - Anonymous, student, College Admin, inactive Super Admin, AAL1, and revoked-session callers are denied privileged actions.
 - Active AAL2 Super Admin can perform only allowlisted actions.
