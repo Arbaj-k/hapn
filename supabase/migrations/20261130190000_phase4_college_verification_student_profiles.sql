@@ -591,9 +591,11 @@ create table if not exists public.college_verification_tokens (
   user_id uuid not null references auth.users(id) on delete cascade,
   college_id uuid not null references public.colleges(id) on delete cascade,
   college_email text not null,
+  return_path text not null default '/profile/',
   created_at timestamptz not null default pg_catalog.now(),
   expires_at timestamptz not null,
   consumed_at timestamptz,
+  constraint college_verification_token_return_path check (return_path like '/%' and return_path not like '//%'),
   constraint college_verification_token_email check (
     char_length(college_email) between 5 and 254
     and college_email=lower(college_email)
@@ -661,7 +663,7 @@ begin
         full_name=coalesce(excluded.full_name,campus_members.full_name),
         updated_at=pg_catalog.now();
 
-  return jsonb_build_object('success',true,'college_id',v_token.college_id);
+  return jsonb_build_object('success',true,'college_id',v_token.college_id,'return_path',v_token.return_path);
 end
 $function$;
 
