@@ -105,14 +105,15 @@ begin
   end if;
 
   if v_had_existing then
-    update public.event_registrations r
+    update public.event_registrations as reg
       set status='registered',registered_at=pg_catalog.now(),cancelled_at=null,updated_at=pg_catalog.now()
-      where r.id=v_existing.id
-      returning r.id,r.status,r.registered_at into registration_id,registration_status,registered_at;
+      where reg.id=v_existing.id
+      returning reg.id,reg.status,reg.registered_at into registration_id,registration_status,registered_at;
   else
     insert into public.event_registrations(event_id,user_id)
       values(p_event_id,v_user)
-      returning id,status,registered_at into registration_id,registration_status,registered_at;
+      returning public.event_registrations.id,public.event_registrations.status,public.event_registrations.registered_at
+      into registration_id,registration_status,registered_at;
   end if;
   seats_remaining := case when v_event.registration_capacity is null then null
     else greatest(v_event.registration_capacity-v_count-1,0) end;
