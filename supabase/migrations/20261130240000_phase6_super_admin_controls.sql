@@ -199,4 +199,98 @@ create trigger admin_invitations_phase6_admin_audit
 after insert or update or delete on public.admin_invitations
 for each row execute function public.capture_phase6_admin_audit();
 
+
+-- Tighten existing audit and feature-flag reads/writes: role-only checks are
+-- insufficient for a sensitive Super Admin control surface.
+grant execute on function public.require_live_super_admin_aal2() to authenticated;
+
+alter table public.admin_audit_log enable row level security;
+revoke all on table public.admin_audit_log from public, anon, authenticated, service_role;
+grant select, insert on table public.admin_audit_log to service_role;
+grant select on table public.admin_audit_log to authenticated;
+drop policy if exists "Super admins read admin audit log" on public.admin_audit_log;
+create policy "Super admins read admin audit log"
+  on public.admin_audit_log for select to authenticated
+  using (
+    public.is_real_campus_user()
+    and public.is_super_admin()
+    and public.require_live_super_admin_aal2() = auth.uid()
+  );
+
+drop policy if exists "Super admins read all feature flags" on public.college_feature_flags;
+create policy "Super admins read all feature flags"
+  on public.college_feature_flags for select to authenticated
+  using (
+    public.is_real_campus_user()
+    and public.is_super_admin()
+    and public.require_live_super_admin_aal2() = auth.uid()
+  );
+
+drop policy if exists "Super admins manage feature flags" on public.college_feature_flags;
+create policy "Super admins manage feature flags"
+  on public.college_feature_flags for all to authenticated
+  using (
+    public.is_real_campus_user()
+    and public.is_super_admin()
+    and public.require_live_super_admin_aal2() = auth.uid()
+  )
+  with check (
+    public.is_real_campus_user()
+    and public.is_super_admin()
+    and public.require_live_super_admin_aal2() = auth.uid()
+  );
+
+create or replace function public.set_college_feature_flag(
+  p_feature_key text,
+  p_enabled boolean,
+  p_college_id uuid default null,
+  p_description text default ''
+)
+returns public.college_feature_flags
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_row public.college_feature_flags;
+  v_actor uuid;
+begin
+  v_actor := public.require_live_super_admin_aal2();
+  if not coalesce(public.is_real_campus_user(),false)
+     or not coalesce(public.is_super_admin(),false) then
+    raise exception 'Super Admin access required' using errcode = '42501';
+  end if;
+  if p_feature_key !~ '^[a-z][a-z0-9_]{1,63} then
+    raise exception 'Invalid feature key';
+  end if;
+  if p_college_id is not null and not exists (
+    select 1 from public.colleges c where c.id = p_college_id
+  ) then
+    raise exception 'College not found';
+  end if;
+  insert into public.college_feature_flags(
+    feature_key,college_id,enabled,description,updated_by,updated_at
+  ) values (
+    p_feature_key,p_college_id,p_enabled,left(coalesce(p_description,''),240),v_actor,pg_catalog.now()
+  )
+  on conflict do nothing;
+  if p_college_id is null then
+    update public.college_feature_flags
+      set enabled=p_enabled,description=left(coalesce(p_description,''),240),
+          updated_by=v_actor,updated_at=pg_catalog.now()
+      where feature_key=p_feature_key and college_id is null
+      returning * into v_row;
+  else
+    update public.college_feature_flags
+      set enabled=p_enabled,description=left(coalesce(p_description,''),240),
+          updated_by=v_actor,updated_at=pg_catalog.now()
+      where feature_key=p_feature_key and college_id=p_college_id
+      returning * into v_row;
+  end if;
+  return v_row;
+end
+$function$;
+revoke all on function public.set_college_feature_flag(text,boolean,uuid,text) from public, anon;
+grant execute on function public.set_college_feature_flag(text,boolean,uuid,text) to authenticated;
+
 commit;
