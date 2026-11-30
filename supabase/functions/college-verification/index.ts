@@ -133,13 +133,16 @@ Deno.serve(async (req: Request) => {
       }
 
       const { data: profile, error: profileError } = await service
-        .from("profiles").select("role,is_active,college_id")
+        .from("profiles").select("role,is_active,college_id,college_email_verified")
         .eq("user_id", authData.user.id).maybeSingle();
       if (profileError || !profile || profile.role !== "student" || !profile.is_active) {
         return json({ error: "An active student profile is required." }, 403, origin);
       }
       if (profile.college_id !== collegeId) {
         return json({ error: "Your selected college changed. Refresh your profile and try again." }, 409, origin);
+      }
+      if (profile.college_email_verified) {
+        return json({ error: "Your college is already verified on this account." }, 409, origin);
       }
 
       const domain = collegeEmail.split("@").pop() || "";
