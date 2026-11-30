@@ -325,8 +325,6 @@ create trigger club_memberships_phase7_audit
   after insert or update or delete on public.club_memberships
   for each row execute function public.audit_phase7_club_membership_change();
 
-commit;
-
 
 -- Consume a staff invitation and activate its membership atomically.
 -- The Edge Function supplies only a SHA-256 token digest; the database binds
@@ -407,3 +405,5 @@ end;
 $accept_staff$;
 revoke all on function public.accept_college_staff_invitation(text) from public, anon;
 grant execute on function public.accept_college_staff_invitation(text) to authenticated;
+
+commit;
