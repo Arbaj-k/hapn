@@ -8,6 +8,7 @@ const migration = read('supabase/migrations/20261130230000_phase5_anonymous_chat
 const chat = read('js/anonymous-chat-v3.js');
 const chatHome = read('chat/index.html');
 const chatRoom = read('chat/room/index.html');
+const studentHeader = read('js/student-header.js');
 
 assert.match(migration, /create table if not exists public\.chat_user_blocks/);
 assert.match(migration, /primary key \(blocker_id, blocked_id\)/);
@@ -36,4 +37,5 @@ assert.match(chat, /Your student account and profile are not linked to this anon
 assert.match(chat, /signInAnonymously\(\)/);
 assert.match(chatHome, /id="manageBlocks"/);
 assert.match(chatRoom, /id="manageBlocks"/);
+assert.match(studentHeader, /\['Anonchat','\/chat\/'\]/, 'Campus Board student menu must link to Anonchat');
 console.log('Phase 5 anonymous chat block controls and privacy checks passed.');
