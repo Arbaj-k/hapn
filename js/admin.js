@@ -21,6 +21,7 @@
     if ((err && err.code === '42501') || /row-level security|permission denied/i.test(text)) return 'You do not have permission to do that.';
     if (err && (err.status === 401 || /jwt|token/i.test(text))) return 'Your session has expired. Please log in again.';
     if (err && err.code === '23514') return 'Some values are not allowed (check the dates, category and Google Form link).';
+    if (err && err.code === '23503') return 'This event has registration history and cannot be deleted. Unpublish it instead to preserve student records.';
     return text || 'Something went wrong. Please try again.';
   }
 
@@ -193,6 +194,9 @@
       description: v('description') || null,
       registration_deadline: v('registration_deadline') || null,
       registration_link: v('registration_link') ? CE.httpsUrl(v('registration_link')) : null,
+      registration_mode: $('registration_mode').value === 'internal' ? 'internal' : 'external',
+      registration_capacity: v('registration_capacity') ? Number(v('registration_capacity')) : null,
+      internal_registration_deadline: v('internal_registration_deadline') ? new Date(v('internal_registration_deadline') + ':00+05:30').toISOString() : null,
       is_published: $('is_published').checked
     };
   }
@@ -202,6 +206,9 @@
     if (values.end_date && values.date && values.end_date < values.date) return 'The end date cannot be before the start date.';
     if (values.date && values.end_date === values.date && values.end_time && values.time && values.end_time < values.time) return 'For an event ending on the same date, the end time cannot be before the start time.';
     if (values.registration_deadline && values.date && values.registration_deadline > values.date) return 'The registration deadline cannot be after the event start date.';
+    if (values.registration_mode === 'internal' && !values.date) return 'Set the event start date before enabling Hapn registration.';
+    if (values.registration_capacity !== null && (!Number.isInteger(values.registration_capacity) || values.registration_capacity < 1 || values.registration_capacity > 1000000)) return 'Enter a valid seat capacity, or leave it blank for unlimited seats.';
+    if (values.internal_registration_deadline && Number.isNaN(Date.parse(values.internal_registration_deadline))) return 'Enter a valid Hapn registration closing time.';
     if (file) {
       if (!POSTER_TYPES[file.type]) return 'The poster must be a JPG, PNG or WebP image.';
       if (file.size > MAX_POSTER_BYTES) return 'The poster is too large. Please use an image under 5 MB.';
@@ -222,6 +229,12 @@
   function fillForm(ev) {
     ['title', 'date', 'end_date', 'end_time', 'venue', 'organizer', 'short_description', 'description', 'registration_deadline', 'registration_link']
       .forEach((f) => { $(f).value = ev[f] || ''; });
+    $('registration_mode').value = ev.registration_mode === 'internal' ? 'internal' : 'external';
+    $('registration_capacity').value = ev.registration_capacity == null ? '' : String(ev.registration_capacity);
+    if (ev.internal_registration_deadline) {
+      const deadline = new Date(new Date(ev.internal_registration_deadline).getTime() + 330 * 60000);
+      $('internal_registration_deadline').value = local.toISOString().slice(0, 16);
+    } else $('internal_registration_deadline').value = '';
     const categories = String(ev.category || '').split(',').map((c) => c.trim()).filter(Boolean);
     document.querySelectorAll('input[name="event-category"]').forEach((el) => {
       const exact = categories.includes(el.value);
@@ -313,6 +326,33 @@
     }
   }
 
+  async function loadRegistrationRoster(eventId) {
+    const panel = $('registration-roster-panel');
+    const target = $('registration-roster');
+    if (!panel || !target) return;
+    panel.hidden = false;
+    target.textContent = 'Loading registrations…';
+    try {
+      const { data, error } = await sb.rpc('college_event_registration_roster', { p_event_id: eventId });
+      if (error) throw error;
+      const rows = Array.isArray(data) ? data : [];
+      const active = rows.filter((row) => row.registration_status === 'registered').length;
+      if (!rows.length) {
+        target.textContent = 'No students have registered yet.';
+        return;
+      }
+      target.innerHTML = '<p><strong>' + active + ' registered</strong> · ' + rows.length + ' total records</p>' +
+        '<div class="table-wrap"><table><thead><tr><th>Student</th><th>Department</th><th>Status</th><th>Registered</th></tr></thead><tbody>' +
+        rows.map((row) => '<tr><td>' + CE.esc(row.student_name || 'Hapn student') + '</td><td>' + CE.esc(row.department || '—') +
+          '</td><td>' + (row.registration_status === 'registered' ? 'Registered' : 'Cancelled') +
+          '</td><td>' + CE.esc(new Date(row.registered_at).toLocaleString()) + '</td></tr>').join('') +
+        '</tbody></table></div>';
+    } catch (error) {
+      target.textContent = 'Could not load the roster. Check your College Admin access and refresh the page.';
+      console.warn('[admin] event registration roster unavailable:', error && error.code || 'unknown');
+    }
+  }
+
   async function initForm() {
     const id = new URLSearchParams(location.search).get('id');
 
@@ -338,7 +378,13 @@
       $('poster-hint').textContent = 'Leave empty to keep the current poster. JPG, PNG or WebP, up to 5 MB.';
       document.title = 'Edit event – Hapn';
       fillForm(data);
+      if (data.registration_mode === 'internal') await loadRegistrationRoster(data.id);
     }
+
+    $('registration_mode').addEventListener('change', () => {
+      const internal = $('registration_mode').value === 'internal';
+      $('registration-roster-panel').hidden = !internal || !editing;
+    });
 
     document.querySelectorAll('input[name="event-category"]').forEach((el) => el.addEventListener('change', () => {
       const otherSelected = document.querySelector('input[name="event-category"][value="Other"]').checked;

@@ -122,6 +122,28 @@
         </div>
 
         <div class="field full">
+          <label for="registration_mode">Registration method</label>
+          <select id="registration_mode">
+            <option value="external" selected>External link (Google Forms, etc.)</option>
+            <option value="internal">Register on Hapn (verified students)</option>
+          </select>
+          <span class="hint">External is the default and keeps existing registration links working. Hapn registration requires a verified student account.</span>
+        </div>
+        <div class="field">
+          <label for="registration_capacity">Seat capacity</label>
+          <input id="registration_capacity" type="number" min="1" max="1000000" step="1" placeholder="Unlimited">
+          <span class="hint">Leave blank for unlimited seats.</span>
+        </div>
+        <div class="field">
+          <label for="internal_registration_deadline">Hapn registration closes</label>
+          <input id="internal_registration_deadline" type="datetime-local">
+          <span class="hint">Optional. Uses India Standard Time (IST).</span>
+        </div>
+        <div class="field full" id="registration-roster-panel" hidden>
+          <label>Hapn registrations</label>
+          <div id="registration-roster" class="notice notice-info" aria-live="polite">Loading registrations…</div>
+        </div>
+        <div class="field full">
           <label for="registration_link">Registration Link</label>
         <input id="registration_link" type="url" placeholder="https://...">\n          <span class="hint">Optional. Leave blank to publish without a registration button.</span>
         </div>
