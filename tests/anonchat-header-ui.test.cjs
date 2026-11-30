@@ -6,11 +6,14 @@ const headerMatch = html.match(/<header class="header">[\s\S]*?<\/header>/);
 assert.ok(headerMatch, 'Anonchat must retain the established shared header');
 
 const header = headerMatch[0];
+const navMatch = header.match(/<nav class="nav"[\\s\\S]*?<\\/nav>/);
+assert.ok(navMatch, 'Primary navigation must exist');
+const nav = navMatch[0];
 assert.ok(header.includes('class="brand" href="/"'), 'Hapn logo must link to the homepage');
 assert.ok(header.includes('<img src="/assets/images/logo.svg"'), 'Header must show the Hapn logo');
 assert.ok(header.includes('aria-label="Primary navigation"'), 'Header navigation must be accessible');
 for (const href of ['/', '/events/', '/fests/', '/chat/', '/send-message/']) {
-  assert.equal(header.split('href="' + href + '"').length - 1, 1, 'Expected exactly one header link: ' + href);
+  assert.equal(nav.split('href="' + href + '"').length - 1, 1, 'Expected exactly one primary navigation link: ' + href);
 }
 assert.ok(!header.includes('mobile-primary-link'), 'Duplicate mobile-only navigation must not be present');
 assert.ok(html.includes('overflow-x:auto'), 'Mobile navigation must remain horizontally scrollable');
