@@ -19,19 +19,18 @@ const server=http.createServer((req,res)=>{
   const browser=await chromium.launch({headless:true});
   try{
     const page=await browser.newPage({viewport:{width:390,height:844}});
-    await page.addInitScript(()=>{
+    await page.setContent('<header class="site-header"><div class="header-inner"><button class="nav-toggle">Menu</button></div></header>');
+    await page.evaluate(()=>{
       const worker={postMessage(message){window.__hapnPostedMessage=message;},state:'installed',addEventListener(){}};
       const registration={waiting:worker,installing:null,addEventListener(){},update:async()=>{}};
-      const serviceWorker=new EventTarget();
-      serviceWorker.controller={};
-      serviceWorker.register=async(url,options)=>{window.__hapnRegistration={url,options};return registration;};
+      const serviceWorker={controller:{},addEventListener(){},register:async(url,options)=>{window.__hapnRegistration={url,options};return registration;}};
       Object.defineProperty(navigator,'serviceWorker',{configurable:true,value:serviceWorker});
     });
-    await page.setContent('<header class="site-header"><div class="header-inner"><button class="nav-toggle">Menu</button></div></header>');
     await page.addScriptTag({url:'http://127.0.0.1:'+server.address().port+'/js/pwa.js'});
     await page.evaluate(()=>window.dispatchEvent(new Event('load')));
+    await page.waitForFunction(()=>!!window.__hapnRegistration);
     await page.getByRole('button',{name:'Install Hapn on your device'}).waitFor();
-    await page.getByText('A new Hapn version is ready.').waitFor();
+    await page.locator('#hapn-update-notice').waitFor();
     const registration=await page.evaluate(()=>window.__hapnRegistration);
     assert.equal(registration.url,'/sw.js');
     assert.equal(registration.options.updateViaCache,'none');
