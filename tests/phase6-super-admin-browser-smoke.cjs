@@ -17,7 +17,8 @@ function mockClient(){
     const user={id:'owner-1',email:'owner@example.test'};
     const profiles=[
       {user_id:'owner-1',email:user.email,role:'super_admin',is_active:true,created_at:'2026-11-30T10:00:00Z'},
-      {user_id:'admin-1',email:'college-admin@example.test',full_name:'College Admin',role:'college_admin',is_active:true,college_id:'college-1',created_at:'2026-11-29T10:00:00Z'},\n      {user_id:'student-1',role:'student',is_active:true,created_at:'2026-11-28T10:00:00Z'}
+      {user_id:'admin-1',email:'college-admin@example.test',full_name:'College Admin',role:'college_admin',is_active:true,college_id:'college-1',created_at:'2026-11-29T10:00:00Z'},
+      {user_id:'student-1',role:'student',is_active:true,created_at:'2026-11-28T10:00:00Z'}
     ];
     const rows={
       colleges:[{id:'college-1',name:'Test College',is_active:true,description:'',logo_url:null,website_url:null}],
@@ -58,7 +59,10 @@ async function run(){
     await page.route('https://cdn.jsdelivr.net/**',route=>route.fulfill({status:200,contentType:'application/javascript',body:mockClient()}));
     await page.route('**/js/config.js',route=>route.fulfill({status:200,contentType:'application/javascript',body:"window.CE_CONFIG={SUPABASE_URL:'http://127.0.0.1:54321',SUPABASE_ANON_KEY:'browser-test-key'};"}));
     await page.goto(base+'/admin/super-admin.html');
-    await page.waitForFunction(()=>document.querySelector('#app')?.hidden===false);\n    await page.waitForFunction(()=>document.querySelector('#a-students-active')?.textContent==='1');\n    assert.equal(await page.locator('#a-events-7d').innerText(),'0');\n    assert.equal(await page.locator('#a-events-30d').innerText(),'0');
+    await page.waitForFunction(()=>document.querySelector('#app')?.hidden===false);
+    await page.waitForFunction(()=>document.querySelector('#a-students-active')?.textContent==='1');
+    assert.equal(await page.locator('#a-events-7d').innerText(),'0');
+    assert.equal(await page.locator('#a-events-30d').innerText(),'0');
     await page.locator('[data-view="audit"]').click();
     await page.locator('#audit-list').getByText('colleges.update').waitFor();
     assert.match(await page.locator('#audit-list').innerText(),/Test|owner-1|colleges.update/);
@@ -67,7 +71,9 @@ async function run(){
     assert.equal(await page.locator('#security-account-status').innerText(),'Active');
     await page.locator('[data-view="system"]').click();
     await page.waitForFunction(()=>document.querySelector('#health-api-status')?.textContent==='Healthy');
-    assert.equal(await page.locator('#health-db-status').innerText(),'Healthy');\n    assert.equal(await page.locator('#health-events-status').innerText(),'Healthy');\n    assert.equal(await page.locator('#health-audit-status').innerText(),'Healthy');
+    assert.equal(await page.locator('#health-db-status').innerText(),'Healthy');
+    assert.equal(await page.locator('#health-events-status').innerText(),'Healthy');
+    assert.equal(await page.locator('#health-audit-status').innerText(),'Healthy');
     await page.locator('[data-view="admins"]').click();
     await page.locator('[data-reassign="admin-1"]').click();
     await page.locator('#reassign-dialog').waitFor({state:'visible'});
