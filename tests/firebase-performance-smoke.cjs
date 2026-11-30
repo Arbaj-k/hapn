@@ -11,7 +11,7 @@ assert.ok(common.includes('projectId: "hapn-36557"'), "Firebase project ID must 
 assert.ok(common.includes('appId: "1:361525231901:web:1a035182e1d2e0c6c721f4"'), "Firebase web app ID must be configured");
 assert.ok(common.includes("firebase-performance-standalone.js"), "Firebase standalone Performance SDK must be loaded");
 assert.ok(common.includes("addEventListener(" + '"load"'+ ", startPerformanceMonitoring"), "Performance SDK must initialize after page load");
-assert.ok(common.includes("window.firebase.initializeApp(firebaseConfig).performance()"), "Firebase Performance Monitoring must initialize");
+assert.ok(common.includes("window.HapnFirebasePerformance = firebaseApp.performance()"), "Firebase Performance Monitoring must initialize on the shared Firebase app");
 assert.ok(!common.includes("firebase.analytics()"), "Do not initialize a duplicate Firebase Analytics instance");
 assert.ok(worker.includes("https://www.gstatic.com"), "Worker CSP must allow Firebase SDK scripts");
 assert.ok(worker.includes("https://firebaselogging.googleapis.com"), "Worker CSP must allow Firebase performance logging");
