@@ -133,12 +133,16 @@ alter table public.club_memberships enable row level security;
 revoke all on public.college_staff, public.college_staff_invitations,
   public.clubs, public.club_memberships from public, anon, authenticated;
 grant select on public.clubs to anon, authenticated;
-grant select on public.club_memberships to authenticated;
+grant insert, update, delete on public.clubs to authenticated;
+grant select, insert, update on public.club_memberships to authenticated;
 
 drop policy if exists "Active clubs are publicly discoverable" on public.clubs;
 create policy "Active clubs are publicly discoverable"
   on public.clubs for select to anon, authenticated
   using (status = 'approved');
+drop policy if exists "Super admins manage all clubs" on public.clubs;
+create policy "Super admins manage all clubs" on public.clubs for all to authenticated
+  using (public.is_super_admin()) with check (public.is_super_admin());
 drop policy if exists "College admins manage their clubs" on public.clubs;
 create policy "College admins manage their clubs"
   on public.clubs for all to authenticated
@@ -166,6 +170,9 @@ drop policy if exists "Users read their own club memberships" on public.club_mem
 create policy "Users read their own club memberships"
   on public.club_memberships for select to authenticated
   using (user_id = (select auth.uid()));
+drop policy if exists "Super admins manage all club memberships" on public.club_memberships;
+create policy "Super admins manage all club memberships" on public.club_memberships for all to authenticated
+  using (public.is_super_admin()) with check (public.is_super_admin());
 drop policy if exists "Club admins read memberships" on public.club_memberships;
 create policy "Club admins read memberships"
   on public.club_memberships for select to authenticated
