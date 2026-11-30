@@ -15,6 +15,7 @@ for (const table of ['college_staff','college_staff_invitations','clubs','club_m
 }
 assert.match(migration, /permissions <@ array\['clubs_manage'\]::text\[\]/);
 assert.match(migration, /current_college_staff_has_permission/);
+assert.match(migration, /current_user_is_college_admin_for_college/);
 assert.match(migration, /require_live_college_admin_aal2/);
 assert.match(migration, /status = 'approved'/);
 assert.match(migration, /user_id = \(select auth\.uid\(\)\)/);
@@ -30,6 +31,8 @@ assert.match(runtime, /cross-college club insert accepted/);
 assert.match(runtime, /cross-college membership request accepted/);
 assert.match(runtime, /anonymous approved-only discovery/);
 assert.match(runtime, /membership update audit missing/);
+assert.match(runtime, /student could self-approve or self-promote membership/);
+assert.match(runtime, /ordinary student could manage a college club/);
 assert.doesNotMatch(migration, /grant .* on public\.(college_staff|college_staff_invitations) to anon/);
 assert.match(plan, /No production database writes\/migrations/);
 console.log('Phase 7 staff and Clubs schema security smoke checks passed.');
