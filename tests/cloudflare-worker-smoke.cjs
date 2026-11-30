@@ -43,7 +43,7 @@ async function main() {
   assert.equal(response.headers.get("x-frame-options"), "DENY");
   assert.equal(response.headers.get("strict-transport-security"), "max-age=31536000");
   assert.equal(response.headers.get("referrer-policy"), "strict-origin-when-cross-origin");
-  assert.equal(response.headers.get("permissions-policy"), "camera=(), microphone=(), geolocation=()");
+  assert.equal(response.headers.get("permissions-policy"), "camera=(self), microphone=(), geolocation=()", "same-origin QR scanner camera must remain available");
 
   const csp = response.headers.get("content-security-policy") || "";
   for (const directive of [
