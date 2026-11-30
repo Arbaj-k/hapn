@@ -87,8 +87,9 @@ async function loadSecurity(){
    sb.auth.getSession(),sb.auth.mfa.getAuthenticatorAssuranceLevel(),sb.from('profiles').select('role,is_active').eq('user_id',user.id).maybeSingle()
   ]);
   if(sessionError||assuranceError||profileError)throw new Error('Unable to verify one or more security signals.');
+  const liveCheck=await callApi({action:'health_check'});
   $('security-mfa-status').textContent=assurance.currentLevel==='aal2'?'AAL2':'AAL1';
-  $('security-session-status').textContent=session?.user?.id===user.id?'Active':'Unavailable';
+  $('security-session-status').textContent=session?.user?.id===user.id&&liveCheck.checks?.session==='ok'?'Active':'Unavailable';
   $('security-account-status').textContent=profile?.role==='super_admin'&&profile?.is_active===true?'Active':'Restricted';
  }catch(_){$('security-mfa-status').textContent='Unknown';$('security-session-status').textContent='Unknown';$('security-account-status').textContent='Unknown';note('Security status could not be fully verified.');}
 }
