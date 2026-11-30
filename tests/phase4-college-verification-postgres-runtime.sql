@@ -142,6 +142,7 @@ values ('20000000-0000-4000-8000-000000000002','existing@college.edu','10000000-
 \ir ../supabase/migrations/20261130190000_phase4_college_verification_student_profiles.sql
 \ir ../supabase/migrations/20261130200000_phase4_finalize_student_verification.sql
 \ir ../supabase/migrations/20261130210000_phase4_verification_request_cancellation_status.sql
+\ir ../supabase/migrations/20261130220000_phase4_atomic_email_verification_rate_limit.sql
 
 do $test$
 begin
@@ -155,6 +156,38 @@ begin
   end if;
 end
 $test$;
+
+
+-- Atomic email-token issuance enforces the hourly limit under a per-user DB lock.
+insert into auth.users(id,email,is_anonymous,email_confirmed_at,raw_user_meta_data)
+values ('20000000-0000-4000-8000-000000000006','ratelimit@gmail.com',false,now(),'{\"full_name\":\"Rate Limit Student\"}');
+update public.profiles set college_id='10000000-0000-4000-8000-000000000001'
+where user_id='20000000-0000-4000-8000-000000000006';
+do $test$
+begin
+  if has_function_privilege('authenticated','public.issue_college_verification_token(text,uuid,uuid,text,text,timestamptz)','EXECUTE') then
+    raise exception 'Authenticated users can issue verification tokens through the service-only RPC';
+  end if;
+  if not has_function_privilege('service_role','public.issue_college_verification_token(text,uuid,uuid,text,text,timestamptz)','EXECUTE') then
+    raise exception 'Service role cannot issue verification tokens';
+  end if;
+end
+$test$;
+set role service_role;
+select public.issue_college_verification_token(repeat('1',64),'20000000-0000-4000-8000-000000000006','10000000-0000-4000-8000-000000000001','rate1@college.edu','/profile/',now()+interval '30 minutes');
+select public.issue_college_verification_token(repeat('2',64),'20000000-0000-4000-8000-000000000006','10000000-0000-4000-8000-000000000001','rate2@college.edu','/profile/',now()+interval '30 minutes');
+select public.issue_college_verification_token(repeat('3',64),'20000000-0000-4000-8000-000000000006','10000000-0000-4000-8000-000000000001','rate3@college.edu','/profile/',now()+interval '30 minutes');
+do $test$
+begin
+  if public.issue_college_verification_token(repeat('4',64),'20000000-0000-4000-8000-000000000006','10000000-0000-4000-8000-000000000001','rate4@college.edu','/profile/',now()+interval '30 minutes') then
+    raise exception 'Fourth verification email issuance bypassed the hourly rate limit';
+  end if;
+  if (select count(*) from public.college_verification_tokens where user_id='20000000-0000-4000-8000-000000000006' and created_at>=now()-interval '1 hour') <> 3 then
+    raise exception 'Atomic verification rate limit did not retain exactly three issuance records';
+  end if;
+end
+$test$;
+reset role;
 
 -- Existing Campus Board members are backfilled as verified students.
 do $test$
