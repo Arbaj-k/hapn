@@ -102,6 +102,8 @@ jobs:
         run: node tests/phase8-event-registration.test.cjs
       - name: Run Phase 9 QR attendance and PWA security checks
         run: node tests/phase9-qr-attendance-pwa.test.cjs
+      - name: Run Phase 7–9 read-only activation preflight checks
+        run: node tests/phase7-9-production-activation-preflight.test.cjs
       - name: Run Phase 10 final security and deployment-readiness audit
         run: node tests/phase10-final-security-audit.test.cjs
       - name: Run Campus Board identity forward-hardening checks
