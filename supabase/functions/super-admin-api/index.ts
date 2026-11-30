@@ -185,9 +185,10 @@ Deno.serve(async (req: Request) => {
     if (body.action === "delete_college_admin") {
       const userId = String(body.user_id ?? "");
       if (!/^[0-9a-f-]{36}$/i.test(userId)) return json({ error: "Invalid admin" }, 400);
-      const { data: target, error: targetErr } = await admin.from("profiles").select("user_id,role,college_id,is_active").eq("user_id", userId).maybeSingle();
+      const { data: target, error: targetErr } = await admin.from("profiles").select("user_id,role,college_id,is_active,email").eq("user_id", userId).maybeSingle();
       if (targetErr) return fail("delete_admin_lookup_failed");
       if (!target || target.role !== "college_admin") return json({ error: "College Admin not found" }, 404);
+      if (String(body.confirmation_phrase ?? "") !== "DELETE " + String(target.email ?? "")) return json({ error: "Typed deletion confirmation does not match" }, 400);
       const { error } = await admin.auth.admin.deleteUser(userId);
       if (error) return fail("admin_deletion_failed");
       const auditOk = await writeAdminAudit("profiles.college_admin_deleted", "profiles", userId,
