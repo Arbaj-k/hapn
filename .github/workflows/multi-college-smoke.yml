@@ -26,8 +26,15 @@ jobs:
           node --check js/events.js
           node --check js/invite-accept.js
           node --check js/send-message.js
+          node --check js/student-auth.js
+          node --check js/student-profile.js
+          node --check js/student-header.js
+          node --check js/verify-college-email.js
+          node --check js/admin-college-verifications.js
       - name: Run multi-college security smoke checks
         run: node tests/multi-college-smoke.cjs
+      - name: Run Phase 4 student profile and college verification checks
+        run: node tests/phase4-college-verification.test.cjs
       - name: Run Cloudflare Worker smoke checks
         run: node tests/cloudflare-worker-smoke.cjs
       - name: Run public inbox Turnstile enforcement checks
@@ -151,6 +158,7 @@ jobs:
           deno check --no-lock supabase/functions/send-event-push/index.ts
           deno check --no-lock supabase/functions/fcm-notifications/index.ts
           deno check --no-lock supabase/functions/submit-hapn-inbox/index.ts
+          deno check --no-lock supabase/functions/college-verification/index.ts
 
   admin-mfa-browser-runtime:
     # Playwright 1.58 currently supports Ubuntu 24.04 on GitHub-hosted runners.
