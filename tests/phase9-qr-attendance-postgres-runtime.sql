@@ -155,7 +155,7 @@ where id='aaaaaaaa-0000-4000-8000-000000000001';
 create table public.phase9_qr_test_tokens(token text,rotated text);
 grant select,insert on public.phase9_qr_test_tokens to authenticated;
 set role authenticated;
-do $
+do $$
 declare
   v_session uuid;
   v_same_session uuid;
@@ -237,7 +237,7 @@ update public.event_attendance_challenges
   set expires_at=pg_catalog.now()-interval '1 second'
   where token_digest=extensions.digest(convert_to((select rotated from public.phase9_qr_test_tokens limit 1),'UTF8'),'sha256');
 set role authenticated;
-do $
+do $$
 declare v_token text; v_failed boolean:=false;
 begin
   select rotated into v_token from public.phase9_qr_test_tokens limit 1;
@@ -246,7 +246,7 @@ begin
   begin perform * from public.check_in_event_with_qr(v_token);
   exception when others then if sqlstate='22023' then v_failed:=true; else raise; end if; end;
   if not v_failed then raise exception 'expired QR challenge was accepted'; end if;
-end $;
+end $$;
 
 reset role;
 
