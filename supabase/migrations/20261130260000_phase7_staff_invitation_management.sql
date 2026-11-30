@@ -31,6 +31,11 @@ begin
   ) then
     raise exception 'This person already has a staff membership' using errcode = '23505';
   end if;
+  perform 1 from public.colleges where id=v_college for update;
+  if (select count(*) from public.college_staff_invitations
+      where college_id=v_college and created_at > now()-interval '1 hour') >= 10 then
+    raise exception 'Staff invitation rate limit reached' using errcode = 'P0001';
+  end if;
   update public.college_staff_invitations set status='expired'
     where college_id=v_college and lower(email)=v_email and status='pending' and expires_at<=now();
   insert into public.college_staff_invitations(email,college_id,permissions,token_hash,invited_by,expires_at)
@@ -77,7 +82,7 @@ declare
   v_college uuid := public.require_live_college_admin_aal2();
   v_staff public.college_staff%rowtype;
 begin
-  if p_status not in ('active','suspended','revoked') then
+  if p_status is null or p_status not in ('active','suspended','revoked') then
     raise exception 'Unsupported staff status' using errcode = '22023';
   end if;
   select * into v_staff from public.college_staff
