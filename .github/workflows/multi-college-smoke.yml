@@ -1,6 +1,7 @@
 name: Multi-college platform smoke checks
 
 on:
+  workflow_dispatch:
   push:
     branches: [multi-college-platform-v1]
   pull_request:
@@ -25,6 +26,7 @@ jobs:
           node --check js/admin.js
           node --check js/admin-clubs.js
           node --check js/clubs.js
+          node --check js/my-registrations.js
           node --check js/admin-mfa.js
           node --check js/accept-staff-invite.js
           node --check js/events.js
@@ -74,6 +76,8 @@ jobs:
         run: node tests/phase6-super-admin-dashboard.test.cjs
       - name: Run Phase 7 college staff and Clubs checks
         run: node tests/phase7-college-staff-clubs.test.cjs
+      - name: Run Phase 8 event registration checks
+        run: node tests/phase8-event-registration.test.cjs
 
   postgres-mfa-runtime:
     runs-on: ubuntu-latest
