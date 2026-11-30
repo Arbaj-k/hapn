@@ -107,6 +107,8 @@ assert.ok(campusReportRouting.includes('p.college_id = campus_post_reports.colle
 assert.ok(campusReportRouting.includes('public.current_campus_college_id() is not null'), 'Only verified campus members may report posts');
 assert.ok(campusReportRouting.includes('into v_post_college, v_body'), 'Report routing must load the reported post college');
 assert.ok(campusReportRouting.includes('v_post_college, new.reporter_id'), 'Moderation inbox must route to the reported post college while preserving reporter identity');
+assert.ok(campusReportRouting.includes('update public.campus_post_reports r'), 'Existing report rows must be corrected to the reported post college');
+assert.ok(campusReportRouting.includes("i.source_type = 'campus_post_report'"), 'Existing inbox report copies must be corrected too');
 assert.ok(!campusReportRouting.includes('values(new.college_id,new.reporter_id'), 'Do not route cross-college reports to the reporter college');
 assert.ok(edge.includes('activation_profile_lookup_failed'));
 assert.ok(edge.includes('A Super Admin account cannot be activated through a College Admin invitation.'));
