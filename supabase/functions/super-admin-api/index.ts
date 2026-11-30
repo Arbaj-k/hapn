@@ -50,7 +50,7 @@ Deno.serve(async (req: Request) => {
   });
   if (liveSessionError) return fail("admin_session_validation_failed");
   if (liveSession !== true) return json({ error: "Administrator session is no longer active. Sign in again." }, 401);
-  if (body.action !== "finalize_admin_activation" && claimsData.claims.aal !== "aal2") {
+  if (body.action !== "finalize_admin_activation" && claimsData?.claims?.aal !== "aal2") {
     return json({ error: "Two-step verification is required. Sign in again and complete your authenticator check." }, 403);
   }
 
