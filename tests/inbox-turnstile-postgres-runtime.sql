@@ -1,21 +1,21 @@
 -- Disposable PostgreSQL runtime checks for the Turnstile-protected inbox RPC.
 \set ON_ERROR_STOP on
 
-do $
+do $block$
 begin
   create role anon;
 exception when duplicate_object then null;
-end $;
-do $
+end $block$;
+do $block$
 begin
   create role authenticated;
 exception when duplicate_object then null;
-end $;
-do $
+end $block$;
+do $block$
 begin
   create role service_role;
 exception when duplicate_object then null;
-end $;
+end $block$;
 create schema auth;
 create table auth.users (id uuid primary key);
 create table public.colleges (
