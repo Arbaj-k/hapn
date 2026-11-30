@@ -326,3 +326,85 @@ create trigger club_memberships_phase7_audit
   for each row execute function public.audit_phase7_club_membership_change();
 
 commit;
+
+
+-- Consume a staff invitation and activate its membership atomically.
+-- The Edge Function supplies only a SHA-256 token digest; the database binds
+-- the invitation to the authenticated, verified Supabase Auth email.
+create or replace function public.accept_college_staff_invitation(p_token_hash text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $accept_staff$
+declare
+  v_uid uuid := auth.uid();
+  v_email text;
+  v_invite public.college_staff_invitations%rowtype;
+begin
+  if v_uid is null then
+    raise exception 'Authentication required' using errcode = '42501';
+  end if;
+  if coalesce(auth.jwt()->>'email_confirmed_at','') = '' then
+    raise exception 'Verified email required' using errcode = '42501';
+  end if;
+  v_email := lower(trim(coalesce(auth.jwt()->>'email','')));
+  if v_email = '' then
+    raise exception 'Verified email required' using errcode = '42501';
+  end if;
+  if p_token_hash is null or p_token_hash !~ '^[a-f0-9]{64}$' then
+    raise exception 'Invalid invitation' using errcode = '22023';
+  end if;
+
+  select * into v_invite
+  from public.college_staff_invitations i
+  where i.token_hash = p_token_hash
+  for update;
+
+  if not found or v_invite.status <> 'pending' then
+    raise exception 'Invitation is invalid or already used' using errcode = '22023';
+  end if;
+  if v_invite.expires_at <= now() then
+    update public.college_staff_invitations
+      set status = 'expired'
+      where id = v_invite.id and status = 'pending';
+    raise exception 'Invitation has expired' using errcode = '22023';
+  end if;
+  if lower(trim(v_invite.email)) <> v_email then
+    raise exception 'Invitation email does not match signed-in account' using errcode = '42501';
+  end if;
+  if not exists (
+    select 1 from public.colleges c
+    where c.id = v_invite.college_id and c.is_active = true
+  ) then
+    raise exception 'College is not active' using errcode = '42501';
+  end if;
+  if not (v_invite.permissions <@ array['clubs_manage']::text[]) then
+    raise exception 'Invitation contains unsupported permissions' using errcode = '42501';
+  end if;
+
+  insert into public.college_staff(user_id,college_id,status,permissions,invited_by)
+  values(v_uid,v_invite.college_id,'active',v_invite.permissions,v_invite.invited_by)
+  on conflict (user_id,college_id) do update
+    set status = 'active',
+        permissions = excluded.permissions,
+        invited_by = excluded.invited_by,
+        updated_at = now();
+
+  update public.college_staff_invitations
+    set status = 'accepted', accepted_by = v_uid, accepted_at = now()
+    where id = v_invite.id and status = 'pending';
+
+  if not found then
+    raise exception 'Invitation was already consumed' using errcode = '40001';
+  end if;
+
+  insert into public.admin_audit_log(actor_user_id,action,target_table,target_id,before_data,after_data)
+  values(v_uid,'college_staff.invitation.accepted','college_staff',v_uid::text,null,
+    jsonb_build_object('college_id',v_invite.college_id,'permissions',v_invite.permissions));
+
+  return jsonb_build_object('accepted',true,'college_id',v_invite.college_id);
+end;
+$accept_staff$;
+revoke all on function public.accept_college_staff_invitation(text) from public, anon;
+grant execute on function public.accept_college_staff_invitation(text) to authenticated;
