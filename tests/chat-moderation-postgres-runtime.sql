@@ -7,8 +7,11 @@ insert into auth.users(id) values
  ('11111111-1111-4111-8111-111111111111'),
  ('22222222-2222-4222-8222-222222222222'),
  ('33333333-3333-4333-8333-333333333333'),
- ('44444444-4444-4444-8444-444444444444')
+ ('44444444-4444-4444-8444-444444444444'),
+ ('66666666-6666-4666-8666-666666666666')
 on conflict do nothing;
+insert into public.profiles(user_id,role,is_active) values
+ ('66666666-6666-4666-8666-666666666666','super_admin',false);
 
 create or replace function public.is_real_campus_user()
 returns boolean language sql stable set search_path = ''
@@ -126,6 +129,20 @@ end
 $legacy_admin_denied$;
 reset role;
 
+-- An inactive Super Admin is denied global moderation.
+select set_config('request.jwt.claim.sub','66666666-6666-4666-8666-666666666666',false);
+select set_config('request.jwt.claims','{"sub":"66666666-6666-4666-8666-666666666666","aal":"aal2","is_anonymous":false}',false);
+set role authenticated;
+do $inactive_super_admin_denied$
+begin
+ if (select count(*) from public.chat_reports) <> 0
+   or (select count(*) from public.chat_messages) <> 0 then
+   raise exception 'FAIL: inactive Super Admin received global chat moderation';
+ end if;
+end
+$inactive_super_admin_denied$;
+reset role;
+
 -- A conversation participant can still read their own private conversation/evidence.
 select set_config('request.jwt.claim.sub','44444444-4444-4444-8444-444444444444',false);
 select set_config('request.jwt.claims','{"sub":"44444444-4444-4444-8444-444444444444","aal":"aal1","is_anonymous":false}',false);
@@ -133,7 +150,7 @@ set role authenticated;
 do $participant_access$
 begin
  if (select count(*) from public.chat_private_conversations) <> 1
-   or (select count(*) from public.chat_private_messages) <> 0
+   or (select count(*) from public.chat_private_messages) <> 1
    or (select count(*) from public.chat_private_reports) <> 1 then
    raise exception 'FAIL: participant private-chat visibility changed unexpectedly';
  end if;
