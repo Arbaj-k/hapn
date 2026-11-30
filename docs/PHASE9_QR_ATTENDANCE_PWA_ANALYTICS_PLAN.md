@@ -71,7 +71,8 @@ Status: core implementation committed on an isolated stacked branch; CI validati
 - Added short-lived 256-bit QR challenges; only SHA-256 digests are persisted and each challenge expires after 45 seconds.
 - Added event-scoped attendance sessions with one open session per event, College Admin AAL2/live-session enforcement, and college ownership checks.
 - Added server-side student check-in validation for active verified student accounts, active college, event visibility, current session/challenge, check-in time window, and active Phase 8 registration.
-- Added a unique attendance record per registration/event; students can read only their own attendance. Checked-in registrations cannot be cancelled and event/registration history is retained.
+- Added a unique attendance record per registration/event; students can read only their own attendance. Checked-in registrations cannot be cancelled. Event attendance evidence survives student account deletion in anonymized form, and event history is retained.
+- Attendance sessions can only be opened during the event's check-in window (2 hours before start through 12 hours after end); check-in is independently enforced against the same window.
 - Added College Admin event roster and attendance aggregates plus Super Admin aggregate-only analytics; analytics do not return student emails or raw student rows.
 - Added the /attendance/ student check-in page with native QR camera scanning where supported and a manual token fallback. Added student menu/profile shortcuts and check-in status on My Registrations.
 - Added rotating QR display, session open/close controls, and event-scoped roster/summary to the existing College Admin event editor. No staff attendance permission was added.
@@ -81,7 +82,6 @@ Status: core implementation committed on an isolated stacked branch; CI validati
 
 ## Remaining validation before review-ready
 
-- Confirm the latest Phase 9 CI head is green, especially the PostgreSQL runtime fixture and both browser tests.
-- Add/verify a Chromium test for the College Admin QR session/rotation controls.
-- Review aggregate analytics rendering and event roster UX on mobile.
+- Confirm the latest Phase 9 CI head is green, including the existing Supabase Auth MFA regression job.
+- PostgreSQL runtime, static security, PWA browser, student check-in browser, and College Admin QR controls browser checks have passed on the latest validated commit.
 - No production migration, Edge Function deployment, secrets/Cloudflare changes, merge, or deployment has been performed.
