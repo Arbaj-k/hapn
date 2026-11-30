@@ -31,11 +31,12 @@ const supabaseMock = [
   'else if(operation==="delete"){const matched=list.filter(row=>filters.every(test=>test(row)));rows[table]=list.filter(row=>!filters.every(test=>test(row)));result={data:matched,error:null};}',
   'else{const matched=list.filter(row=>filters.every(test=>test(row))).map(row=>table==="club_memberships"?{...row,clubs:{name:"Robotics Club"}}:{...row});result={data:matched,error:null};}',
   'return Promise.resolve(result).then(resolve,reject);}catch(error){return Promise.reject(error).then(resolve,reject);}}};return q;}',
-  'window.sb={from:query,auth:{getUser:async()=>({data:{user:{id:'admin-1',email:'admin@example.test'}},error:null})},rpc:async(name)=>({data:name==='current_college_id'?'college-1':name==='list_college_staff_management'?{staff:[],invitations:[]}:null,error:null}),functions:{invoke:async()=>({data:{sent:true},error:null})}};',
+  'window.sb={from:query,auth:{getUser:async()=>({data:{user:{id:'admin-1',email:'admin@example.test'}},error:null}),mfa:{getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:'aal2'},error:null})}},rpc:async(name)=>({data:name==='current_college_id'?'college-1':name==='list_college_staff_management'?{staff:[],invitations:[]}:name==='current_college_staff_clubs_context'?{college_id:'college-1',permission:'clubs_manage'}:null,error:null}),functions:{invoke:async()=>({data:{sent:true},error:null})}};',
   '})();'
 ].join('\n');
 const commonStub = 'window.CE = window.CE || {};';
 const authStub = "window.CE.currentProfile={role:'college_admin',college_id:'college-1'};window.CE.auth={getProfile:async()=>({role:'college_admin',is_active:true,college_id:'college-1'}),requireAdmin:async()=>({id:'admin-1',email:'admin@example.test'})};";
+const staffAuthStub = "window.CE.currentProfile={role:'student',college_id:'college-1'};window.CE.auth={getProfile:async()=>({role:'student',is_active:true,college_id:'college-1'}),requireAdmin:async()=>null};";
 async function run(){
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   const base='http://127.0.0.1:'+server.address().port;
@@ -65,7 +66,17 @@ async function run(){
     await page.locator('#club-memberships-list').getByRole('button',{name:'Approve'}).click();
     await page.getByText('Membership updated.').waitFor();
     await page.locator('#club-memberships-list').getByText('active').waitFor();
-    console.log('Phase 7 Chromium smoke passed: College Admin club creation and membership approval.');
+    const staffPage = await browser.newPage();
+    await staffPage.route('https://cdn.jsdelivr.net/**',route=>route.fulfill({status:200,contentType:'application/javascript',body:''}));
+    await staffPage.route('**/js/config.js',route=>route.fulfill({status:200,contentType:'application/javascript',body:'window.CE_CONFIG={};'}));
+    await staffPage.route('**/js/supabase.js*',route=>route.fulfill({status:200,contentType:'application/javascript',body:supabaseMock}));
+    await staffPage.route('**/js/common.js',route=>route.fulfill({status:200,contentType:'application/javascript',body:commonStub}));
+    await staffPage.route('**/js/auth.js',route=>route.fulfill({status:200,contentType:'application/javascript',body:staffAuthStub}));
+    await staffPage.goto(base+'/admin/clubs.html');
+    await staffPage.waitForFunction(()=>document.querySelector('#admin-content')?.hidden===false);
+    assert.equal(await staffPage.locator('#staff-management').isHidden(),true);
+    await staffPage.locator('#clubs-list').getByText('Robotics Club').waitFor();
+    console.log('Phase 7 Chromium smoke passed: College Admin invitation/club flows and delegated staff Clubs access.');
   } finally { await browser.close(); server.close(); }
 }
 run().catch(error=>{console.error(error);process.exitCode=1;server.close();});
