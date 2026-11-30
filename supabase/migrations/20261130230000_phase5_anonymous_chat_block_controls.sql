@@ -6,6 +6,7 @@ begin;
 create table if not exists public.chat_user_blocks (
   blocker_id uuid not null references auth.users(id) on delete cascade,
   blocked_id uuid not null references auth.users(id) on delete cascade,
+  blocked_nickname text not null default 'Blocked user' check (pg_catalog.char_length(blocked_nickname) between 2 and 20),
   created_at timestamptz not null default pg_catalog.now(),
   constraint chat_user_blocks_pk primary key (blocker_id, blocked_id),
   constraint chat_user_blocks_no_self check (blocker_id <> blocked_id)
