@@ -205,7 +205,7 @@ Only after every file and every hosted history row has one of these outcomes sho
 5. Revoke browser-role TRUNCATE from existing and future public tables. Implemented in draft PR #173; all five CI jobs passed.
 6. Revoke browser REFERENCES/TRIGGER privileges from existing and future postgres-owned public tables. Implemented in draft PR #174; all five CI jobs passed.
 7. Remove unused anon DML grants where no anon RLS policy exists. Implemented in draft PR #175; all five CI jobs passed.
-8. Restrict direct EXECUTE on internal cleanup/trigger helpers and future postgres-owned functions. Implemented in draft PR #176. The first runtime attempt exposed PostgreSQL's global PUBLIC function default; the migration and test were corrected to revoke both global PUBLIC and schema-specific anon/authenticated defaults. Re-run CI on the latest head before considering it validated.
+8. Restrict direct EXECUTE on internal cleanup/trigger helpers and future postgres-owned functions. Implemented in draft PR #176; all five CI jobs passed after correcting both global PUBLIC and schema-specific anon/authenticated function defaults.
 9. Reconcile the older local migration files and duplicate production history row without altering production history until the complete evidence table is reviewed.
 10. Run the CLI migration inventory and `db push --dry-run` from a trusted local checkout linked to the exact Hapn project. Inspect the entire proposed list and stop if any unrelated or out-of-order migration appears.
 11. Only after a separate explicit production approval: take/verify backup readiness, apply the reviewed migrations in dependency order, then deploy required Edge Functions and verify live flows with test accounts.
