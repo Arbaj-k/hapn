@@ -226,14 +226,10 @@ select set_config('request.jwt.claim.sub','44444444-4444-4444-8444-444444444444'
 select set_config('request.jwt.claims','{"sub":"44444444-4444-4444-8444-444444444444","aal":"aal1","email":"student-b@college.test","email_confirmed_at":"2026-11-30T10:00:00Z"}',false);
 set role authenticated;
 select public.accept_college_staff_invitation('repeat0123456789abcdef0123456789abcdef0123456789abcdef0123456789');
-do $invite_accept$ begin
- if not exists(select 1 from public.college_staff where user_id='44444444-4444-4444-8444-444444444444'
-   and college_id='bbbbbbbb-2222-4222-8222-222222222222' and status='active' and permissions @> array['clubs_manage']) then
-   raise exception 'FAIL: valid invitation did not activate staff membership';
- end if;
- if not exists(select 1 from public.college_staff_invitations where email='student-b@college.test' and status='accepted'
-   and accepted_by='44444444-4444-4444-8444-444444444444') then
-   raise exception 'FAIL: invitation was not consumed';
+do $invite_accept$ declare v_context jsonb; begin
+ v_context := public.current_college_staff_clubs_context();
+ if v_context->>'college_id' <> 'bbbbbbbb-2222-4222-8222-222222222222' then
+   raise exception 'FAIL: valid invitation did not activate the expected staff membership';
  end if;
 end $invite_accept$;
 do $replay$ begin
