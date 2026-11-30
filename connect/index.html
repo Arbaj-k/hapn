@@ -31,6 +31,7 @@ h1{font-size:34px;line-height:1.08;letter-spacing:-1.6px;margin:12px 0}
 Continue with Google
 </button>
 <div id="status" class="status" role="status" aria-live="polite"></div>
+<p class="foot" style="margin-top:14px">Already have a Hapn account? <a id="hapn-account-login" href="/login/?next=%2Fconnect%2Fboard%2F">Sign in with email or Google</a>.</p>
 <p class="foot">Only Google accounts from domains approved by Hapn Super Admin can enter. By continuing, you agree to our <a href="/terms/">Terms</a>.</p>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script>
@@ -73,16 +74,19 @@ async function completeGoogleLogin(){
   return;
  }
  const email=String(session.user.email||'').trim().toLowerCase();
- if(!email||session.user.app_metadata?.provider!=='google'||session.user.email_confirmed_at==null){
-  await sb.auth.signOut();throw new Error('Please use a verified college Google account.');
+ if(!email||session.user.email_confirmed_at==null){
+  await sb.auth.signOut();throw new Error('Please verify your Hapn account email first.');
  }
- const domain=email.split('@')[1];
- const {data:allowed,error}=await sb.from('college_email_domains').select('college_id').eq('domain',domain).eq('is_active',true).maybeSingle();
- if(error||!allowed){await sb.auth.signOut();throw new Error('This college email domain is not approved yet. Please contact your college administrator.');}
- const {data:college,error:collegeError}=await sb.from('colleges').select('id,is_active').eq('id',allowed.college_id).maybeSingle();
- if(collegeError||!college?.is_active){await sb.auth.signOut();throw new Error('Your college is not currently active on Hapn.');}
+ const {data:profile,error:profileError}=await sb.from('profiles').select('role,is_active,college_id,college_email_verified').eq('user_id',session.user.id).maybeSingle();
+ if(profileError||!profile||profile.role!=='student'||!profile.is_active){
+  throw new Error('Your Hapn student profile is unavailable. Please sign in again or contact support.');
+ }
+ if(!profile.college_email_verified||!profile.college_id){
+  location.replace('/profile/?next='+encodeURIComponent(nextPath));
+  return;
+ }
  const {data:member,error:memberError}=await sb.rpc('ensure_campus_member');
- if(memberError||!member){await sb.auth.signOut();throw new Error(memberError?.message||'Could not verify your campus membership.');}
+ if(memberError||!member){throw new Error(memberError?.message||'Could not verify your campus membership. Please check your student profile.');}
  try{sessionStorage.removeItem('hapn-connect-next');}catch(e){}
  location.replace(nextPath);
 }
