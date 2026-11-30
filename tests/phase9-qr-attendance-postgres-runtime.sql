@@ -255,12 +255,12 @@ begin
   begin perform * from public.check_in_event_with_qr(v_token);
   exception when others then if sqlstate='22023' then v_failed:=true; else raise; end if; end;
   if not v_failed then raise exception 'expired QR challenge was accepted'; end if;
-end $;
+end $$;
 
 reset role;
 update public.profiles set role='super_admin' where user_id='99999999-9999-4999-8999-999999999999';
 set role authenticated;
-do $
+do $$
 declare v_global record; v_college record;
 begin
   perform set_config('request.jwt.claim.sub','99999999-9999-4999-8999-999999999999',true);
@@ -275,7 +275,7 @@ begin
      or v_college.checked_in_count<>1 or v_college.pending_count<>0 then
     raise exception 'Super Admin per-college attendance aggregates are inaccurate';
   end if;
-end $;
+end $$;
 reset role;
 
 -- A checked-in registration cannot be cancelled and attendance evidence prevents event deletion.
