@@ -84,6 +84,12 @@ The following are candidate aliases, not automatic migration repairs. A name or 
 
 The aliases above should be upgraded to **verified** only after comparing exact function definitions, trigger definitions, table constraints, RLS predicates, grants and indexes. Do not run `migration repair` from this table alone.
 
+### Earlier event/admin migration effects verified in the live catalog
+
+- Hosted migrations `restrict_security_definer_function_execution` and `move_admin_helper_to_private_schema` have matching live posture: `private.is_admin()` is SECURITY DEFINER with an empty search_path, authenticated-only EXECUTE, and the `private` schema is not usable by anon. A legacy `public.is_admin()` helper also remains authenticated-callable; no anon EXECUTE was found. The original SQL body for the two hosted migration entries was not recovered, so classify this as effect verified, not SQL equivalence.
+- The event poster bucket is public-read, limited to JPEG/PNG/WebP and 5 MiB. Public uploads are restricted by storage RLS to the `submissions` folder and UUID-style filenames; College Admin uploads/updates/deletes are college-folder scoped, and Super Admin policies are separate.
+- `event_submissions` has the expected poster URL HTTPS check, submitter email format/length checks, title/name/description/short-description/organizer limits, and nullable date/end-date ordering. Some overlapping legacy CHECK constraints exist; preserve them until the source SQL is fully mapped.
+
 ## 3. Production schema snapshot
 
 The following was checked using read-only catalog queries.
