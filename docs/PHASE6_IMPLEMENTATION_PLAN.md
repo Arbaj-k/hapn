@@ -1,0 +1,91 @@
+# Phase 6 — Super Admin Control Centre
+
+Status: implementation in progress on `phase6-super-admin-control-centre`.
+Production database, Edge Functions, Cloudflare, secrets, and live settings are not changed by this phase branch.
+
+## Goal
+
+Strengthen the existing `/admin/super-admin.html` Control Centre. Do not create a second dashboard or replace the established Hapn UI. Preserve current college, event, inbox, verification, and notification workflows while adding auditable platform controls.
+
+## Existing implementation audit
+
+### Already present
+
+- Super Admin login checks the `profiles` role and active state.
+- Super Admin pages route users through TOTP MFA and require AAL2.
+- The privileged `super-admin-api` Edge Function validates the JWT, live Auth session, AAL2 claim, and active Super Admin profile before privileged actions.
+- Admin session revocation and live-session database guards exist in the Phase 3 migrations.
+- The Phase 2 `admin_audit_log` is RLS protected and append-only at the application-role layer.
+- Existing audit triggers capture security-relevant profile role/college/active changes, college name/active changes, and Hapn Inbox reply/status changes.
+- College feature flags already have a Super Admin-only setter RPC.
+- Existing dashboard has overview, colleges, College Admins/invitations, all events, basic counts, and events-by-college display.
+
+### Gaps confirmed in source
+
+1. `admin_audit_log` does not currently audit event creation/updates/deletions or admin invitation lifecycle. Chat moderation uses a separate audit table.
+2. Several college and event changes are made directly from the browser Supabase client. RLS and database guards remain important, but action-level audit context and consistent server-side validation are incomplete.
+3. College Admin reassignment uses `window.prompt()`, not an accessible form/dialog.
+4. Permanent College Admin removal deletes the Auth user. The safer default control should be suspend/reactivate with session revocation; irreversible deletion should be separated and strongly confirmed, if retained.
+5. The dashboard does not currently expose an administrative action history, security event feed, maintenance-mode control, or system-health view.
+6. Current analytics are limited to colleges, College Admins, and events. There is no verified event source for failed-login or suspicious-authentication telemetry in this application code. Do not display fabricated security metrics; failed-login monitoring requires a supported Auth log ingestion source and explicit retention/privacy design.
+
+## Phase 6 work packages
+
+### 6.1 Audit and action history
+- Extend audit coverage for event and invitation lifecycle changes.
+- Preserve minimal, allowlisted before/after fields; never copy private messages, inbox bodies, tokens, passwords, or full profile records.
+- Record actor identity for Edge Function/service-role actions explicitly; do not rely on `auth.uid()` inside a service-role request.
+- Keep the log append-only, inaccessible to anon, and readable only by active Super Admins with AAL2/live-session enforcement.
+- Add filters for date, actor, action, target type, and target ID.
+
+### 6.2 College Admin lifecycle
+- Accessible reassignment dialog with a validated active-college selector.
+- Suspend/reactivate actions with immediate refresh-session revocation on suspension.
+- Keep permanent account deletion separate from routine status controls; require typed confirmation and explicit audit reason if retained.
+- Audit invitation creation, acceptance, revocation, and expiry without storing invite tokens.
+
+### 6.3 Security centre
+- Surface current MFA/session state and auditable privileged actions.
+- Add a security-event feed sourced only from trustworthy server/database events.
+- Failed-login and suspicious-login indicators remain unavailable until an approved, supported Auth log source is integrated. No guessed counters or browser-only telemetry.
+
+### 6.4 Maintenance and health
+- Add a guarded maintenance-mode setting with a clear preview/status and an audited change history.
+- Make the maintenance flag informational/configurable first; do not automatically block public traffic or change Cloudflare routing in this phase.
+- Add health checks for supported Supabase/Edge Function dependencies only where a safe, non-secret, read-only probe exists. Report unknown when a dependency cannot be checked.
+
+### 6.5 Platform overview and analytics
+- Expand useful, privacy-safe counts using existing tables and bounded queries.
+- Distinguish current totals from time-window metrics; show freshness and errors.
+- Avoid querying private chat content or exposing student-level personal data in aggregate analytics.
+
+## Security invariants
+
+- Super Admin actions require an active `super_admin` profile, AAL2, and a live Auth session.
+- Browser UI checks are convenience only; authorization is enforced by RLS, database functions/triggers, or the privileged Edge Function.
+- Never expose the service-role key to browser code.
+- No production migration push, Edge Function deployment, Worker deployment, secret change, or production setting change without explicit approval.
+- No merge without explicit approval.
+- Preserve existing user data and the current Hapn design language.
+
+## Acceptance tests
+
+- Anonymous, student, College Admin, inactive Super Admin, AAL1, and revoked-session callers are denied privileged actions.
+- Active AAL2 Super Admin can perform only allowlisted actions.
+- Audit rows are written for event and invitation lifecycle operations, identify the actor, omit sensitive payloads, and cannot be updated/deleted/truncated by application roles.
+- Admin suspension revokes active sessions; reactivation does not silently restore old sessions.
+- Reassignment dialog is keyboard accessible and rejects inactive/nonexistent colleges.
+- Maintenance mode is audited and does not alter public traffic routing in this phase.
+- Security/health UI shows unavailable/unknown rather than inventing missing telemetry.
+- Chromium browser tests cover dashboard navigation, dialogs, action confirmations, loading/error/empty states, and mobile layout.
+- PostgreSQL runtime tests cover RLS, function grants, audit immutability, and live-session/AAL2 guards.
+
+## Sequencing
+
+1. Complete the schema and authorization review.
+2. Implement audit coverage and server-side action contracts.
+3. Add accessible Admin lifecycle controls.
+4. Add audit/security/maintenance/health UI.
+5. Add regression and browser tests.
+6. Run CI and review the complete diff.
+7. Keep the work in a draft PR until the user explicitly approves any merge or production activation.
