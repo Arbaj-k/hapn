@@ -78,11 +78,22 @@ begin
   exception when others then if sqlstate='23505' then v_failed:=true; else raise; end if; end;
   if not v_failed then raise exception 'duplicate registration was accepted'; end if;
 
+  perform set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',true);
+  perform set_config('request.jwt.claims','{"sub":"22222222-2222-4222-8222-222222222222","aal":"aal1"}',true);
+  v_failed:=false;
+  begin perform * from public.register_for_event('aaaaaaaa-0000-4000-8000-000000000001');
+  exception when others then if sqlstate='P0001' then v_failed:=true; else raise; end if; end;
+  if not v_failed then raise exception 'registration exceeded event capacity'; end if;
+
+  perform set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
+  perform set_config('request.jwt.claims','{"sub":"11111111-1111-4111-8111-111111111111","aal":"aal1"}',true);
   perform public.cancel_event_registration('aaaaaaaa-0000-4000-8000-000000000001');
   perform set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',true);
   perform set_config('request.jwt.claims','{"sub":"22222222-2222-4222-8222-222222222222","aal":"aal1"}',true);
   select * into v from public.register_for_event('aaaaaaaa-0000-4000-8000-000000000001');
   if v.registration_status<>'registered' then raise exception 'cancelled seat was not released'; end if;
+  select count(*) into v_count from public.event_registrations;
+  if v_count<>1 then raise exception 'registration RLS exposed another student record'; end if;
 
   v_failed:=false;
   begin perform * from public.register_for_event('aaaaaaaa-0000-4000-8000-000000000001');
@@ -124,4 +135,12 @@ begin
   if v_count<>2 then raise exception 'College Admin roster did not return the two historical registration records'; end if;
 end $$;
 reset role;
+do $ begin
+  begin delete from public.events where id='aaaaaaaa-0000-4000-8000-000000000001';
+    raise exception 'event with registration history was deleted';
+  exception when foreign_key_violation then null; end;
+  if not exists(select 1 from public.event_registrations where event_id='aaaaaaaa-0000-4000-8000-000000000001') then
+    raise exception 'registration history was not preserved';
+  end if;
+end $;
 select 'Phase 8 PostgreSQL registration runtime checks passed' as result;
