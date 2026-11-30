@@ -176,11 +176,7 @@ create policy "Authorized college staff manage clubs"
     public.current_college_staff_has_permission_for_college(college_id, 'clubs_manage')
   )
   with check (
-    public.current_college_staff_has_permission('clubs_manage')
-    and college_id in (
-      select s.college_id from public.college_staff s
-      where s.user_id = (select auth.uid()) and s.status = 'active'
-    )
+    public.current_college_staff_has_permission_for_college(college_id, 'clubs_manage')
   );
 
 drop policy if exists "Users read their own club memberships" on public.club_memberships;
@@ -217,22 +213,14 @@ create policy "Club admins manage memberships"
     select 1 from public.clubs c
     where c.id = club_id and (
       c.college_id = public.current_college_id()
-      or (public.current_college_staff_has_permission('clubs_manage')
-        and c.college_id in (
-          select s.college_id from public.college_staff s
-          where s.user_id = (select auth.uid()) and s.status = 'active'
-        ))
+      or (public.current_college_staff_has_permission_for_college(c.college_id, 'clubs_manage'))
     )
   ))
   with check (exists (
     select 1 from public.clubs c
     where c.id = club_id and (
       c.college_id = public.current_college_id()
-      or (public.current_college_staff_has_permission('clubs_manage')
-        and c.college_id in (
-          select s.college_id from public.college_staff s
-          where s.user_id = (select auth.uid()) and s.status = 'active'
-        ))
+      or (public.current_college_staff_has_permission_for_college(c.college_id, 'clubs_manage'))
     )
   ));
 
