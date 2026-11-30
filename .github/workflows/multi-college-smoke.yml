@@ -3,7 +3,7 @@ name: Multi-college platform smoke checks
 on:
   workflow_dispatch:
   push:
-    branches: [multi-college-platform-v1, phase8-public-event-registration, phase9-qr-attendance-pwa-analytics]
+    branches: [multi-college-platform-v1, phase8-public-event-registration, phase9-qr-attendance-pwa-analytics, phase10-final-security-audit]
   pull_request:
     branches: [main]
 
@@ -83,6 +83,8 @@ jobs:
         run: node tests/phase8-event-registration.test.cjs
       - name: Run Phase 9 QR attendance and PWA security checks
         run: node tests/phase9-qr-attendance-pwa.test.cjs
+      - name: Run Phase 10 final security and deployment-readiness audit
+        run: node tests/phase10-final-security-audit.test.cjs
 
   postgres-mfa-runtime:
     runs-on: ubuntu-latest
