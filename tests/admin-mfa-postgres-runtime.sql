@@ -73,7 +73,7 @@ begin
   if public.is_live_auth_session('11111111-1111-4111-8111-111111111111', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa') is not true then
     raise exception 'FAIL: live session RPC rejected an existing session';
   end if;
-  if public.is_live_auth_session('22222222-2222-4222-8222-222222222222', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb') is not false then
+  if public.is_live_auth_session('22222222-2222-4222-8222-222222222222', 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee') is not false then
     raise exception 'FAIL: live session RPC accepted a missing session';
   end if;
   if has_function_privilege('anon', 'public.is_live_auth_session(uuid,uuid)', 'EXECUTE')
