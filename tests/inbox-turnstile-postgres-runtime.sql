@@ -62,7 +62,7 @@ insert into auth.users(id) values ('11111111-1111-4111-8111-111111111111');
 
 \i supabase/migrations/20261130180000_inbox_turnstile_server_verification.sql
 
-do $$
+do $block$
 begin
   if has_function_privilege('anon',
     'public.submit_hapn_inbox(uuid,uuid,text,text,text,text,text,text,uuid,text)', 'EXECUTE') then
@@ -76,7 +76,7 @@ begin
     'public.submit_hapn_inbox(uuid,uuid,text,text,text,text,text,text,uuid,text)', 'EXECUTE') then
     raise exception 'service_role must execute the inbox RPC';
   end if;
-end $$;
+end $block$;
 
 set role service_role;
 
@@ -89,13 +89,13 @@ select public.submit_hapn_inbox(
 select public.submit_hapn_inbox(null,null,'Spam','Person','limit@example.com',null,'Message one','message',null,null);
 select public.submit_hapn_inbox(null,null,'Spam','Person','limit@example.com',null,'Message two','message',null,null);
 select public.submit_hapn_inbox(null,null,'Spam','Person','limit@example.com',null,'Message three','message',null,null);
-do $$
+do $block$
 begin
   perform public.submit_hapn_inbox(null,null,'Spam','Person','limit@example.com',null,'Message four','message',null,null);
   raise exception 'Expected email rate limit to reject the fourth message';
 exception when others then
   if sqlerrm not like 'Too many messages from this email.%' then raise; end if;
-end $$;
+end $block$;
 
 -- Authenticated-user throttling is enforced independently of email rotation.
 select public.submit_hapn_inbox(
@@ -113,7 +113,7 @@ select public.submit_hapn_inbox(
 select public.submit_hapn_inbox(
   '11111111-1111-4111-8111-111111111111',null,'Member','One','member5@example.com',null,'Member message 5','message',null,null
 );
-do $$
+do $block$
 begin
   perform public.submit_hapn_inbox(
     '11111111-1111-4111-8111-111111111111',null,'Member','One','member6@example.com',null,'Member message 6','message',null,null
@@ -121,7 +121,7 @@ begin
   raise exception 'Expected account rate limit to reject the sixth message';
 exception when others then
   if sqlerrm not like 'Too many messages from this account.%' then raise; end if;
-end $$;
+end $block$;
 
 -- Event and Campus Board reports are routed from the source row, not client input.
 select public.submit_hapn_inbox(
@@ -145,7 +145,7 @@ begin
     select 1 from public.hapn_inbox
     where email='post@example.com' and college_id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
   ) then raise exception 'Campus post report did not route to the post owner college'; end if;
-end $$;
+end $block$;
 
 reset role;
 \echo 'Inbox Turnstile PostgreSQL runtime checks passed.'
