@@ -1,6 +1,6 @@
 # Phase 4 — College verification and student profiles
 
-This runbook is for a deliberate production activation after the Phase 3 migration-history issue has been reconciled. The feature branch and Draft PR do not change production.
+This runbook covers the Phase 4 implementation merged into `main` via PRs #160–#162. Its migrations and `college-verification` Edge Function have not been activated in hosted production. Production activation remains blocked until Phase 3 migration history and admin MFA prerequisites are resolved.
 
 ## Included in Phase 4
 
