@@ -73,6 +73,13 @@ async function run(){
     assert.equal(await page.locator('#reassign-college option').count(),2);
     assert.equal(await page.locator('#reassign-college').inputValue(),'college-1');
     await page.locator('#reassign-dialog [data-close]').click();
+    await page.locator('[data-delete-admin="admin-1"]').click();
+    await page.locator('#delete-admin-dialog').waitFor({state:'visible'});
+    assert.equal(await page.locator('#delete-admin-submit').isDisabled(),true);
+    await page.locator('#delete-admin-confirm').fill('DELETE college-admin@example.test');
+    assert.equal(await page.locator('#delete-admin-submit').isDisabled(),false);
+    await page.locator('#delete-admin-submit').click();
+    await page.getByText('College Admin permanently deleted.').waitFor();
     await page.locator('[data-view="settings"]').click();
     await page.waitForFunction(()=>document.querySelector('#maintenance-status')?.textContent.includes('disabled'));
     await page.locator('#maintenance-enabled').check();
