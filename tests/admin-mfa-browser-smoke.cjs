@@ -17,10 +17,10 @@ const server = http.createServer((req, res) => {
   });
 });
 
-function mockInit(profileResult, factorStatus = 'verified') {
+function mockInit(profileResult, factorStatus = 'verified', initiallySignedIn = true) {
   return `(() => {
     let aal = 'aal1';
-    let signedOut = false;
+    let signedIn = initiallySignedIn;
     const user = { id: 'browser-test-user', email: 'admin@example.test' };
     const profileResponse = ${JSON.stringify(profileResult)};
     const factorStatus = ${JSON.stringify(factorStatus)};
@@ -35,10 +35,10 @@ function mockInit(profileResult, factorStatus = 'verified') {
     const client = {
       from: query,
       auth: {
-        getSession: async () => ({data:{session:signedOut ? null : {user, access_token:'fake'}},error:null}),
+        getSession: async () => ({data:{session:signedIn ? {user, access_token:'fake'} : null},error:null}),
         getUser: async () => ({data:{user},error:null}),
-        signOut: async () => { signedOut = true; return {error:null}; },
-        signInWithPassword: async () => ({data:{user},error:null}),
+        signOut: async () => { signedIn = false; return {error:null}; },
+        signInWithPassword: async () => { signedIn = true; return {data:{user},error:null}; },
         getAuthenticatorAssuranceLevel: async () => ({data:{currentLevel:aal,nextLevel:aal},error:null}),
         mfa: {
           listFactors: async () => ({data:{totp:[{id:'factor-1',status:factorStatus}]},error:null}),
@@ -93,7 +93,7 @@ async function run() {
     // protected control centre directly.
     const superAdmin = await browser.newPage();
     await superAdmin.route('https://cdn.jsdelivr.net/**', route => route.abort());
-    await superAdmin.addInitScript(mockInit({data:{role:'super_admin',is_active:true},error:null}));
+    await superAdmin.addInitScript(mockInit({data:{role:'super_admin',is_active:true},error:null}, 'verified', false));
     await superAdmin.goto(base + '/admin/super-admin-login.html');
     await superAdmin.locator('#email').fill('owner@example.test');
     await superAdmin.locator('#password').fill('test-password');
