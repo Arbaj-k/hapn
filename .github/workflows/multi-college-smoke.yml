@@ -85,11 +85,31 @@ jobs:
       - uses: supabase/setup-cli@v1
         with:
           version: 2.81.3
-      - name: Initialize an isolated local Supabase project
+      - name: Initialize an isolated local Supabase project with TOTP enabled
         run: |
           mkdir -p /tmp/hapn-local-supabase
           cd /tmp/hapn-local-supabase
           supabase init
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          path = Path("supabase/config.toml")
+          config = path.read_text()
+          pattern = r"(?ms)^\\[auth\\.mfa\\.totp\\][ \\t]*\\n(.*?)(?=^\\[|\\Z)"
+          match = re.search(pattern, config)
+          if match:
+              section = match.group(1)
+              for key in ("enroll_enabled", "verify_enabled"):
+                  line = re.compile(r"(?m)^" + key + r"\\s*=\\s*.*$")
+                  if line.search(section):
+                      section = line.sub(key + " = true", section)
+                  else:
+                      section += key + " = true\\n"
+              config = config[:match.start(1)] + section + config[match.end(1):]
+          else:
+              config += "\\n[auth.mfa.totp]\\nenroll_enabled = true\\nverify_enabled = true\\n"
+          path.write_text(config)
+          PY
       - name: Start local Supabase services (no hosted project or secrets)
         working-directory: /tmp/hapn-local-supabase
         run: supabase start
