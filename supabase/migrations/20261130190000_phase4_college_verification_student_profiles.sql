@@ -69,9 +69,10 @@ insert into public.profiles (
   campus_verified_at,verification_method
 )
 select
-  m.user_id, lower(m.email), m.full_name, 'student', m.college_id, true,
+  m.user_id, lower(coalesce(u.email,m.email)), m.full_name, 'student', m.college_id, true,
   lower(m.email), true, true, coalesce(m.updated_at,m.created_at), 'email_domain'
 from public.campus_members m
+join auth.users u on u.id=m.user_id
 on conflict (user_id) do nothing;
 
 -- Backfill all existing non-anonymous Auth identities. No existing admin row is replaced.
