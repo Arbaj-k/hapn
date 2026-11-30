@@ -158,6 +158,12 @@
     studentHeaderScript.src = ROOT + 'js/student-header.js?v=20261130phase4';
     studentHeaderScript.defer = true;
     document.head.appendChild(studentHeaderScript);
+
+    // Register the PWA and expose install/update controls on every public route.
+    const pwaScript = document.createElement('script');
+    pwaScript.src = '/js/pwa.js?v=20261130phase9';
+    pwaScript.async = false;
+    document.head.appendChild(pwaScript);
   }
   CE.BUCKET = 'event-posters';
   CE.CATEGORIES = ['Technical', 'Workshop', 'Hackathon', 'Cultural', 'Sports', 'Career', 'Other'];

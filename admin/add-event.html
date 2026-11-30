@@ -143,6 +143,26 @@
           <label>Hapn registrations</label>
           <div id="registration-roster" class="notice notice-info" aria-live="polite">Loading registrations…</div>
         </div>
+        <div class="field full" id="attendance-panel" hidden>
+          <label>QR Attendance</label>
+          <div class="notice notice-info">
+            <p id="attendance-session-status" aria-live="polite">Attendance is not open.</p>
+            <div class="form-actions">
+              <button class="btn btn-primary" id="start-attendance-session" type="button">Start attendance</button>
+              <button class="btn btn-outline" id="close-attendance-session" type="button" hidden>Close attendance</button>
+            </div>
+            <div id="attendance-qr-wrap" hidden>
+              <p>Show this rotating QR to registered students. Each code expires in about 45 seconds.</p>
+              <canvas id="attendance-qr" width="240" height="240" aria-label="Rotating event attendance QR code"></canvas>
+              <p><strong>Manual fallback code</strong></p>
+              <code id="attendance-qr-token" style="display:block;overflow-wrap:anywhere;user-select:all"></code>
+              <p id="attendance-qr-expiry" class="hint"></p>
+              <a href="../attendance/" target="_blank" rel="noopener">Open student check-in page</a>
+            </div>
+            <div id="attendance-summary" class="hint" aria-live="polite"></div>
+            <div id="attendance-roster" class="table-wrap"></div>
+          </div>
+        </div>
         <div class="field full">
           <label for="registration_link">Registration Link</label>
         <input id="registration_link" type="url" placeholder="https://...">\n          <span class="hint">Optional. Leave blank to publish without a registration button.</span>
@@ -162,6 +182,7 @@
     </form>
   </main>
 
+  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="../js/config.js"></script>
   <script src="../js/supabase.js"></script>

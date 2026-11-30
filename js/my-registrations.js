@@ -5,15 +5,17 @@ const sb=window.sb;
 const esc=value=>window.CE?.esc?window.CE.esc(value):String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function notice(message,kind){const el=$('registrations-notice');el.textContent=message;el.className='account-notice show'+(kind?' '+kind:'');}
 function formatDate(value){if(!value)return 'Date to be announced';const d=new Date(value+'T12:00:00');return Number.isNaN(d.getTime())?value:d.toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});}
-function render(rows){
+function render(rows,attendanceRows){
+ const attendanceByEvent=new Map((attendanceRows||[]).map(item=>[item.event_id,item]));
  const root=$('registrations-list');
  if(!rows.length){root.innerHTML='<div class="registrations-empty"><strong>No registrations yet</strong><p>When you register for an event on Hapn, it will appear here.</p><a class="account-btn" href="/events/">Explore events</a></div>';return;}
  root.innerHTML=rows.map(row=>{
   const active=row.registration_status==='registered';
   const title=esc(row.event_title||'Campus event');
   const date=formatDate(row.event_date)+(row.event_end_date?' – '+formatDate(row.event_end_date):'');
+  const attendance=attendanceByEvent.get(row.event_id);
   const poster=row.event_poster_url?'<img src="'+esc(row.event_poster_url)+'" alt="" loading="lazy">':'<div class="registration-poster-placeholder">H</div>';
-  return '<article class="registration-card"><div class="registration-poster">'+poster+'</div><div class="registration-copy"><div class="registration-status '+(active?'is-active':'is-cancelled')+'">'+(active?'Confirmed':'Cancelled')+'</div><h3>'+title+'</h3><p>'+esc(date)+'</p><p>'+esc(row.event_venue||'Venue to be announced')+'</p><div class="registration-actions"><a class="account-btn light" href="/event/?id='+encodeURIComponent(row.event_id)+'">View event</a>'+(active?'<button class="account-btn secondary" type="button" data-cancel="'+esc(row.event_id)+'">Cancel registration</button>':'')+'</div></div></article>';
+  return '<article class="registration-card"><div class="registration-poster">'+poster+'</div><div class="registration-copy"><div class="registration-status '+(active?'is-active':'is-cancelled')+'">'+(active?'Confirmed':'Cancelled')+'</div>'+(attendance?'<div class="registration-status is-active">Checked in</div>':'')+'<h3>'+title+'</h3><p>'+esc(date)+'</p><p>'+esc(row.event_venue||'Venue to be announced')+'</p><div class="registration-actions"><a class="account-btn light" href="/event/?id='+encodeURIComponent(row.event_id)+'">View event</a>'+(active&&!attendance?'<a class="account-btn light" href="/attendance/">Event check-in</a>':'')+(active?'<button class="account-btn secondary" type="button" data-cancel="'+esc(row.event_id)+'">Cancel registration</button>':'')+'</div></div></article>';
  }).join('');
 }
 async function load(){
@@ -22,9 +24,12 @@ async function load(){
   const {data:userData,error:userError}=await sb.auth.getUser();
   if(userError)throw userError;
   if(!userData?.user){location.replace('/login/?next='+encodeURIComponent('/my-registrations/'));return;}
-  const {data,error}=await sb.rpc('my_event_registrations');
-  if(error)throw error;
-  render(Array.isArray(data)?data:[]);
+  const [registrations,attendance]=await Promise.all([
+   sb.rpc('my_event_registrations'),
+   sb.rpc('my_event_attendance')
+  ]);
+  if(registrations.error)throw registrations.error;
+  render(Array.isArray(registrations.data)?registrations.data:[],attendance.error?[]:(Array.isArray(attendance.data)?attendance.data:[]));
  }catch(error){root.innerHTML='<p class="account-small">We could not load your registrations. Please refresh and try again.</p>';notice(error?.message||'Could not load registrations.','error');}
 }
 async function cancel(eventId,button){
