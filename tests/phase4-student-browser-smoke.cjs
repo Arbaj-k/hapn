@@ -20,6 +20,7 @@ const server = http.createServer((req,res) => {
 const mockSupabase = `(() => {
   const user = {id:'phase4-browser-student',email:'student@example.test',user_metadata:{full_name:'Browser Student'}};
   let session = JSON.parse(localStorage.getItem('phase4-browser-session') || 'null');
+  let manualPending = false;
   window.__phase4Calls = JSON.parse(localStorage.getItem('phase4-browser-calls') || '[]');
   const record = entry => { window.__phase4Calls.push(entry); localStorage.setItem('phase4-browser-calls',JSON.stringify(window.__phase4Calls)); };
   const saveSession = value => { session=value; if(value)localStorage.setItem('phase4-browser-session',JSON.stringify(value)); else localStorage.removeItem('phase4-browser-session'); };
@@ -42,14 +43,15 @@ const mockSupabase = `(() => {
       eq(){return q;},
       maybeSingle: async () => ok(table==='profiles' ? {
         user_id:user.id,email:user.email,full_name:'Browser Student',role:'student',is_active:true,
-        college_id:null,phone:null,department:null,graduation_year:null,bio:null,avatar_path:null,
+        college_id:'college-test',phone:null,department:null,graduation_year:null,bio:null,avatar_path:null,
         college_email:null,college_email_verified:false,verified_campus_badge:false
       } : null),
       order: async () => ok([{id:'college-test',name:'Test College'}])
     };
     return q;
   };
-  const client = {auth,from,rpc:async()=>ok([]),storage:{from:()=>({getPublicUrl:()=>({data:{publicUrl:'/avatar.png'}})})}};
+  const rpc = async name => { if(name==='request_manual_college_verification'){manualPending=true;return ok('request-test');} if(name==='get_my_college_verification_request')return ok(manualPending?[{status:'pending',admin_note:null}]:[]); return ok([]); };
+  const client = {auth,from,rpc,storage:{from:()=>({getPublicUrl:()=>({data:{publicUrl:'/avatar.png'}})})}};
   window.supabase = {createClient:() => client};
 })();`;
 
@@ -69,6 +71,10 @@ async function run() {
     await page.waitForURL('**/profile/');
     await page.waitForFunction(()=>document.querySelector('#full-name')?.value==='Browser Student');
     assert.equal(await page.evaluate(()=>window.__phase4Calls.at(-1)[0]),'signUp');
+    await page.locator('#manual-email').fill('student@college.test');
+    await page.locator('#manual-verification-form button[type=submit]').click();
+    await page.waitForFunction(()=>document.querySelector('#manual-submit')?.disabled===true);
+    assert.match(await page.locator('#account-notice').innerText(),/Manual verification request submitted/i);
 
     await page.goto(base+'/login/');
     await page.locator('#email').fill('student@example.test');
