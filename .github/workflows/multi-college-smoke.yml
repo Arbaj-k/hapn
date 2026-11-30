@@ -26,8 +26,15 @@ jobs:
           node --check js/events.js
           node --check js/invite-accept.js
           node --check js/send-message.js
+          node --check js/student-auth.js
+          node --check js/student-profile.js
+          node --check js/student-header.js
+          node --check js/verify-college-email.js
+          node --check js/admin-college-verifications.js
       - name: Run multi-college security smoke checks
         run: node tests/multi-college-smoke.cjs
+      - name: Run Phase 4 student profile and college verification checks
+        run: node tests/phase4-college-verification.test.cjs
       - name: Run Cloudflare Worker smoke checks
         run: node tests/cloudflare-worker-smoke.cjs
       - name: Run public inbox Turnstile enforcement checks
@@ -74,7 +81,7 @@ jobs:
           --health-retries 5
     steps:
       - uses: actions/checkout@v4
-      - name: Apply Phase 3 migration and test AAL1/AAL2 role behavior
+      - name: Apply security and Phase 4 PostgreSQL runtime fixtures
         env:
           PGPASSWORD: postgres
         run: |
@@ -82,6 +89,8 @@ jobs:
           psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f tests/chat-moderation-postgres-runtime.sql
           createdb -h 127.0.0.1 -U postgres hapn_inbox_runtime
           psql -h 127.0.0.1 -U postgres -d hapn_inbox_runtime -v ON_ERROR_STOP=1 -f tests/inbox-turnstile-postgres-runtime.sql
+          createdb -h 127.0.0.1 -U postgres hapn_phase4_runtime
+          psql -h 127.0.0.1 -U postgres -d hapn_phase4_runtime -v ON_ERROR_STOP=1 -f tests/phase4-college-verification-postgres-runtime.sql
 
   supabase-auth-mfa-runtime:
     runs-on: ubuntu-latest
@@ -151,6 +160,7 @@ jobs:
           deno check --no-lock supabase/functions/send-event-push/index.ts
           deno check --no-lock supabase/functions/fcm-notifications/index.ts
           deno check --no-lock supabase/functions/submit-hapn-inbox/index.ts
+          deno check --no-lock supabase/functions/college-verification/index.ts
 
   admin-mfa-browser-runtime:
     # Playwright 1.58 currently supports Ubuntu 24.04 on GitHub-hosted runners.
@@ -167,3 +177,5 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Exercise admin MFA and role-routing pages in Chromium
         run: node tests/admin-mfa-browser-smoke.cjs
+      - name: Exercise Phase 4 student account flows in Chromium
+        run: node tests/phase4-student-browser-smoke.cjs

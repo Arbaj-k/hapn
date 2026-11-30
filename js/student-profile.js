@@ -1,0 +1,176 @@
+(function(){
+'use strict';
+const $=id=>document.getElementById(id);
+const sb=window.sb;
+let user=null,profile=null,colleges=[];
+function notice(message,kind){
+ const el=$('account-notice');if(!el)return;
+ el.textContent=message;el.className='account-notice show'+(kind?' '+kind:'');
+}
+function setBusy(id,busy,label){
+ const b=$(id);if(!b)return;
+ if(busy){b.disabled=true;b.dataset.oldText=b.textContent;b.textContent=label||'Please wait…';}
+ else{b.disabled=false;if(b.dataset.oldText){b.textContent=b.dataset.oldText;delete b.dataset.oldText;}}
+}
+function avatarUrl(path){
+ if(!path)return '/assets/images/pwa-icon.svg';
+ return sb.storage.from('profile-avatars').getPublicUrl(path).data.publicUrl;
+}
+function paintStatus(){
+ const box=$('verification-status');
+ if(!box||!profile)return;
+ if(profile.college_email_verified&&profile.verified_campus_badge){
+  box.className='account-status verified';
+  box.innerHTML='<strong>Verified Campus Student ✓</strong>Your college email has been verified. Your campus badge is active.';
+  $('college-email').value=profile.college_email||'';
+  $('manual-email').value=profile.college_email||'';
+  $('college-email').disabled=true;
+  $('send-verification').disabled=true;
+  $('manual-submit').disabled=true;
+ }else{
+  box.className='account-status pending';
+  box.innerHTML='<strong>College verification pending</strong>'+(profile.college_id?'Your college is selected, but your campus status is not verified yet.':'Choose your college, then verify your college email or request admin review.');
+  $('college-email').disabled=false;
+  $('send-verification').disabled=!profile.college_id;
+  $('manual-submit').disabled=!profile.college_id;
+ }
+}
+async function refreshProfile(){
+ const {data,error}=await sb.from('profiles')
+  .select('user_id,email,full_name,role,is_active,college_id,phone,department,graduation_year,bio,avatar_path,college_email,college_email_verified,verified_campus_badge,campus_verified_at,verification_method')
+  .eq('user_id',user.id).maybeSingle();
+ if(error)throw error;
+ if(!data||data.role!=='student'||!data.is_active){throw new Error('Your student profile is not available. Please contact Hapn support.');}
+ profile=data;
+ $('full-name').value=profile.full_name||'';
+ $('phone').value=profile.phone||'';
+ $('department').value=profile.department||'';
+ $('graduation-year').value=profile.graduation_year||'';
+ $('bio').value=profile.bio||'';
+ $('account-email').value=profile.email||user.email||'';
+ $('profile-display-name').textContent=profile.full_name||'Hapn student';
+ $('avatar-preview').src=avatarUrl(profile.avatar_path);
+ if(profile.college_id)$('college-select').value=profile.college_id;
+ $('college-email').value=profile.college_email||'';
+ $('manual-email').value=profile.college_email||'';
+ paintStatus();
+}
+async function loadColleges(){
+ const {data,error}=await sb.from('colleges').select('id,name').eq('is_active',true).order('name');
+ if(error)throw error;
+ colleges=data||[];
+ $('college-select').innerHTML='<option value="">Choose your college</option>'+colleges.map(c=>'<option value="'+c.id+'">'+window.CE.esc(c.name)+'</option>').join('');
+ if(profile?.college_id)$('college-select').value=profile.college_id;
+}
+async function loadManualStatus(){
+ try{
+  const {data,error}=await sb.rpc('get_my_college_verification_request');
+  if(error||!data?.length)return;
+  const latest=data[0];
+  if(latest.status==='pending'){
+   $('verification-status').className='account-status pending';
+   $('verification-status').innerHTML='<strong>Manual review in progress</strong>Your request has been sent to your college admin. You will see the result here.';
+   $('manual-submit').disabled=true;
+  }else if(latest.status==='rejected'&&profile&&!profile.college_email_verified){
+   notice('Your previous manual verification request was not approved. '+(latest.admin_note||'You can update your details and submit a new request.'),'error');
+  }
+ }catch(_){}
+}
+async function saveProfile(event){
+ event.preventDefault();setBusy('save-profile',true,'Saving…');
+ try{
+  const fullName=$('full-name').value.trim(),phone=$('phone').value.trim(),department=$('department').value.trim();
+  const year=$('graduation-year').value?Number($('graduation-year').value):null,bio=$('bio').value.trim();
+  if(fullName.length<2||fullName.length>100)throw new Error('Enter your full name (2–100 characters).');
+  if(phone.length>24||department.length>120||bio.length>500)throw new Error('One or more fields exceed the allowed length.');
+  if(year!==null&&(!Number.isInteger(year)||year<2000||year>2100))throw new Error('Enter a valid graduation year.');
+  const {error}=await sb.from('profiles').update({full_name:fullName,phone:phone||null,department:department||null,graduation_year:year,bio:bio||null}).eq('user_id',user.id);
+  if(error)throw error;
+  await refreshProfile();notice('Your profile has been saved.','success');
+ }catch(error){notice(error.message||'Could not save your profile.','error');}
+ finally{setBusy('save-profile',false);}
+}
+async function changeCollege(){
+ const next=$('college-select').value||null;
+ if(next===profile.college_id)return;
+ $('college-select').disabled=true;
+ try{
+  const {error}=await sb.from('profiles').update({college_id:next}).eq('user_id',user.id);
+  if(error)throw error;
+  await refreshProfile();
+  if(window.HapnCollegeSelection&&next)window.HapnCollegeSelection.set(next);
+  else if(next){try{localStorage.setItem('hapn_selected_college_id',next);}catch(_){}}
+  notice('College updated. Any previous campus verification has been reset. Verify your new college to restore your badge.','success');
+ }catch(error){$('college-select').value=profile.college_id||'';notice(error.message||'Could not update your college.','error');}
+ finally{$('college-select').disabled=false;paintStatus();}
+}
+async function sendVerification(event){
+ event.preventDefault();
+ if(!profile?.college_id){notice('Choose your college first.','error');return;}
+ setBusy('send-verification',true,'Sending verification email…');
+ try{
+  const requestedNext=new URL(location.href).searchParams.get('next')||'/profile/';
+  const returnTo=requestedNext.startsWith('/connect/board/')?requestedNext:'/profile/';
+  const {data,error}=await sb.functions.invoke('college-verification',{body:{action:'request',college_id:profile.college_id,college_email:$('college-email').value.trim().toLowerCase(),return_to:returnTo}});
+  if(error)throw error;
+  if(!data?.success)throw new Error(data?.error||'Could not send verification email.');
+  notice(data.message||'Verification link sent. Check your college inbox.','success');
+ }catch(error){
+  let serverMessage='';
+  try{
+   if(error?.context&&typeof error.context.json==='function'){
+    const payload=await error.context.json();serverMessage=payload?.error||'';
+   }
+  }catch(_){}
+  notice((serverMessage||error.message||'Could not send verification email.')+' You can use manual verification if your college domain is not configured.','error');
+ }finally{setBusy('send-verification',false);paintStatus();}
+}
+async function requestManual(event){
+ event.preventDefault();
+ if(!profile?.college_id){notice('Choose your college first.','error');return;}
+ setBusy('manual-submit',true,'Submitting request…');
+ try{
+  const email=$('manual-email').value.trim().toLowerCase(),note=$('student-note').value.trim();
+  const {data,error}=await sb.rpc('request_manual_college_verification',{p_college_email:email,p_student_note:note||null});
+  if(error)throw error;
+  notice('Manual verification request submitted. Your assigned College Admin will review it.','success');
+ }catch(error){notice(error.message||'Could not submit your manual verification request.','error');}
+ finally{setBusy('manual-submit',false);await loadManualStatus();}
+}
+async function uploadAvatar(event){
+ const file=event.target.files?.[0];if(!file)return;
+ try{
+  if(!['image/jpeg','image/png','image/webp'].includes(file.type))throw new Error('Upload a JPG, PNG or WebP image.');
+  if(file.size>2*1024*1024)throw new Error('Your avatar must be 2 MB or smaller.');
+  const ext=file.type==='image/jpeg'?'jpg':file.type==='image/png'?'png':'webp';
+  const path=user.id+'/'+crypto.randomUUID()+'.'+ext;
+  const {error:uploadError}=await sb.storage.from('profile-avatars').upload(path,file,{cacheControl:'3600',upsert:false,contentType:file.type});
+  if(uploadError)throw uploadError;
+  const previous=profile.avatar_path;
+  const {error:updateError}=await sb.from('profiles').update({avatar_path:path}).eq('user_id',user.id);
+  if(updateError){await sb.storage.from('profile-avatars').remove([path]);throw updateError;}
+  if(previous&&previous!==path)await sb.storage.from('profile-avatars').remove([previous]).catch(()=>{});
+  await refreshProfile();notice('Profile photo updated.','success');
+ }catch(error){notice(error.message||'Could not upload your profile photo.','error');}
+ finally{event.target.value='';}
+}
+async function init(){
+ if(!sb){notice(window.CE?.setupProblem?.()||'Hapn account service is unavailable.','error');return;}
+ const {data,error}=await sb.auth.getSession();
+ if(error||!data.session){location.replace('/login/?next='+encodeURIComponent(location.pathname+location.search+location.hash));return;}
+ user=data.session.user;
+ const {data:verified,error:authError}=await sb.auth.getUser();
+ if(authError||!verified.user){await sb.auth.signOut();location.replace('/login/');return;}
+ user=verified.user;
+ try{
+  await refreshProfile();await loadColleges();await loadManualStatus();
+ }catch(error){notice(error.message||'Could not load your profile.','error');return;}
+ $('profile-form').addEventListener('submit',saveProfile);
+ $('college-select').addEventListener('change',changeCollege);
+ $('college-email-form').addEventListener('submit',sendVerification);
+ $('manual-verification-form').addEventListener('submit',requestManual);
+ $('avatar-file').addEventListener('change',uploadAvatar);
+ $('logout-btn').addEventListener('click',async()=>{await sb.auth.signOut();location.replace('/');});
+}
+document.addEventListener('DOMContentLoaded',init);
+})();

@@ -151,6 +151,14 @@
   })();
 
   CE.ROOT = ROOT;
+  // Load the student account dropdown on public pages without changing the
+  // existing navigation or admin portal.
+  if (!location.pathname.startsWith('/admin/')) {
+    const studentHeaderScript = document.createElement('script');
+    studentHeaderScript.src = ROOT + 'js/student-header.js?v=20261130phase4';
+    studentHeaderScript.defer = true;
+    document.head.appendChild(studentHeaderScript);
+  }
   CE.BUCKET = 'event-posters';
   CE.CATEGORIES = ['Technical', 'Workshop', 'Hackathon', 'Cultural', 'Sports', 'Career', 'Other'];
   CE.PLACEHOLDER = ROOT + 'assets/images/placeholder-poster.svg';

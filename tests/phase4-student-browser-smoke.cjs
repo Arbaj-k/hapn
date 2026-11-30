@@ -1,0 +1,108 @@
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright');
+
+const root = process.cwd();
+const mime = { '.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.svg':'image/svg+xml' };
+const server = http.createServer((req,res) => {
+  const pathname = decodeURIComponent(new URL(req.url,'http://127.0.0.1').pathname);
+  const requested = path.resolve(root,'.'+pathname);
+  const file = pathname.endsWith('/') ? path.join(requested,'index.html') : requested;
+  if (pathname === '/js/config.js') { res.writeHead(200,{'Content-Type':'text/javascript'}).end("window.CE_CONFIG={SUPABASE_URL:'https://test.supabase.co',SUPABASE_ANON_KEY:'test-anon-key'};"); return; }
+  if (!file.startsWith(root + path.sep)) { res.writeHead(403).end(); return; }
+  fs.readFile(file,(err,body) => {
+    if (err) { res.writeHead(404).end('not found'); return; }
+    res.writeHead(200,{'Content-Type':mime[path.extname(file)] || 'application/octet-stream'});
+    res.end(body);
+  });
+});
+const mockSupabase = `(() => {
+  const user = {id:'phase4-browser-student',email:'student@example.test',user_metadata:{full_name:'Browser Student'}};
+  let session = JSON.parse(localStorage.getItem('phase4-browser-session') || 'null');
+  let manualPending = false;
+  window.__phase4Calls = JSON.parse(localStorage.getItem('phase4-browser-calls') || '[]');
+  const record = entry => { window.__phase4Calls.push(entry); localStorage.setItem('phase4-browser-calls',JSON.stringify(window.__phase4Calls)); };
+  const saveSession = value => { session=value; if(value)localStorage.setItem('phase4-browser-session',JSON.stringify(value)); else localStorage.removeItem('phase4-browser-session'); };
+  const ok = data => ({data,error:null});
+  const auth = {
+    getSession: async () => ok({session}),
+    getUser: async () => ok({user:session?.user || null}),
+    signUp: async args => { record(['signUp',args.email]); saveSession({user}); return ok({user,session}); },
+    signInWithPassword: async args => { record(['signInWithPassword',args.email]); saveSession({user}); return ok({user,session}); },
+    signInWithOAuth: async args => { record(['signInWithOAuth',args.provider]); return ok({url:'https://accounts.google.test'}); },
+    resetPasswordForEmail: async email => { record(['resetPasswordForEmail',email]); return {error:null}; },
+    exchangeCodeForSession: async code => { record(['exchangeCodeForSession',code]); saveSession({user}); return {error:null}; },
+    setSession: async tokens => { record(['setSession']); saveSession({user}); return {error:null}; },
+    updateUser: async () => ({error:null}),
+    signOut: async () => { saveSession(null); return {error:null}; }
+  };
+  const from = table => {
+    const q = {
+      select(){return q;},
+      eq(){return q;},
+      maybeSingle: async () => ok(table==='profiles' ? {
+        user_id:user.id,email:user.email,full_name:'Browser Student',role:'student',is_active:true,
+        college_id:'college-test',phone:null,department:null,graduation_year:null,bio:null,avatar_path:null,
+        college_email:null,college_email_verified:false,verified_campus_badge:false
+      } : null),
+      order: async () => ok([{id:'college-test',name:'Test College'}])
+    };
+    return q;
+  };
+  const rpc = async name => { if(name==='request_manual_college_verification'){manualPending=true;return ok('request-test');} if(name==='get_my_college_verification_request')return ok(manualPending?[{status:'pending',admin_note:null}]:[]); return ok([]); };
+  const client = {auth,from,rpc,storage:{from:()=>({getPublicUrl:()=>({data:{publicUrl:'/avatar.png'}})})}};
+  window.supabase = {createClient:() => client};
+})();`;
+
+async function run() {
+  await new Promise(resolve => server.listen(0,'127.0.0.1',resolve));
+  const base='http://127.0.0.1:'+server.address().port;
+  const browser=await chromium.launch({headless:true});
+  try {
+    const page=await browser.newPage();
+    await page.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0',route=>route.fulfill({status:200,contentType:'application/javascript',body:mockSupabase}));
+
+    await page.goto(base+'/signup/');
+    await page.locator('#full-name').fill('Browser Student');
+    await page.locator('#email').fill('student@example.test');
+    await page.locator('#password').fill('test-password-123');
+    await page.locator('#signup-submit').click();
+    await page.waitForURL('**/profile/');
+    await page.waitForFunction(()=>document.querySelector('#full-name')?.value==='Browser Student');
+    assert.equal(await page.evaluate(()=>window.__phase4Calls.at(-1)[0]),'signUp');
+    await page.locator('#manual-email').fill('student@college.test');
+    await page.locator('#manual-verification-form button[type=submit]').click();
+    await page.waitForFunction(()=>document.querySelector('#manual-submit')?.disabled===true);
+    assert.match(await page.locator('#account-notice').innerText(),/Manual verification request submitted/i);
+
+    await page.goto(base+'/login/');
+    await page.locator('#email').fill('student@example.test');
+    await page.locator('#password').fill('test-password-123');
+    await page.locator('#login-submit').click();
+    await page.waitForURL('**/profile/');
+    assert.equal(await page.evaluate(()=>window.__phase4Calls.at(-1)[0]),'signInWithPassword');
+
+    await page.goto(base+'/forgot-password/');
+    await page.locator('#email').fill('student@example.test');
+    await page.locator('#reset-request-submit').click();
+    await page.waitForFunction(()=>document.querySelector('#account-notice')?.textContent.includes('recovery'));
+    assert.equal(await page.evaluate(()=>window.__phase4Calls.at(-1)[0]),'resetPasswordForEmail');
+
+    await page.goto(base+'/auth/callback/?code=mock-code&next=%2Fprofile%2F');
+    await page.waitForURL('**/profile/');
+    assert.equal(await page.evaluate(()=>window.__phase4Calls.at(-1)[0]),'exchangeCodeForSession');
+
+    await page.evaluate(()=>{localStorage.removeItem('phase4-browser-session');});
+    await page.goto(base+'/profile/');
+    await page.waitForURL('**/login/?next=*');
+    assert.match(page.url(),/login\/\?next=/);
+
+    console.log('Phase 4 student browser smoke passed: signup, login, recovery request, OAuth/Auth callback session exchange, and unauthenticated profile redirect.');
+  } finally {
+    await browser.close();
+    server.close();
+  }
+}
+run().catch(error=>{console.error(error);process.exitCode=1;server.close();});
