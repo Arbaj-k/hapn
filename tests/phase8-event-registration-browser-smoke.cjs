@@ -24,6 +24,8 @@ const server=http.createServer((req,res)=>{
     const registration={"registration_id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","event_id":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","registration_status":"registered","registered_at":"2026-11-30T10:00:00Z","cancelled_at":null,"event_title":"Hapn Campus Hackathon","event_date":"2099-12-01","event_time":"10:00:00","event_end_date":null,"event_end_time":null,"event_venue":"Main Auditorium","event_poster_url":null,"event_category":"Technical"};
     await page.route('**/js/config.js',route=>route.fulfill({status:200,contentType:'text/javascript',body:'window.CE_CONFIG={SUPABASE_URL:"https://example.supabase.co",SUPABASE_ANON_KEY:"test"};'}));
     await page.route('**/js/supabase.js',route=>route.fulfill({status:200,contentType:'text/javascript',body:`
+      let status='registered';
+      const registration={"registration_id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","event_id":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","registration_status":"registered","registered_at":"2026-11-30T10:00:00Z","cancelled_at":null,"event_title":"Hapn Campus Hackathon","event_date":"2099-12-01","event_time":"10:00:00","event_end_date":null,"event_end_time":null,"event_venue":"Main Auditorium","event_poster_url":null,"event_category":"Technical"};
       window.CE=window.CE||{};
       window.CE.esc=function(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));};
       window.sb={auth:{getUser:async()=>({data:{user:{id:'11111111-1111-4111-8111-111111111111'}},error:null}),signOut:async()=>({})},
