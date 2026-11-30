@@ -233,14 +233,33 @@ begin
 end
 $test$;
 
+-- A request for a second college must remain invisible and unreviewable to the first College Admin.
+insert into auth.users(id,email,is_anonymous,email_confirmed_at,raw_user_meta_data)
+values ('20000000-0000-4000-8000-000000000005','secondstudent@gmail.com',false,now(),'{"full_name":"Second College Student"}');
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000005',false);
+select set_config('request.jwt.claims','{"aal":"aal1","is_anonymous":false}',false);
+update public.profiles set college_id='10000000-0000-4000-8000-000000000002'
+where user_id='20000000-0000-4000-8000-000000000005';
+select public.request_manual_college_verification('second@other-college.edu','Second college test request');
+
 -- Restore the valid live AAL2 admin session for the successful queue and review checks.
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',false);
 select set_config('request.jwt.claims','{"aal":"aal2","session_id":"40000000-0000-4000-8000-000000000001","is_anonymous":false}',false);
 
 do $test$
+declare v_other uuid; rejected boolean := false;
 begin
   if (select count(*) from public.get_college_verification_queue()) <> 1 then
-    raise exception 'College Admin did not receive the college-scoped verification queue';
+    raise exception 'College Admin received a request from another college';
   end if;
+  select id into v_other from public.college_verification_requests
+    where user_id='20000000-0000-4000-8000-000000000005';
+  begin
+    perform public.review_college_verification_request(v_other,true,'cross-college test');
+  exception when insufficient_privilege then
+    rejected := true;
+  end;
+  if not rejected then raise exception 'College Admin reviewed a request belonging to another college'; end if;
 end
 $test$;
 
@@ -312,7 +331,7 @@ begin
     raise exception 'College switch did not invalidate outstanding email token';
   end if;
   begin
-    perform public.complete_college_email_verification(repeat('b',64));
+    perform public.complete_college_email_verification(repeat('b',64),'20000000-0000-4000-8000-000000000003');
   exception when others then
     rejected := true;
   end;
