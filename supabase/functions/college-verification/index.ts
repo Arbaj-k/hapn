@@ -253,6 +253,7 @@ Deno.serve(async (req: Request) => {
       const tokenHash = await sha256(rawToken);
       const { data, error } = await service.rpc("complete_college_email_verification", {
         p_token_hash: tokenHash,
+        p_user_id: authData.user.id,
       });
       if (error || !data?.success) {
         return json({ error: "This verification link is invalid, expired, or already used. Request a new link." }, 400, origin);
