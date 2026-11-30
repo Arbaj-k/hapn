@@ -46,14 +46,22 @@ async function loadBase(){
 }
 async function loadAggregateAnalytics(){
  const since7=new Date(Date.now()-7*86400000).toISOString(),since30=new Date(Date.now()-30*86400000).toISOString();
- const [activeStudents,events7,events30]=await Promise.all([
+ const [activeStudents,events7,events30,attendance]=await Promise.all([
   sb.from('profiles').select('user_id',{count:'exact',head:true}).eq('role','student').eq('is_active',true),
   sb.from('events').select('id',{count:'exact',head:true}).gte('created_at',since7),
-  sb.from('events').select('id',{count:'exact',head:true}).gte('created_at',since30)
+  sb.from('events').select('id',{count:'exact',head:true}).gte('created_at',since30),
+  sb.rpc('super_admin_attendance_analytics')
  ]);
  const setCount=(id,result)=>$(id).textContent=result.error||!Number.isFinite(result.count)?'—':String(result.count);
  setCount('a-students-active',activeStudents);setCount('a-events-7d',events7);setCount('a-events-30d',events30);
- const failures=[activeStudents,events7,events30].filter(x=>x.error||!Number.isFinite(x.count)).length;
+ const attendanceRow=Array.isArray(attendance.data)?attendance.data[0]:attendance.data;
+ const attendanceOk=!attendance.error&&attendanceRow;
+ $('a-attendance-registered').textContent=attendanceOk?String(attendanceRow.registered_count):'—';
+ $('a-attendance-checked').textContent=attendanceOk?String(attendanceRow.checked_in_count):'—';
+ $('a-attendance-pending').textContent=attendanceOk?String(attendanceRow.pending_count):'—';
+ $('a-attendance-rate').textContent=attendanceOk?String(attendanceRow.attendance_rate)+'%':'—';
+ $('a-attendance-events').textContent=attendanceOk?String(attendanceRow.events_with_attendance):'—';
+ const failures=[activeStudents,events7,events30].filter(x=>x.error||!Number.isFinite(x.count)).length+(attendanceOk?0:1);
  $('analytics-status').textContent=(failures?failures+' aggregate metric(s) unavailable. ':'')+'Updated '+new Date().toLocaleString()+'. Counts use database aggregates only; no student rows are loaded.';
 }
 function table(headers,rows){return '<table class="data-table"><thead><tr>'+headers.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table>';}
