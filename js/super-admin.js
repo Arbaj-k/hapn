@@ -46,11 +46,12 @@ async function loadBase(){
 }
 async function loadAggregateAnalytics(){
  const since7=new Date(Date.now()-7*86400000).toISOString(),since30=new Date(Date.now()-30*86400000).toISOString();
- const [activeStudents,events7,events30,attendance]=await Promise.all([
+ const [activeStudents,events7,events30,attendance,attendanceByCollege]=await Promise.all([
   sb.from('profiles').select('user_id',{count:'exact',head:true}).eq('role','student').eq('is_active',true),
   sb.from('events').select('id',{count:'exact',head:true}).gte('created_at',since7),
   sb.from('events').select('id',{count:'exact',head:true}).gte('created_at',since30),
-  sb.rpc('super_admin_attendance_analytics')
+  sb.rpc('super_admin_attendance_analytics'),
+  sb.rpc('super_admin_attendance_by_college')
  ]);
  const setCount=(id,result)=>$(id).textContent=result.error||!Number.isFinite(result.count)?'—':String(result.count);
  setCount('a-students-active',activeStudents);setCount('a-events-7d',events7);setCount('a-events-30d',events30);
@@ -61,7 +62,16 @@ async function loadAggregateAnalytics(){
  $('a-attendance-pending').textContent=attendanceOk?String(attendanceRow.pending_count):'—';
  $('a-attendance-rate').textContent=attendanceOk?String(attendanceRow.attendance_rate)+'%':'—';
  $('a-attendance-events').textContent=attendanceOk?String(attendanceRow.events_with_attendance):'—';
- const failures=[activeStudents,events7,events30].filter(x=>x.error||!Number.isFinite(x.count)).length+(attendanceOk?0:1);
+ const collegeAttendanceRows=Array.isArray(attendanceByCollege.data)?attendanceByCollege.data:[];
+ $('college-attendance-analytics').innerHTML=attendanceByCollege.error
+  ? '<div class="empty">Attendance by college is unavailable.</div>'
+  : (collegeAttendanceRows.length
+    ? table(['COLLEGE','EVENTS','REGISTERED','CHECKED IN','PENDING','RATE'],collegeAttendanceRows.map(row=>[
+      esc(row.college_name||'Unassigned'),String(row.events_with_registrations),String(row.registered_count),
+      String(row.checked_in_count),String(row.pending_count),String(row.attendance_rate)+'%'
+    ]))
+    : '<div class="empty">No active Hapn event registrations yet.</div>');
+ const failures=[activeStudents,events7,events30].filter(x=>x.error||!Number.isFinite(x.count)).length+(attendanceOk?0:1)+(attendanceByCollege.error?1:0);
  $('analytics-status').textContent=(failures?failures+' aggregate metric(s) unavailable. ':'')+'Updated '+new Date().toLocaleString()+'. Counts use database aggregates only; no student rows are loaded.';
 }
 function table(headers,rows){return '<table class="data-table"><thead><tr>'+headers.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table>';}
