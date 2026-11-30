@@ -49,6 +49,12 @@ Deno.serve(async (req: Request) => {
     }
 
     const adminClient = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    const sessionId = String(claimsData?.claims?.session_id || "");
+    const { data: liveSession, error: liveSessionError } = await adminClient.rpc("is_live_auth_session", {
+      p_user_id: authData.user.id, p_session_id: sessionId,
+    });
+    if (liveSessionError) return fail("admin_session_validation_failed");
+    if (liveSession !== true) return json({ error: "Administrator session is no longer active. Sign in again." }, 401);
     const { data: profile, error: profileError } = await adminClient.from("profiles")
       .select("role,is_active,college_id").eq("user_id", authData.user.id).maybeSingle();
     if (profileError) return fail("admin_authorization_lookup_failed");
