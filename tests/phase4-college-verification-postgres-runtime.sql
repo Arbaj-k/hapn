@@ -231,6 +231,9 @@ begin
 end
 $test$;
 
+-- Restore the valid live AAL2 admin session for the successful queue and review checks.
+select set_config('request.jwt.claims','{"aal":"aal2","session_id":"40000000-0000-4000-8000-000000000001","is_anonymous":false}',false);
+
 do $test$
 begin
   if (select count(*) from public.get_college_verification_queue()) <> 1 then
