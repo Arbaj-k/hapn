@@ -66,6 +66,8 @@ jobs:
         run: node tests/chat-match-queue-conversation-cascade.test.cjs
       - name: Run Phase 5 anonymous chat block checks
         run: node tests/phase5-chat-block-controls.test.cjs
+      - name: Run Phase 6 Super Admin dashboard checks
+        run: node tests/phase6-super-admin-dashboard.test.cjs
 
   postgres-mfa-runtime:
     runs-on: ubuntu-latest
