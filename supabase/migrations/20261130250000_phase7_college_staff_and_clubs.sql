@@ -345,11 +345,10 @@ begin
   if v_uid is null then
     raise exception 'Authentication required' using errcode = '42501';
   end if;
-  if coalesce(auth.jwt()->>'email_confirmed_at','') = '' then
-    raise exception 'Verified email required' using errcode = '42501';
-  end if;
-  v_email := lower(trim(coalesce(auth.jwt()->>'email','')));
-  if v_email = '' then
+  select lower(trim(u.email)) into v_email
+  from auth.users u
+  where u.id = v_uid and u.email_confirmed_at is not null;
+  if v_email is null or v_email = '' then
     raise exception 'Verified email required' using errcode = '42501';
   end if;
   if p_token_hash is null or p_token_hash !~ '^[a-f0-9]{64}$' then
