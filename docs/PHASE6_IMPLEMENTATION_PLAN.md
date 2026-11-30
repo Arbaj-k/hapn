@@ -1,8 +1,8 @@
 # Phase 6 — Super Admin Control Centre
 
-Status: implementation in progress on `phase6-super-admin-control-centre`. Draft PR: #165.
+Status: implementation and required CI complete; awaiting review/approval in draft PR #165. Production activation is not performed.
 
-Implementation includes Audit History, Security Centre, System Health, guarded maintenance-mode configuration, actor-attributed Super Admin API audit writes, event/invitation audit triggers, AAL2/live-session restrictions on audit and feature-flag access, accessible admin reassignment, typed deletion confirmation, privacy-safe aggregate metrics, and expanded dependency probes. The implementation code at `c18eeb2d267e38c796ba4524d938b01257e70f54` passed all required CI jobs: browser runtime, Supabase Auth MFA runtime, PostgreSQL MFA runtime, smoke tests, and Edge Function typecheck. The latest documentation-only follow-up does not change tested application code. This remains a draft for review and is not production-activated.
+Implementation includes Audit History, Security Centre, System Health, guarded maintenance-mode configuration, actor-attributed Super Admin API audit writes, event/invitation audit triggers, AAL2/live-session restrictions on audit and feature-flag access, accessible admin reassignment, typed deletion confirmation, privacy-safe aggregate metrics, and expanded dependency probes. The implementation code at `c18eeb2d267e38c796ba4524d938b01257e70f54` passed all required CI jobs: browser runtime, Supabase Auth MFA runtime, PostgreSQL MFA runtime, smoke tests, and Edge Function typecheck. The latest documentation-only follow-up does not change tested application code. The draft PR is ready for review. It has not been merged or production-activated.
 Production database, Edge Functions, Cloudflare, secrets, and live settings are not changed by this phase branch.
 
 ## Goal
