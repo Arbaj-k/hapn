@@ -54,7 +54,7 @@ const server=http.createServer((req,res)=>{
     const errors=[];page.on('pageerror',error=>errors.push(error.message));
     await page.goto('http://127.0.0.1:'+server.address().port+'/admin/add-event.html?id=aaaaaaaa-0000-4000-8000-000000000001',{waitUntil:'networkidle'});
     await page.getByText('Attendance is open').waitFor();
-    await page.locator('#attendance-qr-token').getByText('aaaaaaaa').waitFor().catch(()=>{});
+    assert.equal(await page.locator('#attendance-qr-token').textContent(),'a'.repeat(64));
     assert.equal(await page.locator('#attendance-qr-wrap').isVisible(),true);
     assert.equal(await page.locator('#attendance-summary').innerText(),'1 checked in · 1 not yet checked in · 2 active registrations · 50% attendance');
     await page.getByRole('button',{name:'Close attendance'}).click();
