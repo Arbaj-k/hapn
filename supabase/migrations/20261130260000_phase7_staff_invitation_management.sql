@@ -45,8 +45,10 @@ begin
       where college_id=v_college and created_at > now()-interval '1 hour') >= 10 then
     raise exception 'Staff invitation rate limit reached' using errcode = 'P0001';
   end if;
+  -- The pending-email uniqueness rule is global across colleges, so expire
+  -- stale invitations for this email globally before issuing a replacement.
   update public.college_staff_invitations set status='expired'
-    where college_id=v_college and lower(email)=v_email and status='pending' and expires_at<=now();
+    where lower(email)=v_email and status='pending' and expires_at<=now();
   insert into public.college_staff_invitations(email,college_id,permissions,token_hash,invited_by,expires_at)
   values(v_email,v_college,array['clubs_manage']::text[],p_token_hash,auth.uid(),now()+interval '7 days')
   returning id into v_id;
