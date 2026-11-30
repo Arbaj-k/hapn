@@ -19,8 +19,8 @@ where p.role in ('college_admin','super_admin') and p.is_active is true;
 
 select
   'phase4_student_gate' as check_name,
-  count(*) filter (where role='student' and is_active is true and college_email_verified is true) as active_verified_students,
-  count(*) filter (where role='student' and is_active is true and college_email_verified is not true) as active_unverified_students
+  count(*) filter (where role='student' and is_active is true and coalesce((pg_catalog.to_jsonb(profiles)->>'college_email_verified')::boolean,false)) as active_verified_students,
+  count(*) filter (where role='student' and is_active is true and not coalesce((pg_catalog.to_jsonb(profiles)->>'college_email_verified')::boolean,false)) as active_unverified_students
 from public.profiles;
 
 -- 2. Phase 7 schema, RPC and permission allowlist.
@@ -59,7 +59,7 @@ select
   conname,
   pg_catalog.pg_get_constraintdef(oid) as constraint_definition
 from pg_catalog.pg_constraint
-where conrelid='public.college_staff'::regclass
+where conrelid=to_regclass('public.college_staff')
   and conname='college_staff_permissions_allowlist';
 
 -- 3. Phase 8 registration schema and RPCs.
