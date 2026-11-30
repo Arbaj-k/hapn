@@ -80,7 +80,7 @@ async function run() {
     await traversal.locator('#mfa-code').fill('123456');
     await traversal.locator('#mfa-form button[type=submit]').click();
     await traversal.waitForURL('**/admin/dashboard.html');
-    assert.match(traversal.url(), /\\/admin\\/dashboard\\.html$/);
+    assert.match(traversal.url(), /\/admin\/dashboard\.html$/);
     await traversal.close();
 
     // A profile query error must not silently turn into legacy-admin access.
