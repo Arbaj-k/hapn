@@ -26,8 +26,34 @@ Deno.serve(async (req: Request) => {
   if (!ALLOWED_ORIGINS.has(origin)) return json({ error: "Origin not allowed" }, 403);
 
   try {
-    const contentLength = Number(req.headers.get("content-length") || 0);
-    if (contentLength > 16000) return json({ error: "Request is too large." }, 413);
+    // Enforce the body limit while reading the stream. Content-Length is optional
+    // and can be omitted by chunked requests, so it must never be the only guard.
+    const maxBodyBytes = 16000;
+    const reader = req.body?.getReader();
+    if (!reader) return json({ error: "Invalid request body." }, 400);
+    const chunks: Uint8Array[] = [];
+    let totalBytes = 0;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        totalBytes += value.byteLength;
+        if (totalBytes > maxBodyBytes) {
+          await reader.cancel();
+          return json({ error: "Request is too large." }, 413);
+        }
+        chunks.push(value);
+      }
+    } finally {
+      reader.releaseLock();
+    }
+    const bodyBytes = new Uint8Array(totalBytes);
+    let bodyOffset = 0;
+    for (const chunk of chunks) {
+      bodyBytes.set(chunk, bodyOffset);
+      bodyOffset += chunk.byteLength;
+    }
+
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -39,7 +65,7 @@ Deno.serve(async (req: Request) => {
 
     let body: Record<string, unknown>;
     try {
-      const parsed = await req.json();
+      const parsed: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bodyBytes));
       if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return json({ error: "Invalid request body." }, 400);
       body = parsed as Record<string, unknown>;
     } catch { return json({ error: "Invalid request body." }, 400); }
