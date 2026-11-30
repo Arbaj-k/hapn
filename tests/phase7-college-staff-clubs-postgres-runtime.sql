@@ -1,0 +1,147 @@
+\set ON_ERROR_STOP on
+
+do $roles$ begin
+  if not exists (select 1 from pg_roles where rolname='anon') then create role anon nologin; end if;
+  if not exists (select 1 from pg_roles where rolname='authenticated') then create role authenticated nologin; end if;
+  if not exists (select 1 from pg_roles where rolname='service_role') then create role service_role nologin bypassrls; end if;
+end $roles$;
+
+create schema auth;
+create table auth.users (id uuid primary key, email text unique);
+create table auth.sessions (id uuid primary key, user_id uuid not null);
+insert into auth.users values
+ ('11111111-1111-4111-8111-111111111111','admin-a@college.test'),
+ ('22222222-2222-4222-8222-222222222222','admin-b@college.test'),
+ ('33333333-3333-4333-8333-333333333333','student-a@college.test'),
+ ('44444444-4444-4444-8444-444444444444','student-b@college.test');
+insert into auth.sessions values
+ ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','11111111-1111-4111-8111-111111111111'),
+ ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','22222222-2222-4222-8222-222222222222');
+
+create function auth.uid() returns uuid language sql stable as $$
+ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid
+$$;
+create function auth.jwt() returns jsonb language sql stable as $$
+ select coalesce(nullif(current_setting('request.jwt.claims',true),'')::jsonb,'{}'::jsonb)
+$$;
+
+create table public.colleges (
+ id uuid primary key,
+ name text not null,
+ is_active boolean not null default true
+);
+insert into public.colleges values
+ ('aaaaaaaa-1111-4111-8111-111111111111','College A',true),
+ ('bbbbbbbb-2222-4222-8222-222222222222','College B',true);
+
+create table public.profiles (
+ user_id uuid primary key,
+ role text not null,
+ is_active boolean not null default true,
+ college_id uuid references public.colleges(id)
+);
+insert into public.profiles values
+ ('11111111-1111-4111-8111-111111111111','college_admin',true,'aaaaaaaa-1111-4111-8111-111111111111'),
+ ('22222222-2222-4222-8222-222222222222','college_admin',true,'bbbbbbbb-2222-4222-8222-222222222222'),
+ ('33333333-3333-4333-8333-333333333333','student',true,'aaaaaaaa-1111-4111-8111-111111111111'),
+ ('44444444-4444-4444-8444-444444444444','student',true,'bbbbbbbb-2222-4222-8222-222222222222');
+
+create function public.current_college_id() returns uuid
+language sql stable security definer set search_path=''
+as $$ select p.college_id from public.profiles p where p.user_id=auth.uid() and p.is_active is true $$;
+create function public.is_super_admin() returns boolean
+language sql stable security definer set search_path=''
+as $$ select exists(select 1 from public.profiles p where p.user_id=auth.uid() and p.role='super_admin' and p.is_active is true) $$;
+
+create table public.admin_audit_log (
+ id bigint generated always as identity primary key,
+ actor_user_id uuid,
+ action text not null,
+ target_table text not null,
+ target_id text,
+ before_data jsonb,
+ after_data jsonb,
+ created_at timestamptz not null default now()
+);
+
+\i supabase/migrations/20261130250000_phase7_college_staff_and_clubs.sql
+
+-- Anonymous discovery must expose approved clubs only.
+insert into public.clubs(college_id,name,slug,status,created_by) values
+ ('aaaaaaaa-1111-4111-8111-111111111111','Approved Public Club','approved-public','approved','11111111-1111-4111-8111-111111111111'),
+ ('aaaaaaaa-1111-4111-8111-111111111111','Pending Private Club','pending-private','pending','11111111-1111-4111-8111-111111111111'),
+ ('bbbbbbbb-2222-4222-8222-222222222222','College B Club','college-b-club','approved','22222222-2222-4222-8222-222222222222');
+
+set role anon;
+do $$ begin
+ if (select count(*) from public.clubs) <> 2 then raise exception 'FAIL: anonymous approved-only discovery'; end if;
+ if exists(select 1 from public.clubs where status <> 'approved') then raise exception 'FAIL: anonymous can read pending club'; end if;
+end $$;
+reset role;
+
+-- College A admin can create only in College A and cannot spoof creator or reassign tenant.
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
+select set_config('request.jwt.claims','{"sub":"11111111-1111-4111-8111-111111111111","aal":"aal2","session_id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"}',false);
+set role authenticated;
+insert into public.clubs(college_id,name,slug,status,created_by)
+values ('aaaaaaaa-1111-4111-8111-111111111111','Admin A Club','admin-a-club','pending','11111111-1111-4111-8111-111111111111');
+
+do $$ begin
+ begin
+  insert into public.clubs(college_id,name,slug,created_by)
+  values ('bbbbbbbb-2222-4222-8222-222222222222','Cross Tenant','cross-tenant','11111111-1111-4111-8111-111111111111');
+  raise exception 'FAIL: cross-college club insert accepted';
+ exception when insufficient_privilege then null;
+ end;
+ begin
+  insert into public.clubs(college_id,name,slug,created_by)
+  values ('aaaaaaaa-1111-4111-8111-111111111111','Spoofed Creator','spoofed-creator','22222222-2222-4222-8222-222222222222');
+  raise exception 'FAIL: spoofed club creator accepted';
+ exception when insufficient_privilege then null;
+ end;
+ begin
+  update public.clubs set college_id='bbbbbbbb-2222-4222-8222-222222222222'
+  where slug='admin-a-club';
+  raise exception 'FAIL: club college reassignment accepted';
+ exception when insufficient_privilege then null;
+ end;
+end $$;
+
+-- A student can request membership only in an approved club in their own college.
+reset role;
+select set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333',false);
+select set_config('request.jwt.claims','{"sub":"33333333-3333-4333-8333-333333333333","aal":"aal1"}',false);
+set role authenticated;
+insert into public.club_memberships(club_id,user_id)
+select id,'33333333-3333-4333-8333-333333333333' from public.clubs where slug='approved-public';
+
+do $$ begin
+ begin
+  insert into public.club_memberships(club_id,user_id)
+  select id,'33333333-3333-4333-8333-333333333333' from public.clubs where slug='college-b-club';
+  raise exception 'FAIL: cross-college membership request accepted';
+ exception when insufficient_privilege then null;
+ end;
+ if (select count(*) from public.club_memberships) <> 1 then raise exception 'FAIL: student can see another college membership'; end if;
+end $$;
+
+-- Only College A admin can review and assign a club role.
+reset role;
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
+select set_config('request.jwt.claims','{"sub":"11111111-1111-4111-8111-111111111111","aal":"aal2","session_id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"}',false);
+set role authenticated;
+update public.club_memberships set status='active',club_role='officer';
+do $$ begin
+ if not exists(select 1 from public.club_memberships where status='active' and club_role='officer') then
+  raise exception 'FAIL: College Admin could not approve membership and assign role';
+ end if;
+ if not exists(select 1 from public.admin_audit_log where target_table='club_memberships' and action='club_memberships.update') then
+  raise exception 'FAIL: membership update audit missing';
+ end if;
+ if has_table_privilege('authenticated','public.college_staff','SELECT') then
+  raise exception 'FAIL: direct staff membership table access unexpectedly granted';
+ end if;
+end $$;
+reset role;
+
+\echo 'PASS: Phase 7 Clubs RLS, tenant isolation, membership lifecycle and audit runtime checks'
