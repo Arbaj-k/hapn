@@ -266,8 +266,19 @@
       }
       currentCollegeId = staffContext.college_id;
       $('staff-management').hidden = true;
+      const email = $('admin-email'); if (email) email.textContent = currentUser.email || '';
+      document.querySelectorAll('.brand, .back-link, a[href="dashboard.html"]').forEach((link) => { link.href = '../index.html'; });
       const logout = $('logout-btn');
-      if (logout) logout.addEventListener('click', async () => { await sb.auth.signOut(); location.replace('../index.html'); });
+      const signOutStaff = async () => { await sb.auth.signOut(); location.replace('../index.html'); };
+      if (logout) logout.addEventListener('click', signOutStaff);
+      let idleTimer = null;
+      const refreshIdleTimer = () => {
+        if (idleTimer) clearTimeout(idleTimer);
+        idleTimer = setTimeout(signOutStaff, 15 * 60 * 1000);
+      };
+      ['pointerdown','keydown','scroll','touchstart'].forEach((eventName) => document.addEventListener(eventName, refreshIdleTimer, { passive: true }));
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshIdleTimer(); });
+      refreshIdleTimer();
     }
 
     $('gate').hidden = true; $('admin-content').hidden = false;
