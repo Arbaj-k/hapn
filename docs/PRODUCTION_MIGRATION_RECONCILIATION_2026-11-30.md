@@ -200,22 +200,15 @@ Only after every file and every hosted history row has one of these outcomes sho
 
 1. Recover the original SQL for the 43 production history rows that have no exact current filename, using repository history/backups where available. The current production migration ledger stores version/name metadata, not the original SQL body.
 2. Compare exact SQL definitions for all candidate aliases in section 2; inspect every affected policy, grant, trigger, index and constraint.
-3. Prepare one reviewed forward-only migration for the confirmed chat privilege/report-retention gaps. It must:
-   - add private/public report evidence snapshots and nullable message references;
-   - use `ON DELETE SET NULL` for reporter/message references while retaining report evidence;
-   - snapshot only reported messages before deletion;
-   - revoke browser-role TRUNCATE/DELETE and constrain message/report UPDATE privileges;
-   - protect chat matchmaking queue TRUNCATE and add the conversation FK after previewing stale queue rows;
-   - harden the new moderation audit against account-deletion FK updates and TRUNCATE;
-   - preserve the no-global-raw-chat-access policy model.
-4. Completed in draft PR #172: forward-port the missing event-submission rate limiter and add the Phase 3 AAL2/live-session review guard. CI passed 5/5; keep it unmerged/unapplied until the Phase 3 dependency order is reviewed.
-5. Revoke browser-role TRUNCATE from existing and future public tables. Implemented in draft PR #173; all 5 CI jobs passed. Keep it unmerged/unapplied until review.
-5a. Revoke browser REFERENCES/TRIGGER privileges from existing and future postgres-owned public tables. Implemented in draft PR #174; all 5 CI jobs passed. Keep it unmerged/unapplied until review.
-6. Remove unused anon DML grants where no anon RLS policy exists. Implemented in draft PR #175; all five CI jobs passed.
-7. Restrict direct EXECUTE on internal cleanup/trigger helpers and future postgres-owned functions. Implemented in draft PR #176; first runtime attempt exposed PostgreSQL's global PUBLIC function default, and the migration/test were corrected to revoke both global PUBLIC and schema-specific anon/authenticated defaults. Re-run CI on the latest head before considering it validated.
-8. Reconcile the older local migration files and duplicate production history row without altering production history until the complete evidence table is reviewed.
-9. Run the CLI migration inventory and `db push --dry-run` from a trusted local checkout linked to the exact Hapn project. Inspect the entire proposed list and stop if any unrelated or out-of-order migration appears.
-10. Only after a separate explicit production approval: take/verify backup readiness, apply the reviewed migrations in dependency order, then deploy required Edge Functions and verify live flows with test accounts.
+3. Chat report retention and privilege hardening is implemented in draft PR #171. It preserves report evidence across reporter/message deletion, removes unsafe browser mutation privileges, and adds a guarded matchmaking queue FK. All five CI jobs passed; keep it unmerged/unapplied until review.
+4. Event-submission rate limiting and the Phase 3 AAL2/live-session review guard are implemented in draft PR #172. All five CI jobs passed; keep it unmerged/unapplied until the Phase 3 dependency order is reviewed.
+5. Revoke browser-role TRUNCATE from existing and future public tables. Implemented in draft PR #173; all five CI jobs passed.
+6. Revoke browser REFERENCES/TRIGGER privileges from existing and future postgres-owned public tables. Implemented in draft PR #174; all five CI jobs passed.
+7. Remove unused anon DML grants where no anon RLS policy exists. Implemented in draft PR #175; all five CI jobs passed.
+8. Restrict direct EXECUTE on internal cleanup/trigger helpers and future postgres-owned functions. Implemented in draft PR #176. The first runtime attempt exposed PostgreSQL's global PUBLIC function default; the migration and test were corrected to revoke both global PUBLIC and schema-specific anon/authenticated defaults. Re-run CI on the latest head before considering it validated.
+9. Reconcile the older local migration files and duplicate production history row without altering production history until the complete evidence table is reviewed.
+10. Run the CLI migration inventory and `db push --dry-run` from a trusted local checkout linked to the exact Hapn project. Inspect the entire proposed list and stop if any unrelated or out-of-order migration appears.
+11. Only after a separate explicit production approval: take/verify backup readiness, apply the reviewed migrations in dependency order, then deploy required Edge Functions and verify live flows with test accounts.
 
 ## 8. Read-only verification queries
 
