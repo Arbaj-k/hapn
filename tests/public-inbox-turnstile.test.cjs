@@ -19,6 +19,12 @@ assert.doesNotMatch(client, /rpc\(["']submit_hapn_inbox["']/,
   'Browser must not call the privileged inbox RPC directly');
 assert.match(edge, /Deno\.env\.get\(["']TURNSTILE_SECRET_KEY["']/);
 assert.match(edge, /challenges\.cloudflare\.com\/turnstile\/v0\/siteverify/);
+assert.match(edge, /maxBodyBytes = 16000/);
+assert.match(edge, /req\.body\?\.getReader\(\)/,
+  'Request body size must be enforced from the stream, even when Content-Length is absent');
+assert.doesNotMatch(edge, /Number\(req\.headers\.get\(["']content-length["']\)/,
+  'Content-Length must not be the sole request-size enforcement');
+assert.match(edge, /new TextDecoder\(["']utf-8["'], \{ fatal: true \}\)/);
 assert.match(edge, /verification\.success !== true/);
 assert.match(edge, /verification\.hostname/);
 assert.match(edge, /verification\.action !== "hapn_contact"/);
