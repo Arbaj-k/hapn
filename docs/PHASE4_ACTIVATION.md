@@ -8,6 +8,7 @@ This runbook is for a deliberate production activation after the Phase 3 migrati
 - Student profile fields and avatar upload.
 - Separate college-email verification; a personal Hapn login email does not grant campus verification.
 - Single-use, 30-minute email tokens with SHA-256 hashes stored in Postgres.
+- Atomic per-student email-token issuance with a three-per-hour limit, serialized against college switching and verification completion.
 - Manual College Admin review for colleges without an approved email-domain mapping.
 - College-scoped review queue and server-side live AAL2 checks.
 - College switching clears the previous badge, campus membership, private campus contact, pending manual request, and outstanding verification tokens. Automatically closed manual requests are recorded as `cancelled`, distinct from an actual admin `rejected` decision.
