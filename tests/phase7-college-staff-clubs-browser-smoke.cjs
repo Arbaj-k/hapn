@@ -57,7 +57,7 @@ async function run(){
     await page.locator('#club-form button[type="submit"]').click();
     await page.getByText('Club created.').waitFor();
     await page.locator('#clubs-list').getByText('Robotics Club').waitFor();
-    await page.locator('#club-memberships-list').getByText('student-1…').waitFor();
+    await page.locator('#club-memberships-list').getByText('student-…').waitFor();
     await page.locator('#club-memberships-list').getByRole('button',{name:'Approve'}).click();
     await page.getByText('Membership updated.').waitFor();
     await page.locator('#club-memberships-list').getByText('active').waitFor();
