@@ -23,6 +23,10 @@ jobs:
           node --check js/super-admin-login.js
           node --check js/auth.js
           node --check js/admin.js
+          node --check js/admin-clubs.js
+          node --check js/clubs.js
+          node --check js/admin-mfa.js
+          node --check js/accept-staff-invite.js
           node --check js/events.js
           node --check js/invite-accept.js
           node --check js/send-message.js
@@ -78,6 +82,8 @@ jobs:
         run: node tests/phase5-chat-retention-hardening.test.cjs
       - name: Run Phase 6 Super Admin dashboard checks
         run: node tests/phase6-super-admin-dashboard.test.cjs
+      - name: Run Phase 7 college staff and Clubs checks
+        run: node tests/phase7-college-staff-clubs.test.cjs
       - name: Run Campus Board identity forward-hardening checks
         run: node tests/campus-post-identity-forward-hardening.test.cjs
 
@@ -111,6 +117,8 @@ jobs:
           psql -h 127.0.0.1 -U postgres -d hapn_phase4_runtime -v ON_ERROR_STOP=1 -f tests/phase4-college-verification-postgres-runtime.sql
           createdb -h 127.0.0.1 -U postgres hapn_phase5_runtime
           psql -h 127.0.0.1 -U postgres -d hapn_phase5_runtime -v ON_ERROR_STOP=1 -f tests/phase5-chat-block-controls-postgres-runtime.sql
+          createdb -h 127.0.0.1 -U postgres hapn_phase7_runtime
+          psql -h 127.0.0.1 -U postgres -d hapn_phase7_runtime -v ON_ERROR_STOP=1 -f tests/phase7-college-staff-clubs-postgres-runtime.sql
           createdb -h 127.0.0.1 -U postgres hapn_event_submission_runtime
           psql -h 127.0.0.1 -U postgres -d hapn_event_submission_runtime -v ON_ERROR_STOP=1 -f tests/event-submission-rate-limit-postgres-runtime.sql
           createdb -h 127.0.0.1 -U postgres hapn_event_submission_mfa_runtime
@@ -189,6 +197,7 @@ jobs:
           deno check --no-lock supabase/functions/fcm-notifications/index.ts
           deno check --no-lock supabase/functions/submit-hapn-inbox/index.ts
           deno check --no-lock supabase/functions/college-verification/index.ts
+          deno check --no-lock supabase/functions/college-staff/index.ts
 
   admin-mfa-browser-runtime:
     # Playwright 1.58 currently supports Ubuntu 24.04 on GitHub-hosted runners.
@@ -209,5 +218,7 @@ jobs:
         run: node tests/phase4-student-browser-smoke.cjs
       - name: Exercise Phase 6 Super Admin control centre in Chromium
         run: node tests/phase6-super-admin-browser-smoke.cjs
+      - name: Exercise Phase 7 Clubs admin flows in Chromium
+        run: node tests/phase7-college-staff-clubs-browser-smoke.cjs
       - name: Exercise Anonchat header at desktop, tablet and mobile widths
         run: node tests/anonchat-responsive-browser-smoke.cjs
