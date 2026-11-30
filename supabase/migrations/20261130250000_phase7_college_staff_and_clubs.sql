@@ -94,6 +94,27 @@ $$;
 revoke all on function public.current_college_staff_has_permission(text) from public, anon;
 grant execute on function public.current_college_staff_has_permission(text) to authenticated;
 
+
+create or replace function public.current_college_staff_has_permission_for_college(
+  p_college_id uuid,
+  p_permission text
+)
+returns boolean
+language sql stable security definer
+set search_path = ''
+as $staff_scope$
+  select exists (
+    select 1 from public.college_staff s
+    join public.colleges c on c.id = s.college_id and c.is_active = true
+    where s.user_id = (select auth.uid())
+      and s.college_id = p_college_id
+      and s.status = 'active'
+      and p_permission = any(s.permissions)
+  );
+$staff_scope$;
+revoke all on function public.current_college_staff_has_permission_for_college(uuid,text) from public, anon;
+grant execute on function public.current_college_staff_has_permission_for_college(uuid,text) to authenticated;
+
 create or replace function public.require_live_college_admin_aal2()
 returns uuid
 language plpgsql security definer
@@ -152,11 +173,7 @@ drop policy if exists "Authorized college staff manage clubs" on public.clubs;
 create policy "Authorized college staff manage clubs"
   on public.clubs for all to authenticated
   using (
-    public.current_college_staff_has_permission('clubs_manage')
-    and college_id in (
-      select s.college_id from public.college_staff s
-      where s.user_id = (select auth.uid()) and s.status = 'active'
-    )
+    public.current_college_staff_has_permission_for_college(college_id, 'clubs_manage')
   )
   with check (
     public.current_college_staff_has_permission('clubs_manage')
@@ -181,11 +198,7 @@ create policy "Club admins read memberships"
     where c.id = club_id
       and (
         c.college_id = public.current_college_id()
-        or (public.current_college_staff_has_permission('clubs_manage')
-          and c.college_id in (
-            select s.college_id from public.college_staff s
-            where s.user_id = (select auth.uid()) and s.status = 'active'
-          ))
+        or (public.current_college_staff_has_permission_for_college(c.college_id, 'clubs_manage'))
       )
   ));
 drop policy if exists "Students request club membership" on public.club_memberships;
