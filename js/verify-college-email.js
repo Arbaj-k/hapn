@@ -1,7 +1,7 @@
 (async function(){
 'use strict';
 const el=document.getElementById('account-notice');
-const show=(message,kind)=>{el.textContent=message;el.className='account-notice show'+(kind?' '+kind);};
+const show=(message,kind)=>{el.textContent=message;el.className='account-notice show'+(kind?' '+kind:'');};
 const token=new URL(location.href).searchParams.get('token')||'';
 history.replaceState(null,document.title,location.pathname);
 if(!/^[0-9a-f]{64}$/.test(token)){show('This verification link is invalid. Request a new link from your Hapn profile.','error');return;}
