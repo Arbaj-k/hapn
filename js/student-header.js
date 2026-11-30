@@ -9,6 +9,8 @@ function addStyles(){
  document.head.appendChild(style);
 }
 async function init(){
+ if(window.__hapnStudentHeaderStarted)return;
+ window.__hapnStudentHeaderStarted=true;
  const header=document.querySelector('.site-header .header-inner, .header .header-inner, .hapn-global-bar, .sidebar .brand');
  if(!header||!sb?.auth)return;
  try{
