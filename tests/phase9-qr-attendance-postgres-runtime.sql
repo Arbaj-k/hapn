@@ -168,6 +168,10 @@ begin
   -- College Admin must have an active live AAL2 session scoped to this event's college.
   perform set_config('request.jwt.claim.sub','99999999-9999-4999-8999-999999999999',true);
   perform set_config('request.jwt.claims','{"sub":"99999999-9999-4999-8999-999999999999","aal":"aal2","session_id":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"}',true);
+  v_failed:=false;
+  begin perform public.open_event_attendance('aaaaaaaa-0000-4000-8000-000000000005');
+  exception when others then if sqlstate='22023' then v_failed:=true; else raise; end if; end;
+  if not v_failed then raise exception 'attendance session opened outside the event check-in window'; end if;
   v_session:=public.open_event_attendance('aaaaaaaa-0000-4000-8000-000000000001');
   v_same_session:=public.open_event_attendance('aaaaaaaa-0000-4000-8000-000000000001');
   if v_session is null or v_same_session<>v_session then raise exception 'attendance session was not idempotently opened'; end if;
