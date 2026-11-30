@@ -508,6 +508,70 @@ $function$;
 revoke all on function public.review_college_verification_request(uuid,boolean,text) from public, anon;
 grant execute on function public.review_college_verification_request(uuid,boolean,text) to authenticated;
 
+create or replace function public.get_my_college_verification_request()
+returns table(
+  request_id uuid,
+  college_id uuid,
+  college_name text,
+  college_email text,
+  status text,
+  student_note text,
+  admin_note text,
+  created_at timestamptz,
+  reviewed_at timestamptz
+)
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+begin
+  if auth.uid() is null then raise exception 'Sign in required' using errcode='42501'; end if;
+  return query
+  select r.id,r.college_id,c.name,r.college_email,r.status,r.student_note,r.admin_note,r.created_at,r.reviewed_at
+  from public.college_verification_requests r
+  join public.colleges c on c.id=r.college_id
+  where r.user_id=auth.uid()
+  order by r.created_at desc
+  limit 1;
+end
+$function$;
+revoke all on function public.get_my_college_verification_request() from public, anon;
+grant execute on function public.get_my_college_verification_request() to authenticated;
+
+create or replace function public.get_college_verification_queue()
+returns table(
+  request_id uuid,
+  student_id uuid,
+  student_name text,
+  college_id uuid,
+  college_name text,
+  college_email text,
+  student_note text,
+  created_at timestamptz
+)
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+begin
+  if auth.uid() is null
+     or not public.is_real_campus_user()
+     or not (public.is_super_admin() or public.is_college_admin()) then
+    raise exception 'Active College Admin or Super Admin access required' using errcode='42501';
+  end if;
+  return query
+  select r.id,r.user_id,p.full_name,r.college_id,c.name,r.college_email,r.student_note,r.created_at
+  from public.college_verification_requests r
+  join public.colleges c on c.id=r.college_id
+  left join public.profiles p on p.user_id=r.user_id
+  where r.status='pending'
+    and (public.is_super_admin() or r.college_id=public.current_college_id())
+  order by r.created_at asc;
+end
+$function$;
+revoke all on function public.get_college_verification_queue() from public, anon;
+grant execute on function public.get_college_verification_queue() to authenticated;
+
 -- Opaque, short-lived, single-use tokens for college-email ownership checks.
 create table if not exists public.college_verification_tokens (
   token_hash text primary key check (token_hash ~ '^[0-9a-f]{64}$'),
