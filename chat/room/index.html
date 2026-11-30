@@ -163,7 +163,7 @@ html:has(body.community-mode){height:auto;overflow-y:auto!important}body.communi
 <button class="room" data-room="help" aria-pressed="false"><span class="room-icon">🙋</span><span class="room-copy"><strong>Ask the Community</strong><small>Ask, post and advise</small></span></button>
 </div>
 <div class="chat-layout" id="chatLayout" hidden><section class="chat-card" aria-label="Selected chat room">
-<div class="chat-head"><div class="room-title"><button type="button" id="backToRooms" class="safety-link back-rooms">← Rooms</button><span class="room-icon" id="currentIcon">🏫</span><div><h2 id="roomTitle">Campus Lounge</h2><p id="roomDescription">Chat anonymously</p></div></div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end"><span class="status" aria-live="polite">Connecting…</span><button type="button" id="openCreatePost" class="community-plus" aria-label="Create post" aria-expanded="false" hidden>＋</button></div></div>
+<div class="chat-head"><div class="room-title"><button type="button" id="backToRooms" class="safety-link back-rooms">← Rooms</button><span class="room-icon" id="currentIcon">🏫</span><div><h2 id="roomTitle">Campus Lounge</h2><p id="roomDescription">Chat anonymously</p></div></div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end"><span class="status" aria-live="polite">Connecting…</span><button type="button" id="manageBlocks" class="safety-link" style="min-height:36px;padding:7px 10px;white-space:nowrap">Blocked users</button><button type="button" id="openCreatePost" class="community-plus" aria-label="Create post" aria-expanded="false" hidden>＋</button></div></div>
 <div class="campus-actions" id="campusActions" hidden><button type="button" id="startRandom">Start Chatting</button><button type="button" id="nextRandom" hidden>Next</button><button type="button" id="endRandom" hidden>End Chat</button></div>
 <div class="community-tools" id="communityTools" hidden><div class="community-composer-head"><strong>Create a post</strong><button type="button" id="closeCreatePost" aria-label="Close post composer">×</button></div><input id="postTitle" maxlength="140" placeholder="Title" aria-label="Post title"><textarea id="postBody" maxlength="2000" placeholder="What’s on your mind?" aria-label="Post body"></textarea><div class="post-actions"><span>Be kind. Don’t share private information.</span><button type="button" id="publishPost">Post</button></div></div><div class="community-list" id="communityList" hidden aria-live="polite"></div><div class="messages" id="messages" aria-live="polite"><div class="sample-note">Connecting to chat…</div></div>
 <div id="typingIndicator" class="typing-indicator" aria-live="polite" hidden><span class="typing-dots"><i></i><i></i><i></i></span><span id="typingText">Someone is typing…</span></div>
@@ -173,7 +173,17 @@ html:has(body.community-mode){height:auto;overflow-y:auto!important}body.communi
 </div>
 <div class="notice" id="connectionNotice" hidden>Be respectful. Keep personal details private.</div>
 </div></main>
-<footer class="footer"><div class="container footer-inner"><span>© 2026 Hapn · Know What’s Happening</span><nav class="footer-links" aria-label="Privacy and safety"><button class="footer-safety" id="manageBlocks" type="button">Blocked users</button><button class="footer-safety" id="safetyInfo" type="button">Privacy &amp; Safety</button><a href="/terms/">Terms</a><a href="/help/">Help</a></nav></div></footer>
+<dialog id="blockedUsersDialog" aria-labelledby="blockedUsersTitle" style="width:min(92vw,420px);max-height:80vh;border:1px solid #e5e7eb;border-radius:16px;padding:20px;box-shadow:0 20px 60px #0003">
+<div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><h2 id="blockedUsersTitle" style="margin:0;font-size:1.15rem">Blocked users</h2><button type="button" id="closeBlockedUsers" aria-label="Close blocked users" style="border:0;background:transparent;font-size:1.4rem;cursor:pointer">×</button></div>
+<p id="blockedUsersEmpty" hidden style="color:#64748b">You have not blocked anyone.</p><div id="blockedUsersList" style="display:grid;gap:10px;margin-top:14px"></div>
+</dialog>
+<style>
+#blockedUsersDialog::backdrop{background:rgba(15,23,42,.48)}
+#blockedUsersDialog .blocked-user-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #e5e7eb}
+#blockedUsersDialog .blocked-user-item button{border:1px solid #d1d5db;border-radius:9px;background:#fff;padding:7px 12px;cursor:pointer}
+#blockedUsersDialog .blocked-user-item button:disabled{opacity:.55;cursor:wait}
+</style>
+<footer class="footer"><div class="container footer-inner"><span>© 2026 Hapn · Know What’s Happening</span><nav class="footer-links" aria-label="Privacy and safety"><button class="footer-safety" id="safetyInfo" type="button">Privacy &amp; Safety</button><a href="/terms/">Terms</a><a href="/help/">Help</a></nav></div></footer>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script>
 <script src="/js/config.js"></script>
 <script src="/js/anonymous-chat-v3.js?v=27" defer></script>
