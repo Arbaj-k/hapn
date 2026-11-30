@@ -14,6 +14,8 @@ const adminHtml = fs.readFileSync(path.join(root, 'admin/dashboard.html'), 'utf8
 const clubsHtml = fs.readFileSync(path.join(root, 'admin/clubs.html'), 'utf8');
 const clubsJs = fs.readFileSync(path.join(root, 'js/admin-clubs.js'), 'utf8');
 const plan = fs.readFileSync(path.join(root, 'docs/PHASE7_IMPLEMENTATION_PLAN.md'), 'utf8');
+const studentClubsHtml = fs.readFileSync(path.join(root, 'clubs/index.html'), 'utf8');
+const studentClubsJs = fs.readFileSync(path.join(root, 'js/clubs.js'), 'utf8');
 
 for (const table of ['college_staff','college_staff_invitations','clubs','club_memberships']) {
   assert.match(migration, new RegExp('create table if not exists public\\.' + table + '\\b'));
@@ -61,10 +63,17 @@ assert.ok(acceptScript.includes("functions.invoke('college-staff'"));
 assert.match(clubsHtml, /College staff access/);
 assert.match(clubsJs, /list_college_staff_management/);
 assert.match(clubsJs, /current_college_staff_clubs_context/);
+assert.match(studentClubsHtml, /\/js\/clubs\.js/);
+assert.match(studentClubsHtml, /data-college-selector/);
+assert.match(studentClubsJs, /status','approved'/);
+assert.match(studentClubsJs, /role!=='student'/);
+assert.match(studentClubsJs, /from\('club_memberships'\)\.insert/);
+assert.match(studentClubsJs, /\/login\/\?next=/);
+assert.match(studentClubsJs, /profile\.college_id!==club\.college_id/);
 assert.match(mfaScript, /current_college_staff_clubs_context/);
 assert.match(mfaRuntime, /Delegated Clubs staff/);
 assert.match(runtime, /staff invitation not visible/);
 assert.match(runtime, /staff invitation could not be revoked/);
 assert.match(runtime, /College Admin could not suspend delegated staff/);
 assert.match(runtime, /College Admin could not reactivate suspended staff/);
-console.log('Phase 7 staff and Clubs schema security smoke checks passed.');
+console.log('Phase 7 staff, Clubs security and student discovery smoke checks passed.');
