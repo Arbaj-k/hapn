@@ -95,6 +95,24 @@ revoke all on function public.current_college_staff_has_permission(text) from pu
 grant execute on function public.current_college_staff_has_permission(text) to authenticated;
 
 
+
+create or replace function public.current_user_is_college_admin_for_college(p_college_id uuid)
+returns boolean
+language sql stable security definer
+set search_path = ''
+as $college_admin_scope$
+  select exists (
+    select 1 from public.profiles p
+    join public.colleges c on c.id = p.college_id and c.is_active = true
+    where p.user_id = (select auth.uid())
+      and p.college_id = p_college_id
+      and p.role = 'college_admin'
+      and p.is_active = true
+  );
+$college_admin_scope$;
+revoke all on function public.current_user_is_college_admin_for_college(uuid) from public, anon;
+grant execute on function public.current_user_is_college_admin_for_college(uuid) to authenticated;
+
 create or replace function public.current_college_staff_has_permission_for_college(
   p_college_id uuid,
   p_permission text
@@ -167,8 +185,8 @@ create policy "Super admins manage all clubs" on public.clubs for all to authent
 drop policy if exists "College admins manage their clubs" on public.clubs;
 create policy "College admins manage their clubs"
   on public.clubs for all to authenticated
-  using (college_id = public.current_college_id())
-  with check (college_id = public.current_college_id());
+  using (public.current_user_is_college_admin_for_college(college_id))
+  with check (public.current_user_is_college_admin_for_college(college_id));
 drop policy if exists "Authorized college staff manage clubs" on public.clubs;
 create policy "Authorized college staff manage clubs"
   on public.clubs for all to authenticated
@@ -193,7 +211,7 @@ create policy "Club admins read memberships"
     select 1 from public.clubs c
     where c.id = club_id
       and (
-        c.college_id = public.current_college_id()
+        public.current_user_is_college_admin_for_college(c.college_id)
         or (public.current_college_staff_has_permission_for_college(c.college_id, 'clubs_manage'))
       )
   ));
@@ -212,7 +230,7 @@ create policy "Club admins manage memberships"
   using (exists (
     select 1 from public.clubs c
     where c.id = club_id and (
-      c.college_id = public.current_college_id()
+      public.current_user_is_college_admin_for_college(c.college_id)
       or (public.current_college_staff_has_permission_for_college(c.college_id, 'clubs_manage'))
     )
   ))
