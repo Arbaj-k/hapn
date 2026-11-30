@@ -149,6 +149,26 @@ begin
 end
 $phase6_lifecycle_audit$;
 
+-- The audit table's RLS policy itself also requires AAL2 and a live session.
+select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', false);
+select set_config('request.jwt.claims', '{"sub":"11111111-1111-4111-8111-111111111111","aal":"aal1","session_id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"}', false);
+set role authenticated;
+do $phase6_audit_aal1$
+begin
+  begin
+    perform count(*) from public.admin_audit_log;
+    raise exception 'FAIL: AAL1 Super Admin read audit history';
+  exception when insufficient_privilege then
+    raise notice 'PASS: AAL1 audit-history read denied by RLS';
+  end;
+end
+$phase6_audit_aal1$;
+reset role;
+select set_config('request.jwt.claims', '{"sub":"11111111-1111-4111-8111-111111111111","aal":"aal2","session_id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"}', false);
+set role authenticated;
+select count(*) from public.admin_audit_log;
+reset role;
+
 select set_config('request.jwt.claim.sub', '22222222-2222-4222-8222-222222222222', false);
 select set_config('request.jwt.claims', '{"sub":"22222222-2222-4222-8222-222222222222","aal":"aal1","session_id":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"}', false);
 do $$
@@ -282,8 +302,12 @@ $phase6_aal1$;
 
 select set_config('request.jwt.claims', '{"sub":"11111111-1111-4111-8111-111111111111","aal":"aal2","session_id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"}', false);
 select public.set_platform_maintenance_mode(true);
+select public.set_college_feature_flag('phase6_test_flag',true,null,'test');
 do $phase6_success$
 begin
+  if not exists (select 1 from public.college_feature_flags where feature_key='phase6_test_flag' and enabled is true) then
+    raise exception 'FAIL: AAL2 feature-flag write did not persist';
+  end if;
   if public.get_platform_maintenance_mode() is not true then
     raise exception 'FAIL: maintenance mode did not persist';
   end if;
