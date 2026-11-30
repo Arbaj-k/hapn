@@ -68,4 +68,20 @@ create trigger require_admin_aal2_profiles
 before insert or update or delete on public.profiles
 for each row execute function public.require_admin_aal2_for_sensitive_writes();
 
+-- Event poster objects are also managed by admin sessions. Non-admin student
+-- submissions remain unaffected because the trigger only gates active admin roles.
+drop trigger if exists require_admin_aal2_event_posters_write on storage.objects;
+create trigger require_admin_aal2_event_posters_write
+before insert or update on storage.objects
+for each row
+when (new.bucket_id = 'event-posters')
+execute function public.require_admin_aal2_for_sensitive_writes();
+
+drop trigger if exists require_admin_aal2_event_posters_delete on storage.objects;
+create trigger require_admin_aal2_event_posters_delete
+before delete on storage.objects
+for each row
+when (old.bucket_id = 'event-posters')
+execute function public.require_admin_aal2_for_sensitive_writes();
+
 commit;
