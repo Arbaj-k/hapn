@@ -53,7 +53,8 @@ These are verification tasks, not assumptions. Do not mark them complete based o
 
 - [ ] From a trusted local checkout linked to the intended project, run supabase migration list and supabase db push --dry-run.
 - [ ] Compare the complete pending migration inventory against the reviewed PRs and migration dependencies. The Phase 3–9 migrations must not be pushed until their code is merged and the exact dry-run has been reviewed.
-- [ ] Confirm no duplicate, missing, out-of-order, destructive, or unexpected migration is proposed.
+- [ ] Reconcile legacy date-only migration filename collisions before any db push: versions 20261010, 20261020, 20261021, 20261114 and 20261119 each have multiple SQL files sharing the same 8-digit prefix. Do not rename, delete, or mark these as applied until the hosted migration history and actual schema are checked.
+- [ ] Confirm no duplicate, missing, out-of-order, destructive, or unexpected migration is proposed. The automated audit checks 14-digit migration versions for uniqueness and tracks the known legacy collisions separately.
 - [ ] Confirm a current backup and a tested restore procedure before any schema write.
 - [ ] After separately approved activation, run the database RLS/RPC checks with anonymous, student, College Admin, staff, and Super Admin test identities; verify cross-college denial and live-session/AAL2 enforcement.
 
