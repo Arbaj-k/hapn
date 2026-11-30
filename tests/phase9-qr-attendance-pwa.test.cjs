@@ -24,6 +24,8 @@ assert.match(migration,/event_id uuid not null references public\.events\(id\) o
 assert.match(migration,/Students read own event attendance/);
 assert.match(migration,/college_event_attendance_summary/);
 assert.match(migration,/super_admin_attendance_analytics/);
+const superAdminAnalytics=migration.split('create or replace function public.super_admin_attendance_analytics()')[1].split('create or replace function public.super_admin_attendance_by_college()')[0];
+assert.match(superAdminAnalytics,/count\\(distinct a\\.event_id\\)/,'events_with_attendance must count events with actual check-ins');
 assert.match(migration,/super_admin_attendance_by_college/);
 assert.match(read('js/super-admin.js'),/super_admin_attendance_by_college/);
 assert.match(read('admin/super-admin.html'),/college-attendance-analytics/);
