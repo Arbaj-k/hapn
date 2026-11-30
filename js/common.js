@@ -363,6 +363,68 @@
       el.src = CE.PLACEHOLDER;
     }
   }, true);
+  /* Firebase Cloud Messaging runs on a separate /fcm/ worker scope so it never
+     replaces or interferes with OneSignal's root-scoped service worker. */
+  async function registerHapnFcm(userId) {
+    if (!userId || !("serviceWorker" in navigator) || !("Notification" in window) ||
+        Notification.permission !== "granted") return false;
+    const firebaseConfig = {
+      apiKey: "AIzaSyCNb0PlfSKGmVFI8ddEPZ2zTMtOgo68V_E",
+      authDomain: "hapn-36557.firebaseapp.com",
+      projectId: "hapn-36557",
+      storageBucket: "hapn-36557.firebasestorage.app",
+      messagingSenderId: "361525231901",
+      appId: "1:361525231901:web:1a035182e1d2e0c6c721f4"
+    };
+    const loadScript = (src) => new Promise((resolve, reject) => {
+      const existing = document.querySelector('script[data-hapn-fcm-sdk="' + src + '"]');
+      if (existing) {
+        if (window.firebase && window.firebase.messaging) return resolve();
+        existing.addEventListener("load", resolve, { once: true });
+        existing.addEventListener("error", reject, { once: true });
+        return;
+      }
+      const script = document.createElement("script");
+      script.src = src;
+      script.async = true;
+      script.dataset.hapnFcmSdk = src;
+      script.onload = resolve;
+      script.onerror = reject;
+      document.head.appendChild(script);
+    });
+    try {
+      if (!window.firebase || typeof window.firebase.initializeApp !== "function") {
+        await loadScript("https://www.gstatic.com/firebasejs/13.4.0/firebase-app-compat.js");
+      }
+      const app = window.firebase.apps && window.firebase.apps.length
+        ? window.firebase.app()
+        : window.firebase.initializeApp(firebaseConfig);
+      if (!window.firebase.messaging) {
+        await loadScript("https://www.gstatic.com/firebasejs/13.4.0/firebase-messaging-compat.js");
+      }
+      const registration = await navigator.serviceWorker.register("/fcm/firebase-messaging-sw.js", { scope: "/fcm/" });
+      const messaging = window.firebase.messaging(app);
+      const token = await messaging.getToken({
+        vapidKey: "BFHxfZbzmissVI4KjSwZyOb84mNHBSTEsgBc9Rg5-5Gw47xt898DcvEGyHCFjFWQfHsZAhRsBa4bqAx0vJltv0Q",
+        serviceWorkerRegistration: registration
+      });
+      if (!token) throw new Error("Firebase did not return a device token");
+      if (!window.sb || !window.sb.functions) throw new Error("Hapn account service is unavailable");
+      const result = await window.sb.functions.invoke("fcm-notifications", {
+        body: { action: "register", token: token, deviceLabel: navigator.userAgent.slice(0, 80) }
+      });
+      if (result.error || result.data && !result.data.success) {
+        throw result.error || new Error("FCM token registration failed");
+      }
+      window.HapnFcmMessaging = messaging;
+      console.info("Hapn Firebase push device registered.");
+      return true;
+    } catch (error) {
+      console.warn("Hapn Firebase push registration failed.", error && error.message ? error.message : "unknown");
+      return false;
+    }
+  }
+
   /* ---------- OneSignal web push + lightweight Hapn popup ---------- */
   function initHapnNotifications() {
     if (location.pathname.startsWith('/admin/')) return;
@@ -462,6 +524,13 @@
           throw new Error('Browser permission was granted, but Hapn could not register this device. Check that notifications are allowed for hapn.info and try again.');
         }
 
+        // Keep OneSignal active while also registering this signed-in device with FCM.
+        // The Firebase worker has its own /fcm/ scope and does not replace OneSignal's root worker.
+        if (window.sb && window.sb.auth) {
+          const current = await window.sb.auth.getSession();
+          const currentUser = current && current.data && current.data.session && current.data.session.user;
+          if (currentUser && currentUser.id) await registerHapnFcm(currentUser.id);
+        }
         CE.toast('Hapn notifications enabled on this device!', 'success');
         closePopup();
       } catch (error) {
