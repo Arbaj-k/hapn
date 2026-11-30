@@ -155,7 +155,7 @@
   // existing navigation or admin portal.
   if (!location.pathname.startsWith('/admin/')) {
     const studentHeaderScript = document.createElement('script');
-    studentHeaderScript.src = ROOT + 'js/student-header.js?v=20261130phase4';
+    studentHeaderScript.src = ROOT + 'js/student-header.js?v=20261201profilescompat1';
     studentHeaderScript.defer = true;
     document.head.appendChild(studentHeaderScript);
 
