@@ -31,7 +31,8 @@ begin
     and d.domain=lower(pg_catalog.split_part(p_college_email,'@',2)) and d.is_active=true
   where u.id=p_user_id and u.email_confirmed_at is not null
     and coalesce(u.is_anonymous,false)=false
-    and p.role='student' and p.is_active=true and p.college_id=p_college_id
+    and p.role='student' and p.is_active=true and p.college_email_verified is not true
+    and p.college_id=p_college_id
   for update of p;
   if not found then
     raise exception 'Active student, selected college, and approved email domain are required'
