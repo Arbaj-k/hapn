@@ -117,7 +117,10 @@ Deno.serve(async (req: Request) => {
         if (acceptErr) return fail("invitation_accept_failed");
         return json({ error: "This invitation has already been used or is no longer pending." }, 409);
       }
-      return json({ ok: true, message: "College Admin account activated." });
+      const auditOk = await writeAdminAudit("admin_invitations.accepted", "admin_invitations", invitation.id,
+        { college_id: invitation.college_id, status: "pending", expires_at: invitation.expires_at },
+        { college_id: invitation.college_id, status: "accepted", expires_at: invitation.expires_at });
+      return json({ ok: true, message: auditOk ? "College Admin account activated." : "College Admin account activated, but audit logging failed. Do not repeat the activation.", audit_warning: !auditOk });
     }
 
     const { data: profile, error: profileErr } = await admin.from("profiles").select("role,is_active").eq("user_id", userData.user.id).maybeSingle();
@@ -137,14 +140,14 @@ Deno.serve(async (req: Request) => {
       const { data: existing, error: existingErr } = await admin.from("profiles").select("user_id").eq("email", email).maybeSingle();
       if (existingErr) return fail("existing_admin_lookup_failed");
       if (existing) return json({ error: "This email already has an account. Reassign or deactivate the existing admin instead." }, 409);
-      const { data: invitation, error: createErr } = await admin.from("admin_invitations").insert({ email, college_id: collegeId, invited_by: userData.user.id, status: "pending", expires_at: new Date(Date.now() + 7 * 86400000).toISOString() }).select("id").single();
+      const { data: invitation, error: createErr } = await admin.from("admin_invitations").insert({ email, college_id: collegeId, invited_by: userData.user.id, status: "pending", expires_at: new Date(Date.now() + 7 * 86400000).toISOString() }).select("id,expires_at").single();
       if (createErr) return fail("invitation_create_failed");
       const redirectTo = Deno.env.get("ADMIN_INVITE_REDIRECT") ?? "https://hapn.info/admin/accept-invite.html";
       if (!redirectTo.startsWith("https://hapn.info/")) { await admin.from("admin_invitations").delete().eq("id", invitation.id); return fail("invalid_invite_redirect_configuration"); }
       const { data: invited, error: sendErr } = await admin.auth.admin.inviteUserByEmail(email, { redirectTo, data: { full_name: fullName, college_id: collegeId, invitation_id: invitation.id } });
       if (sendErr) { await admin.from("admin_invitations").delete().eq("id", invitation.id); return fail("auth_invitation_send_failed"); }
       const auditOk = await writeAdminAudit("admin_invitations.invite_sent", "admin_invitations", invitation.id, null, {
-        college_id: collegeId, status: "pending", expires_at: new Date(Date.now() + 7 * 86400000).toISOString(),
+        college_id: collegeId, status: "pending", expires_at: invitation.expires_at,
       });
       return json({ ok: true, message: auditOk ? "Invitation sent" : "Invitation sent, but audit logging failed. Do not repeat the invitation.", user_id: invited.user?.id, audit_warning: !auditOk });
     }
