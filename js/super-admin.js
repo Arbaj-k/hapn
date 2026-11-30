@@ -1,7 +1,7 @@
 (function(){
 'use strict';
 const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let user=null, colleges=[], admins=[], invitations=[], events=[], collegeDomains=[], auditRows=[], currentView='overview', adminTab='admins';
+let user=null, colleges=[], admins=[], invitations=[], events=[], collegeDomains=[], auditRows=[], studentCount=null, currentView='overview', adminTab='admins';
 const titles={overview:'Overview',colleges:'Colleges',admins:'College Admins',events:'All Events',analytics:'Analytics',audit:'Audit History',security:'Security Centre',system:'System Health',settings:'Settings'};
 function note(t,ok=false){$('notice').hidden=false;$('notice').className='notice'+(ok?' success':'');$('notice').textContent=t;}
 function clearNote(){$('notice').hidden=true;}
@@ -23,13 +23,18 @@ async function fetchAll(table,columns,orderBy,ascending,filter){
  return rows;
 }
 async function loadBase(){
- const [c,a,e,d]=await Promise.all([
+ const [c,a,e,d,students]=await Promise.all([
  fetchAll('colleges','*','name',true),
  fetchAll('profiles','user_id,email,full_name,college_id,is_active,created_at','created_at',false,q=>q.eq('role','college_admin')),
  fetchAll('events','id,title,date,end_date,is_published,college_id,created_at','created_at',false),
- fetchAll('college_email_domains','id,college_id,domain,is_active,created_at','domain',true)
+ fetchAll('college_email_domains','id,college_id,domain,is_active,created_at','domain',true),
+ sb.from('profiles').select('user_id',{count:'exact',head:true}).eq('role','student')
  ]);
+ if(students.error)throw students.error;
+ studentCount=Number.isFinite(students.count)?students.count:null;
  colleges=c;admins=a;events=e;collegeDomains=d;
+ $('metric-students').textContent=studentCount===null?'—':studentCount;
+ $('a-students').textContent=studentCount===null?'—':studentCount;
  $('metric-colleges').textContent=colleges.length;$('metric-admins').textContent=admins.filter(x=>x.is_active).length;$('metric-events').textContent=events.length;$('metric-published').textContent=events.filter(x=>x.is_published).length;
  $('a-colleges').textContent=colleges.length;$('a-admins').textContent=admins.filter(x=>x.is_active).length;$('a-events').textContent=events.length;$('a-published').textContent=events.filter(x=>x.is_published).length;
  const collegeName=id=>colleges.find(c=>c.id===id)?.name||'Unassigned';
