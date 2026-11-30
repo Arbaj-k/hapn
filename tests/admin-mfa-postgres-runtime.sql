@@ -38,15 +38,15 @@ create table storage.objects (
 
 insert into public.profiles(user_id, role, is_active)
 values ('11111111-1111-4111-8111-111111111111', 'super_admin', true),
-       ('22222222-2222-4222-8222-222222222222', 'college_admin', true);
+       ('22222222-2222-4222-8222-222222222222', 'college_admin', false);
 insert into public.admins(user_id, role)
 values ('33333333-3333-4333-8333-333333333333', 'admin');
 
 \i supabase/migrations/20261130000200_phase3_admin_mfa_enforcement.sql
 
 -- Active Super Admin: AAL1 must be rejected.
-select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
-select set_config('request.jwt.claims', '{"sub":"11111111-1111-4111-8111-111111111111","aal":"aal1"}', true);
+select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', false);
+select set_config('request.jwt.claims', '{"sub":"11111111-1111-4111-8111-111111111111","aal":"aal1"}', false);
 do $$
 begin
   begin
@@ -58,12 +58,12 @@ begin
 end $$;
 
 -- Active Super Admin: AAL2 must be accepted.
-select set_config('request.jwt.claims', '{"sub":"11111111-1111-4111-8111-111111111111","aal":"aal2"}', true);
+select set_config('request.jwt.claims', '{"sub":"11111111-1111-4111-8111-111111111111","aal":"aal2"}', false);
 insert into public.events(title) values ('AAL2 admin write accepted');
 
 -- College Admin: AAL1 is rejected, AAL2 is accepted.
-select set_config('request.jwt.claim.sub', '22222222-2222-4222-8222-222222222222', true);
-select set_config('request.jwt.claims', '{"sub":"22222222-2222-4222-8222-222222222222","aal":"aal1"}', true);
+select set_config('request.jwt.claim.sub', '22222222-2222-4222-8222-222222222222', false);
+select set_config('request.jwt.claims', '{"sub":"22222222-2222-4222-8222-222222222222","aal":"aal1"}', false);
 do $$
 begin
   begin
@@ -73,12 +73,12 @@ begin
     raise notice 'PASS: AAL1 College Admin write rejected';
   end;
 end $$;
-select set_config('request.jwt.claims', '{"sub":"22222222-2222-4222-8222-222222222222","aal":"aal2"}', true);
+select set_config('request.jwt.claims', '{"sub":"22222222-2222-4222-8222-222222222222","aal":"aal2"}', false);
 insert into public.admin_invitations(email) values ('aal2-admin@example.test');
 
 -- Legacy admin identity is also required to use AAL2.
-select set_config('request.jwt.claim.sub', '33333333-3333-4333-8333-333333333333', true);
-select set_config('request.jwt.claims', '{"sub":"33333333-3333-4333-8333-333333333333","aal":"aal1"}', true);
+select set_config('request.jwt.claim.sub', '33333333-3333-4333-8333-333333333333', false);
+select set_config('request.jwt.claims', '{"sub":"33333333-3333-4333-8333-333333333333","aal":"aal1"}', false);
 do $$
 begin
   begin
@@ -90,17 +90,17 @@ begin
 end $$;
 
 -- Ordinary student and anonymous paths are not MFA-gated by this admin-only trigger.
-select set_config('request.jwt.claim.sub', '44444444-4444-4444-8444-444444444444', true);
-select set_config('request.jwt.claims', '{"sub":"44444444-4444-4444-8444-444444444444","aal":"aal1"}', true);
+select set_config('request.jwt.claim.sub', '44444444-4444-4444-8444-444444444444', false);
+select set_config('request.jwt.claims', '{"sub":"44444444-4444-4444-8444-444444444444","aal":"aal1"}', false);
 insert into public.events(title) values ('student AAL1 write is not MFA-gated');
 
-select set_config('request.jwt.claim.sub', '', true);
-select set_config('request.jwt.claims', '{}', true);
+select set_config('request.jwt.claim.sub', '', false);
+select set_config('request.jwt.claims', '{}', false);
 insert into public.events(title) values ('anonymous write is not MFA-gated');
 
 -- Poster storage writes follow the same admin-only AAL2 rule.
-select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
-select set_config('request.jwt.claims', '{"sub":"11111111-1111-4111-8111-111111111111","aal":"aal1"}', true);
+select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', false);
+select set_config('request.jwt.claims', '{"sub":"11111111-1111-4111-8111-111111111111","aal":"aal1"}', false);
 do $$
 begin
   begin
@@ -110,7 +110,7 @@ begin
     raise notice 'PASS: AAL1 admin poster upload rejected';
   end;
 end $$;
-select set_config('request.jwt.claims', '{"sub":"11111111-1111-4111-8111-111111111111","aal":"aal2"}', true);
+select set_config('request.jwt.claims', '{"sub":"11111111-1111-4111-8111-111111111111","aal":"aal2"}', false);
 insert into storage.objects(bucket_id, name) values ('event-posters', 'allowed.png');
 
 do $$
