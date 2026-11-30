@@ -67,7 +67,12 @@ Extend Hapn's existing multi-college administration with safely delegated colleg
 - Added static security smoke checks and wired them into the multi-college CI workflow.
 - Added an isolated PostgreSQL runtime fixture for approved-only public discovery, tenant isolation, creator/college immutability, same-college join requests, membership approval/roles, staff-table privilege boundaries, ordinary-student privilege denial, delegated staff permission checks, and audit evidence. CI runs it in a separate disposable database.
 - Added a Chromium smoke test for College Admin club creation and membership approval; wired it into the existing browser CI job.
-- Not yet implemented: staff invite delivery/acceptance, staff suspend/reactivate/revoke UI, permission assignment UI, delegated staff access to event review/Campus Board/inbox/Fests, student-facing Clubs discovery, and full PostgreSQL/browser runtime coverage. Do not treat Phase 7 as complete.
+- Added a College Admin staff-access panel to the existing Clubs page: email invitation, recent invitation list, cancel invitation, suspend/reactivate, and permanent revoke controls. Staff management remains separate from `profiles.role`.
+- Added a protected `college-staff` Edge Function. It validates the authenticated user, requires AAL2 for invitation issuance, generates 256-bit one-time tokens, stores only SHA-256 digests through database RPCs, sends a 7-day Resend invitation, and revokes the pending invitation if delivery fails. Acceptance is bound to the signed-in verified Auth email and is consumed atomically with membership activation.
+- Added database RPCs for college-scoped invitation issuance/listing/revocation and staff status lifecycle. Management RPCs require an active College Admin and a live AAL2 session; invitation issuance is capped at 10 per college per hour.
+- Added a staff invitation acceptance page and MFA route. Delegated Clubs access is granted only after the staff member has an active membership and a live AAL2 session; database policies enforce that check as well as college scope.
+- CI now includes syntax/type checks for the new acceptance client and Edge Function, and static/PostgreSQL/Chromium coverage is being extended for the invitation lifecycle. CI must pass on the final PR head before this phase can be considered merge-ready.
+- Still not implemented: delegated staff access to event review/Campus Board/inbox/Fests, separate permission assignment beyond the initial `clubs_manage` allowlist, student-facing Clubs discovery and public join/request UI, and final end-to-end verification of the complete invitation email + MFA journey. Do not treat Phase 7 as complete.
 
 ## Current phase branch
 
