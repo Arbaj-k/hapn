@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#2f45ff">
+  <meta http-equiv="Cache-Control" content="no-store">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; form-action 'self'; frame-ancestors 'none'">
+  <link rel="icon" href="/assets/images/logo.svg">
+  <link rel="stylesheet" href="/css/student-account.css">
+  <title>Event check-in | Hapn</title>
+  <style>
+    .attendance-shell{max-width:560px}.attendance-card{padding:28px}
+    .attendance-camera{width:100%;max-height:320px;object-fit:cover;border-radius:16px;background:#10172f;margin:12px 0}
+    .attendance-actions{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}
+    .attendance-secondary{background:#eef1ff;color:#2f45ff}
+    .attendance-field{display:grid;gap:8px;margin-top:18px}
+    .attendance-field input{width:100%;min-height:48px;padding:12px;border:1px solid #d9def2;border-radius:12px;font:600 15px ui-monospace,monospace;letter-spacing:.04em}
+    .attendance-status{min-height:24px;margin:14px 0;color:#56617f}
+    .attendance-status.error{color:#b42318}.attendance-status.success{color:#147a45}
+    .attendance-result{padding:16px;border-radius:14px;background:#eef8f1;color:#14532d;margin-top:18px}
+    .attendance-result h2{margin:0 0 8px;font-size:20px}
+    .attendance-note{font-size:13px;color:#68718c;line-height:1.5}
+  </style>
+</head>
+<body>
+  <main class="account-shell attendance-shell">
+    <header class="account-top">
+      <a class="account-brand" href="/"><img src="/assets/images/logo.svg" alt="">Hapn</a>
+      <a href="/events/">Events ↗</a>
+    </header>
+    <section class="account-card attendance-card">
+      <div class="account-kicker">HAPN EVENT CHECK-IN</div>
+      <h1>Mark your attendance</h1>
+      <p class="account-intro">Sign in with your verified college account, then scan the current QR shown by your event organiser.</p>
+      <div id="attendance-auth-state" class="attendance-status" role="status" aria-live="polite">Checking your Hapn account…</div>
+      <section id="attendance-form" hidden>
+        <div class="attendance-actions">
+          <button id="start-camera" class="account-btn attendance-secondary" type="button">Scan QR with camera</button>
+          <button id="stop-camera" class="account-btn attendance-secondary" type="button" hidden>Stop camera</button>
+        </div>
+        <video id="camera-preview" class="attendance-camera" autoplay playsinline muted hidden></video>
+        <p id="camera-note" class="attendance-note">If camera scanning is unavailable, enter the 64-character code printed below the organiser's QR.</p>
+        <form id="manual-checkin">
+          <div class="attendance-field">
+            <label for="qr-token">QR code</label>
+            <input id="qr-token" name="qr-token" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="64" placeholder="Paste the current QR code" required>
+          </div>
+          <div class="attendance-actions">
+            <button id="checkin-submit" class="account-btn" type="submit">Confirm check-in</button>
+          </div>
+        </form>
+      </section>
+      <p id="attendance-message" class="attendance-status" role="status" aria-live="polite"></p>
+      <section id="attendance-result" class="attendance-result" hidden></section>
+      <p class="attendance-note">QR codes refresh automatically and expire quickly. Never share your check-in code with anyone.</p>
+    </section>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script>
+  <script src="/js/config.js"></script>
+  <script src="/js/supabase.js"></script>
+  <script src="/js/attendance.js"></script>
+</body>
+</html>
