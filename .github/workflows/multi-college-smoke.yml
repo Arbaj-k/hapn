@@ -92,23 +92,25 @@ jobs:
           supabase init
           python - <<'PY'
           from pathlib import Path
-          import re
           path = Path("supabase/config.toml")
-          config = path.read_text()
-          pattern = r"(?ms)^\\[auth\\.mfa\\.totp\\][ \\t]*\\n(.*?)(?=^\\[|\\Z)"
-          match = re.search(pattern, config)
-          if match:
-              section = match.group(1)
+          lines = path.read_text().splitlines()
+          section_name = "[auth.mfa.totp]"
+          if section_name in lines:
+              start = lines.index(section_name) + 1
+              end = next((i for i in range(start, len(lines)) if lines[i].startswith("[")), len(lines))
+              section = lines[start:end]
               for key in ("enroll_enabled", "verify_enabled"):
-                  line = re.compile(r"(?m)^" + key + r"\\s*=\\s*.*$")
-                  if line.search(section):
-                      section = line.sub(key + " = true", section)
+                  prefix = key + " ="
+                  for i, line in enumerate(section):
+                      if line.strip().startswith(prefix):
+                          section[i] = key + " = true"
+                          break
                   else:
-                      section += key + " = true\\n"
-              config = config[:match.start(1)] + section + config[match.end(1):]
+                      section.append(key + " = true")
+              lines[start:end] = section
           else:
-              config += "\\n[auth.mfa.totp]\\nenroll_enabled = true\\nverify_enabled = true\\n"
-          path.write_text(config)
+              lines.extend(["", section_name, "enroll_enabled = true", "verify_enabled = true"])
+          path.write_text(chr(10).join(lines) + chr(10))
           PY
       - name: Start local Supabase services (no hosted project or secrets)
         working-directory: /tmp/hapn-local-supabase
