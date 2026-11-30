@@ -2,21 +2,21 @@
 
 ## Status and safety boundary
 
-This is a read-only reconciliation of the Hapn production Supabase project `xeablvxtlxdwuiiawsgq` against the repository's `main` branch at commit `84e68da18ce08a2bbb1d0ac8d26a09c87cf4084b`.
+This is a read-only reconciliation of the Hapn production Supabase project `xeablvxtlxdwuiiawsgq` against the repository's `main` branch at commit `d7d38d3c3a8b185c1c4e87f7af41cdcde235ab70` (1 December 2026).
 
 **No production writes were made.** No migration was applied or repaired; no SQL data mutation, Edge Function deployment, secret change, Cloudflare change, merge, or site deployment was performed.
 
-The inventory is complete for the migration filenames and hosted migration-history rows visible on 30 November 2026. It is not safe to call every unmatched row "pending": some changes are already present under a different migration name, some have been superseded, and some historical SQL source is not present in the current migrations directory.
+The original inventory below was created on 30 November 2026. The current-main count and activation status are refreshed in the 1 December addendum at the end of this document. It is not safe to call every unmatched row "pending": some changes are already present under a different migration name, some have been superseded, and some historical SQL source is not present in the current migrations directory.
 
 ## 1. Inventory
 
 | Measure | Result |
 |---|---:|
-| SQL files in `main/supabase/migrations` | 68 |
+| SQL files in `main/supabase/migrations` (30 Nov snapshot) | 68 |
 | Rows in production `supabase_migrations.schema_migrations` | 68 |
 | Distinct production migration names | 67 |
 | Current files with an exact normalized name in production history | 25 |
-| Current files without an exact normalized name in production history | 43 |
+| Current files without an exact normalized name in production history (30 Nov snapshot) | 43 |
 | Production history rows without an exact normalized filename in `main` | 42 |
 | Duplicate production migration name | 1 |
 
@@ -219,12 +219,12 @@ Only after every file and every hosted history row has one of these outcomes sho
 
 1. Recover the original SQL for the 42 production history rows that have no exact current filename, using repository history/backups where available. The current production migration ledger stores version/name metadata, not the original SQL body.
 2. Compare exact SQL definitions for all candidate aliases in section 2; inspect every affected policy, grant, trigger, index and constraint.
-3. Chat report retention and privilege hardening is implemented in draft PR #171. It preserves report evidence across reporter/message deletion, removes unsafe browser mutation privileges, and adds a guarded matchmaking queue FK. All five CI jobs passed; keep it unmerged/unapplied until review.
-4. Event-submission rate limiting and the Phase 3 AAL2/live-session review guard are implemented in draft PR #172. All five CI jobs passed; keep it unmerged/unapplied until the Phase 3 dependency order is reviewed.
-5. Revoke browser-role TRUNCATE from existing and future public tables. Implemented in draft PR #173; all five CI jobs passed.
-6. Revoke browser REFERENCES/TRIGGER privileges from existing and future postgres-owned public tables. Implemented in draft PR #174; all five CI jobs passed.
-7. Remove unused anon DML grants where no anon RLS policy exists. Implemented in draft PR #175; all five CI jobs passed.
-8. Restrict direct EXECUTE on internal cleanup/trigger helpers and future postgres-owned functions. Implemented in draft PR #176; all five CI jobs passed after correcting both global PUBLIC and schema-specific anon/authenticated function defaults.
+3. Chat report retention and privilege hardening is merged in PR #171. Its forward-only migration is in current main but remains unapplied to production.
+4. Event-submission rate limiting and the Phase 3 AAL2/live-session review guard are now present in current main as forward-only migrations; the earlier PR #172 was closed without merge. They remain unapplied to production.
+5. Browser-role TRUNCATE hardening is merged in PR #173; its migration remains unapplied to production.
+6. Browser REFERENCES/TRIGGER privilege hardening is present as a current-main migration; the original PR #174 was closed without merge. It remains unapplied to production.
+7. Unused anon DML grant hardening is present as a current-main migration; the original PR #175 was closed without merge. It remains unapplied to production.
+8. Internal function EXECUTE hardening is present as a current-main migration; the original PR #176 was closed without merge. It remains unapplied to production.
 9. Reconcile the older local migration files and duplicate production history row without altering production history until the complete evidence table is reviewed.
 10. Run the CLI migration inventory and `db push --dry-run` from a trusted local checkout linked to the exact Hapn project. Inspect the entire proposed list and stop if any unrelated or out-of-order migration appears.
 11. Only after a separate explicit production approval: take/verify backup readiness, apply the reviewed migrations in dependency order, then deploy required Edge Functions and verify live flows with test accounts.
@@ -298,3 +298,59 @@ Read-only live-definition checks confirmed:
 - The hourly `hapn-chat-expiry-hourly` job and existing cleanup triggers/functions are present. The old PR #106 stale-session cleanup migration is intentionally not carried forward; it would duplicate/change existing expiry behavior.
 
 No production SQL, data, migration history, secrets, Edge Functions or Cloudflare resources were changed during this inspection.
+
+
+## 9. Current-main refresh — 1 December 2026
+
+This section supersedes the 30 November inventory counts and draft-PR statuses above.
+
+### Current migration inventory
+
+Read-only checks against main commit `d7d38d3c3a8b185c1c4e87f7af41cdcde235ab70` and the linked Hapn Supabase project show:
+
+| Measure | Current result |
+|---|---:|
+| SQL migration files in main | 83 |
+| Hosted production migration-history rows | 68 |
+| Distinct hosted migration names | 67 |
+| Current local files with an exact normalized migration name | 25 |
+| Hosted rows without an exact local filename | 42 |
+| Current local files without an exact hosted migration name | 58 |
+| Duplicate hosted migration name | 1 |
+
+The 25 matching names correspond to 26 hosted rows because the production ledger contains a duplicate `remove_fest_activity_limit` row. Name matches are not proof of SQL equivalence. The five legacy 8-digit filename-prefix collision groups remain unresolved: `20261010`, `20261020`, `20261021`, `20261114`, and `20261119`.
+
+### Code merged, production activation still pending
+
+- Phase 3 activation/runbook PR #159 is merged.
+- Phase 4 verification implementation and follow-ups PRs #160–#162 are merged.
+- Phase 5 chat safety PR #163 and retention/privilege hardening PR #171 are merged.
+- Phase 6 Super Admin control-centre PR #165 is merged.
+- Phase 7 College Staff/Clubs PR #186, Phase 8 Event Registration PR #189, and Phase 9 QR Attendance/PWA PR #193 are merged.
+- Phase 10 security audit PR #194 is merged.
+- Campus Board identity immutability PR #179 and follow-up chat community/report guard PR #196 are merged.
+- Event sharing link-only fix PR #198 and this reconciliation refresh PR #200 are merged.
+- Current-main forward-only migrations also include event-submission throttling/MFA review guards and browser privilege hardening. These migrations have passed repository CI but are not applied to production.
+- No production migration was applied as part of these merges.
+
+### Verified production feature gaps
+
+The latest read-only schema inspection still showed:
+- Phase 4 student verification columns absent from `profiles`, and `college-verification` Edge Function not deployed.
+- Phase 7 `college_staff`, `college_staff_invitations`, `clubs`, `club_memberships`, and `club_join_requests` tables absent.
+- Phase 8 `event_registrations` table and first-party registration columns absent from `events`.
+- Phase 9 `event_attendance_sessions`, `event_attendance_challenges`, and `event_attendance` tables absent.
+- The related Phase 7–9 RPCs were absent at inspection time.
+
+These are code-complete / CI-validated features, not live production features. Do not advertise staff Clubs management, first-party registrations, or QR attendance as production-ready until their database prerequisites, Edge Functions (where applicable), access controls, and live flows are activated and verified.
+
+### Safe next sequence
+
+1. Archive/recover the SQL bodies for the 42 hosted rows without an exact current filename. Reconcile every current-main-only migration into apply, superseded, duplicate, or intentionally local-only status.
+2. Resolve legacy filename collisions and verify the exact remote schema/history before preparing any migration push. Do not use `--include-all`, blind `migration repair`, or manual history edits.
+3. Prepare a reviewed migration batch in dependency order (Phase 3 → Phase 4 → Phase 5 → Phase 6 → Phase 7 → Phase 8 → Phase 9 → subsequent hardening), with row-count/preflight checks and rollback/stop conditions.
+4. Confirm and stage required Edge Functions and secrets only after their database prerequisites and explicit approval.
+5. Review Supabase Auth leaked-password protection and the remaining SECURITY DEFINER / RLS advisor findings; do not blanket-revoke public RPCs needed by Campus Board or Hapn Inbox.
+6. Only after explicit approval, run a read-only dry-run and share the exact proposed migration list. Production apply, Edge Function deployment, secret changes, and Cloudflare Worker deployment remain separate approval gates.
+
+No production SQL, data, migration history, Edge Functions, secrets, or Cloudflare resources were changed during this refresh.
