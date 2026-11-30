@@ -128,6 +128,20 @@ async function run() {
     assert.equal(new URL(superAdminDirectMfa.url()).pathname, '/admin/super-admin.html');
     await superAdminDirectMfa.close();
 
+    // A Super Admin cannot be downgraded to the College Admin dashboard by
+    // supplying a crafted next parameter.
+    const superAdminWrongNext = await browser.newPage();
+    await superAdminWrongNext.route('https://cdn.jsdelivr.net/**', route => route.fulfill({
+      status: 200, contentType: 'application/javascript',
+      body: mockInit({data:{role:'super_admin',is_active:true},error:null})
+    }));
+    await superAdminWrongNext.goto(base + '/admin/mfa.html?next=%2Fadmin%2Fdashboard.html');
+    await superAdminWrongNext.locator('#mfa-code').fill('123456');
+    await superAdminWrongNext.locator('#mfa-form button[type=submit]').click();
+    await superAdminWrongNext.waitForURL('**/admin/super-admin.html');
+    assert.equal(new URL(superAdminWrongNext.url()).pathname, '/admin/super-admin.html');
+    await superAdminWrongNext.close();
+
     // Dot-segment traversal in the post-MFA next parameter must not escape
     // the /admin/ namespace; it falls back to the admin dashboard.
     const traversal = await browser.newPage();
