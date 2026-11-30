@@ -28,6 +28,8 @@ assert.match(migration,/super_admin_attendance_by_college/);
 assert.match(read('js/super-admin.js'),/super_admin_attendance_by_college/);
 assert.match(read('admin/super-admin.html'),/college-attendance-analytics/);
 assert.match(migration,/A checked-in registration cannot be cancelled/);
+assert.match(migration,/phase9_close_attendance_on_event_change/);
+assert.match(migration,/events_close_attendance_when_unavailable/);
 assert.doesNotMatch(migration,/qr_token\s+text\s+not null/i,'raw QR token must never be persisted');
 
 assert.match(worker,/hapn-shell-v5/);
