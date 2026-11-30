@@ -8,7 +8,7 @@ This change protects the public Send a Message form with Cloudflare Turnstile. T
 2. In Supabase Dashboard for the Hapn project, open **Edge Functions → Secrets** and add:
    - Name: `TURNSTILE_SECRET_KEY`
    - Value: the Turnstile Secret key copied from Cloudflare
-4. Keep the secret out of client-side environment variables and repository files.
+3. Keep the secret out of client-side environment variables and repository files.
 
 ## Activation order
 
