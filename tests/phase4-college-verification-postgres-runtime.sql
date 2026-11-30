@@ -256,9 +256,32 @@ begin
 end
 $test$;
 
--- A single-use email token completes only for the college/domain it was issued for.
+-- A college switch invalidates an outstanding email-verification token.
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000003',false);
+select set_config('request.jwt.claims','{"aal":"aal1","is_anonymous":false}',false);
+insert into public.college_verification_tokens(token_hash,user_id,college_id,college_email,return_path,expires_at)
+values (
+  repeat('b',64),'20000000-0000-4000-8000-000000000003',
+  '10000000-0000-4000-8000-000000000001','old@college.edu','/connect/board/',now()+interval '30 minutes'
+);
 update public.profiles set college_id='10000000-0000-4000-8000-000000000001'
 where user_id='20000000-0000-4000-8000-000000000003';
+do $test$
+declare rejected boolean := false;
+begin
+  if not exists(select 1 from public.college_verification_tokens where token_hash=repeat('b',64) and consumed_at is not null) then
+    raise exception 'College switch did not invalidate outstanding email token';
+  end if;
+  begin
+    perform public.complete_college_email_verification(repeat('b',64));
+  exception when others then
+    rejected := true;
+  end;
+  if not rejected then raise exception 'Old college email token remained usable after college switch'; end if;
+end
+$test$;
+
+-- A valid single-use email token completes only for the college/domain it was issued for.
 insert into public.college_verification_tokens(token_hash,user_id,college_id,college_email,return_path,expires_at)
 values (
   repeat('a',64),'20000000-0000-4000-8000-000000000003',
