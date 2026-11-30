@@ -28,6 +28,8 @@ jobs:
           node --check js/send-message.js
       - name: Run multi-college security smoke checks
         run: node tests/multi-college-smoke.cjs
+      - name: Run Cloudflare Worker smoke checks
+        run: node tests/cloudflare-worker-smoke.cjs
       - name: Run public inbox Turnstile enforcement checks
         run: node tests/public-inbox-turnstile.test.cjs
       - name: Run admin MFA enforcement checks
