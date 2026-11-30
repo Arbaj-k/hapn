@@ -313,6 +313,38 @@ begin
 end
 $function$;
 
+create or replace function public.super_admin_attendance_by_college()
+returns table(
+  college_id uuid,college_name text,events_with_registrations bigint,
+  registered_count bigint,checked_in_count bigint,pending_count bigint,attendance_rate numeric
+)
+language plpgsql stable security definer set search_path=''
+as $function$
+declare v_user uuid:=(select auth.uid()); v_session uuid;
+begin
+  if v_user is null or coalesce((select auth.jwt())->>'aal','')<>'aal2' then
+    raise exception 'AAL2 Super Admin session required' using errcode='42501';
+  end if;
+  begin v_session:=nullif((select auth.jwt())->>'session_id','')::uuid;
+  exception when invalid_text_representation then v_session:=null; end;
+  if v_session is null or not exists(select 1 from auth.sessions s where s.id=v_session and s.user_id=v_user)
+     or not exists(select 1 from public.profiles p where p.user_id=v_user and p.role='super_admin' and p.is_active is true) then
+    raise exception 'Live Super Admin access required' using errcode='42501';
+  end if;
+  return query
+    select e.college_id,coalesce(c.name,'Unassigned'),count(distinct r.event_id),
+      count(r.id),count(a.id),count(r.id)-count(a.id),
+      case when count(r.id)=0 then 0::numeric else round(count(a.id)::numeric*100/count(r.id)::numeric,1) end
+    from public.event_registrations r
+    join public.events e on e.id=r.event_id and e.registration_mode='internal'
+    left join public.colleges c on c.id=e.college_id
+    left join public.event_attendance a on a.registration_id=r.id
+    where r.status='registered'
+    group by e.college_id,c.name
+    order by count(r.id) desc,coalesce(c.name,'Unassigned');
+end
+$function$;
+
 create or replace function public.phase9_prevent_cancel_after_checkin()
 returns trigger language plpgsql security definer set search_path=''
 as $function$
@@ -341,6 +373,7 @@ revoke all on function public.my_event_attendance() from public,anon;
 revoke all on function public.college_event_attendance_roster(uuid) from public,anon;
 revoke all on function public.college_event_attendance_summary(uuid) from public,anon;
 revoke all on function public.super_admin_attendance_analytics() from public,anon;
+revoke all on function public.super_admin_attendance_by_college() from public,anon;
 grant execute on function public.open_event_attendance(uuid) to authenticated;
 grant execute on function public.close_event_attendance(uuid) to authenticated;
 grant execute on function public.college_event_attendance_session_status(uuid) to authenticated;
@@ -350,5 +383,6 @@ grant execute on function public.my_event_attendance() to authenticated;
 grant execute on function public.college_event_attendance_roster(uuid) to authenticated;
 grant execute on function public.college_event_attendance_summary(uuid) to authenticated;
 grant execute on function public.super_admin_attendance_analytics() to authenticated;
+grant execute on function public.super_admin_attendance_by_college() to authenticated;
 
 commit;
