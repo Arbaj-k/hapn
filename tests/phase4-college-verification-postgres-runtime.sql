@@ -139,6 +139,14 @@ values ('20000000-0000-4000-8000-000000000002','existing@college.edu','10000000-
 
 \ir ../supabase/migrations/20261130190000_phase4_college_verification_student_profiles.sql
 
+do $test$
+begin
+  if has_table_privilege('authenticated','public.college_verification_requests','SELECT') then
+    raise exception 'Verification queue is directly readable by authenticated users';
+  end if;
+end
+$test$;
+
 -- Existing Campus Board members are backfilled as verified students.
 do $test$
 begin
@@ -190,6 +198,20 @@ insert into auth.sessions(id,user_id,aal,not_after)
 values ('40000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','aal2',now()+interval '1 hour');
 select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',false);
 select set_config('request.jwt.claims','{"aal":"aal2","session_id":"40000000-0000-4000-8000-000000000001","is_anonymous":false}',false);
+
+-- AAL1 must not be sufficient to read the admin queue, even with an active admin role.
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',false);
+select set_config('request.jwt.claims','{"aal":"aal1","session_id":"40000000-0000-4000-8000-000000000001","is_anonymous":false}',false);
+do $test$
+begin
+  begin
+    perform 1 from public.get_college_verification_queue();
+    raise exception 'AAL1 admin unexpectedly read the verification queue';
+  exception when insufficient_privilege then
+    null;
+  end;
+end
+$test$;
 
 do $test$
 begin
