@@ -116,8 +116,13 @@ async function sendVerification(event){
   if(!data?.success)throw new Error(data?.error||'Could not send verification email.');
   notice(data.message||'Verification link sent. Check your college inbox.','success');
  }catch(error){
-  const detail=error?.context?.body||null;
-  notice((detail?.error||error.message||'Could not send verification email.')+' You can use manual verification if your college domain is not configured.','error');
+  let serverMessage='';
+  try{
+   if(error?.context&&typeof error.context.json==='function'){
+    const payload=await error.context.json();serverMessage=payload?.error||'';
+   }
+  }catch(_){}
+  notice((serverMessage||error.message||'Could not send verification email.')+' You can use manual verification if your college domain is not configured.','error');
  }finally{setBusy('send-verification',false);paintStatus();}
 }
 async function requestManual(event){
