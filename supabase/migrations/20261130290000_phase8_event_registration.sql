@@ -70,7 +70,10 @@ begin
   select e.id,e.registration_mode,e.registration_capacity,e.internal_registration_deadline,
          e.is_published,e.visibility_scope,e.college_id,e."date",e."time"
     into v_event from public.events e where e.id=p_event_id for update;
-  if not found or v_event.is_published is not true then
+  if not found then
+    raise exception 'This event is not available for registration' using errcode='P0002';
+  end if;
+  if v_event.is_published is not true then
     raise exception 'This event is not available for registration' using errcode='P0002';
   end if;
   if v_event.registration_mode<>'internal' then
