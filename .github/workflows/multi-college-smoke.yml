@@ -68,6 +68,8 @@ jobs:
         run: node tests/phase5-chat-block-controls.test.cjs
       - name: Run Phase 6 Super Admin dashboard checks
         run: node tests/phase6-super-admin-dashboard.test.cjs
+      - name: Run Campus Board identity forward-hardening checks
+        run: node tests/campus-post-identity-forward-hardening.test.cjs
 
   postgres-mfa-runtime:
     runs-on: ubuntu-latest
