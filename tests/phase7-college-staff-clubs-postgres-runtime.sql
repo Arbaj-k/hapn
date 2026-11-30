@@ -173,7 +173,8 @@ select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111'
 select set_config('request.jwt.claims','{"sub":"11111111-1111-4111-8111-111111111111","aal":"aal2","session_id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"}',false);
 set role authenticated;
 update public.club_memberships set status='active',club_role='officer';
-do $$ begin
+reset role;
+do $ begin
  if not exists(select 1 from public.club_memberships where status='active' and club_role='officer') then
   raise exception 'FAIL: College Admin could not approve membership and assign role';
  end if;
