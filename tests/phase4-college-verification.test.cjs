@@ -80,6 +80,8 @@ assert.match(profile, /request_manual_college_verification/);
 assert.match(profile, /college-verification/);
 assert.match(profile, /profile-avatars/);
 assert.match(profile, /college_id/);
+assert.match(profile, /HapnCollegeSelection\.set\(next\|\|''\)/, 'Clearing the selected college must clear the shared college preference');
+assert.match(profile, /localStorage\.removeItem\('hapn_selected_college_id'\)/, 'Fallback college preference must be cleared when no college is selected');
 assert.match(header, /student-header-popover/);
 assert.match(header, /__hapnStudentHeaderStarted/);
 assert.match(profile, /finally\{setBusy\('manual-submit',false\);await loadManualStatus\(\);\}/);
