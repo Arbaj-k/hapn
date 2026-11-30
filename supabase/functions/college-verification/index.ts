@@ -190,11 +190,21 @@ Deno.serve(async (req: Request) => {
       const tokenHash = await sha256(rawToken);
       await service.from("college_verification_tokens").delete()
         .eq("user_id", authData.user.id).is("consumed_at", null);
+      const requestedReturn = typeof body.return_to === "string" ? body.return_to : "/profile/";
+      let returnPath = "/profile/";
+      try {
+        const candidate = new URL(requestedReturn, "https://hapn.info");
+        if ((candidate.origin === "https://hapn.info" || candidate.origin === "https://www.hapn.info") &&
+            (candidate.pathname === "/profile/" || candidate.pathname.startsWith("/connect/board/"))) {
+          returnPath = candidate.pathname + candidate.search + candidate.hash;
+        }
+      } catch { /* Keep the safe profile default. */ }
       const { error: insertError } = await service.from("college_verification_tokens").insert({
         token_hash: tokenHash,
         user_id: authData.user.id,
         college_id: collegeId,
         college_email: collegeEmail,
+        return_path: returnPath,
         expires_at: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
       });
       if (insertError) {
@@ -241,7 +251,7 @@ Deno.serve(async (req: Request) => {
       if (error || !data?.success) {
         return json({ error: "This verification link is invalid, expired, or already used. Request a new link." }, 400, origin);
       }
-      return json({ success: true, college_id: data.college_id }, 200, origin);
+      return json({ success: true, college_id: data.college_id, return_path: data.return_path || "/profile/" }, 200, origin);
     }
 
     return json({ error: "Unsupported verification action." }, 400, origin);
