@@ -99,6 +99,8 @@ assert.match(postgresRuntime, /Existing campus member was not backfilled/);
 assert.match(postgresRuntime, /Normal account with unapproved email domain was not created/);
 assert.match(postgresRuntime, /College Admin received a request from another college/);
 assert.match(postgresRuntime, /College Admin reviewed a request belonging to another college/);
+assert.match(postgresRuntime, /Student changed their own protected college verification flag/);
+assert.match(postgresRuntime, /Verification token was accepted for a different user/);
 assert.match(postgresRuntime, /College switch did not reset verification/);
 assert.match(postgresRuntime, /College email token was not consumed/);
 assert.match(common, /student-header\.js/);
