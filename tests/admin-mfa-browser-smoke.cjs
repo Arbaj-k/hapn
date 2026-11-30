@@ -136,7 +136,7 @@ async function run() {
     await superAdminMfa.locator('#mfa-code').fill('123456');
     await superAdminMfa.locator('#mfa-form button[type=submit]').click();
     await superAdminMfa.waitForURL('**/admin/super-admin.html');
-    assert.match(superAdminMfa.url(), /\\/admin\\/super-admin\\.html$/);
+    assert.equal(new URL(superAdminMfa.url()).pathname, '/admin/super-admin.html');
     await superAdminMfa.close();
 
     const superAdminWrongNext = await browser.newPage();
@@ -148,7 +148,7 @@ async function run() {
     await superAdminWrongNext.locator('#mfa-code').fill('123456');
     await superAdminWrongNext.locator('#mfa-form button[type=submit]').click();
     await superAdminWrongNext.waitForURL('**/admin/super-admin.html');
-    assert.match(superAdminWrongNext.url(), /\\/admin\\/super-admin\\.html$/);
+    assert.equal(new URL(superAdminWrongNext.url()).pathname, '/admin/super-admin.html');
     await superAdminWrongNext.close();
 
     // A profile query error must not silently turn into legacy-admin access.
