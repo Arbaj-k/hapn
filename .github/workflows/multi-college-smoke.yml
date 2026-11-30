@@ -141,3 +141,19 @@ jobs:
           deno check --no-lock supabase/functions/super-admin-api/index.ts
           deno check --no-lock supabase/functions/send-event-push/index.ts
           deno check --no-lock supabase/functions/fcm-notifications/index.ts
+
+  admin-mfa-browser-runtime:
+    # Playwright 1.58 currently supports Ubuntu 24.04 on GitHub-hosted runners.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install isolated Chromium browser test dependency
+        run: |
+          npm install --no-save playwright@1.58.2
+          npx playwright install --with-deps chromium
+      - name: Exercise admin MFA and role-routing pages in Chromium
+        run: node tests/admin-mfa-browser-smoke.cjs
