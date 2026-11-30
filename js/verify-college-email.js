@@ -16,6 +16,7 @@ try{
  if(invokeError)throw invokeError;
  if(!result?.success)throw new Error(result?.error||'This verification link could not be confirmed.');
  show('Your college email is verified. Your campus badge is now active.','success');
- setTimeout(()=>location.replace('/profile/?college_verified=1'),1200);
+ const returnPath=typeof result.return_path==='string'&&result.return_path.startsWith('/')&&!result.return_path.startsWith('//')?result.return_path:'/profile/?college_verified=1';
+ setTimeout(()=>location.replace(returnPath),1200);
 }catch(error){show(error.message||'This verification link is invalid, expired, or already used. Request a new link from your profile.','error');}
 })();
