@@ -108,7 +108,9 @@ async function sendVerification(event){
  if(!profile?.college_id){notice('Choose your college first.','error');return;}
  setBusy('send-verification',true,'Sending verification email…');
  try{
-  const {data,error}=await sb.functions.invoke('college-verification',{body:{action:'request',college_id:profile.college_id,college_email:$('college-email').value.trim().toLowerCase()}});
+  const requestedNext=new URL(location.href).searchParams.get('next')||'/profile/';
+  const returnTo=requestedNext.startsWith('/connect/board/')?requestedNext:'/profile/';
+  const {data,error}=await sb.functions.invoke('college-verification',{body:{action:'request',college_id:profile.college_id,college_email:$('college-email').value.trim().toLowerCase(),return_to:returnTo}});
   if(error)throw error;
   if(!data?.success)throw new Error(data?.error||'Could not send verification email.');
   notice(data.message||'Verification link sent. Check your college inbox.','success');
