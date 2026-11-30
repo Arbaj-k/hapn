@@ -188,3 +188,36 @@ end $admin_membership_audit$;
 reset role;
 
 \echo 'PASS: Phase 7 Clubs RLS, tenant isolation, membership lifecycle and audit runtime checks'
+
+
+-- Invitation acceptance is email-bound, one-time, and atomic with staff activation.
+reset role;
+select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',false);
+select set_config('request.jwt.claims','{"sub":"22222222-2222-4222-8222-222222222222","aal":"aal2","session_id":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","email":"admin-b@college.test","email_confirmed_at":"2026-11-30T10:00:00Z"}',false);
+insert into public.college_staff_invitations(email,college_id,permissions,token_hash,invited_by)
+values('student-b@college.test','bbbbbbbb-2222-4222-8222-222222222222',array['clubs_manage'],
+'repeat0123456789abcdef0123456789abcdef0123456789abcdef0123456789','22222222-2222-4222-8222-222222222222');
+
+reset role;
+select set_config('request.jwt.claim.sub','44444444-4444-4444-8444-444444444444',false);
+select set_config('request.jwt.claims','{"sub":"44444444-4444-4444-8444-444444444444","aal":"aal1","email":"student-b@college.test","email_confirmed_at":"2026-11-30T10:00:00Z"}',false);
+set role authenticated;
+select public.accept_college_staff_invitation('repeat0123456789abcdef0123456789abcdef0123456789abcdef0123456789');
+do $invite_accept$ begin
+ if not exists(select 1 from public.college_staff where user_id='44444444-4444-4444-8444-444444444444'
+   and college_id='bbbbbbbb-2222-4222-8222-222222222222' and status='active' and permissions @> array['clubs_manage']) then
+   raise exception 'FAIL: valid invitation did not activate staff membership';
+ end if;
+ if not exists(select 1 from public.college_staff_invitations where email='student-b@college.test' and status='accepted'
+   and accepted_by='44444444-4444-4444-8444-444444444444') then
+   raise exception 'FAIL: invitation was not consumed';
+ end if;
+end $invite_accept$;
+do $replay$ begin
+ begin
+  perform public.accept_college_staff_invitation('repeat0123456789abcdef0123456789abcdef0123456789abcdef0123456789');
+  raise exception 'FAIL: invitation replay was accepted';
+ exception when sqlstate '22023' then null;
+ end;
+end $replay$;
+reset role;
