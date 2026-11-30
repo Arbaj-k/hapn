@@ -162,10 +162,13 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Invalid event ID" }, 400);
     }
     const { data: event, error: eventError } = await adminClient.from("events")
-      .select("id,title,category,short_description,description,is_published")
+      .select("id,title,category,short_description,description,is_published,college_id")
       .eq("id", eventId).maybeSingle();
     if (eventError) return fail("event_lookup_failed");
     if (!event) return json({ error: "Event not found" }, 404);
+    if (isCollegeAdmin && event.college_id !== profile.college_id) {
+      return json({ error: "You can only trigger notifications for events belonging to your assigned college." }, 403);
+    }
     if (!event.is_published) return json({ skipped: true, reason: "Event is not published" });
     const category = String(event.category || "");
     const title = String(event.title || "New Hapn event");
