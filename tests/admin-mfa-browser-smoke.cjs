@@ -17,7 +17,7 @@ const server = http.createServer((req, res) => {
   });
 });
 
-function mockInit(profileResult, factorStatus = 'verified', initiallySignedIn = true, factorIds = ['factor-1']) {
+function mockInit(profileResult, factorStatus = 'verified', initiallySignedIn = true, factorIds = ['factor-1'], staffContext = false) {
   return `(() => {
     let aal = 'aal1';
     if (${initiallySignedIn}) localStorage.setItem('hapn-browser-test-auth', '1');
@@ -37,7 +37,7 @@ function mockInit(profileResult, factorStatus = 'verified', initiallySignedIn = 
     };
     const client = {
       from: query,
-      rpc: async () => ({data:null,error:null}),
+      rpc: async (name) => ({data:staffContext && name === 'current_college_staff_clubs_context' ? {college_id:'college-1',permission:'clubs_manage'} : null,error:null}),
       auth: {
         getSession: async () => ({data:{session:localStorage.getItem('hapn-browser-test-auth') === '1' ? {user, access_token:'fake'} : null},error:null}),
         getUser: async () => ({data:{user},error:null}),
@@ -109,6 +109,19 @@ async function run() {
     await traversal.waitForURL('**/admin/dashboard.html');
     assert.match(traversal.url(), /\/admin\/dashboard\.html$/);
     await traversal.close();
+
+    // Delegated Clubs staff can enroll/verify MFA and return only to the Clubs page.
+    const delegatedStaff = await browser.newPage();
+    await delegatedStaff.route('https://cdn.jsdelivr.net/**', route => route.fulfill({
+      status: 200, contentType: 'application/javascript',
+      body: mockInit({data:{role:'student',is_active:true,college_id:'college-1'},error:null}, 'verified', true, ['staff-factor'], true)
+    }));
+    await delegatedStaff.goto(base + '/admin/mfa.html?next=%2Fadmin%2Fclubs.html');
+    await delegatedStaff.locator('#mfa-code').fill('123456');
+    await delegatedStaff.locator('#mfa-form button[type=submit]').click();
+    await delegatedStaff.waitForURL('**/admin/clubs.html');
+    assert.match(delegatedStaff.url(), /\/admin\/clubs\.html$/);
+    await delegatedStaff.close();
 
     // A profile query error must not silently turn into legacy-admin access.
     const denied = await browser.newPage();
