@@ -85,7 +85,7 @@ assert.match(profile, /finally\{setBusy\('manual-submit',false\);await loadManua
 assert.match(header, /sb\.auth\.signOut/);
 assert.match(confirm, /action:'confirm'/);
 assert.match(confirm, /return_path/);
-assert.match(connect, /from\('profiles'\)/);
+assert.match(connect, /from\('profiles'\)/);\nassert.match(connect, /hapn-account-signup/);
 assert.match(connect, /college_email_verified/);
 assert.match(connect, /rpc\('ensure_campus_member'\)/);
 assert.ok(!connect.includes("session.user.app_metadata?.provider!=='google'"), 'Campus Board must accept the unified Hapn Auth identity');
