@@ -10,7 +10,7 @@
   let mode = 'challenge';
   let verifiedFactors = [];
   let isStaffAccount = false;
-  let accountRole = '';
+  let accountRole = null;
 
   async function selectFactor(id) {
     const selected = verifiedFactors.find((factor) => factor.id === id);
