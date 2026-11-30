@@ -9,24 +9,43 @@ on:
       - "wrangler.toml"
       - ".github/workflows/deploy-security-worker.yml"
   workflow_dispatch:
+    inputs:
+      confirm_production_deploy:
+        description: "Explicitly authorize deploying the Worker to production"
+        required: true
+        type: choice
+        options:
+          - "no"
+          - "yes"
+        default: "no"
 
 permissions:
   contents: read
 
 jobs:
-  test-and-deploy:
+  test:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
-
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: "20"
-
       - name: Run Cloudflare Worker smoke tests
         run: node tests/cloudflare-worker-smoke.cjs
+
+  deploy:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.confirm_production_deploy == 'yes' }}
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
 
       - name: Validate Cloudflare credentials
         env:
@@ -49,7 +68,7 @@ jobs:
             missing=1
           fi
           if [[ "$missing" -ne 0 ]]; then
-            echo "Add both values under Repository Settings > Secrets and variables > Actions > Repository secrets. Check exact spelling and ensure they are not Environment-only secrets."
+            echo "Add both values under Repository Settings > Secrets and variables > Actions > Repository secrets."
             exit 1
           fi
 
@@ -64,7 +83,7 @@ jobs:
             --get "https://api.cloudflare.com/client/v4/zones" \
             --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
             --data-urlencode "name=hapn.info")" || {
-              echo "::error::Cloudflare API could not list hapn.info. Check that the token has Zone:Read access to the account containing the domain."
+              echo "::error::Cloudflare API could not list hapn.info. Check Zone:Read access."
               exit 1
             }
           success="$(jq -r '.success' <<< "$response")"
@@ -72,28 +91,19 @@ jobs:
             jq -r '.errors[]? | "Cloudflare API error: " + (.message // "unknown")' <<< "$response"
             exit 1
           fi
-
           count="$(jq '.result | length' <<< "$response")"
           if [[ "$count" == "0" ]]; then
-            echo "::error::The API token cannot see a hapn.info zone. Add the domain to the Cloudflare account and grant this token Zone:Read access."
+            echo "::error::The API token cannot see the hapn.info zone."
             exit 1
           fi
-
           zone_account_id="$(jq -r '.result[0].account.id' <<< "$response")"
-          zone_account_name="$(jq -r '.result[0].account.name' <<< "$response")"
           zone_status="$(jq -r '.result[0].status' <<< "$response")"
-          nameservers="$(jq -r '.result[0].name_servers | join(", ")' <<< "$response")"
-          echo "Found zone hapn.info in Cloudflare account: $zone_account_name"
-          echo "Zone status: $zone_status"
-          echo "Required nameservers: $nameservers"
-
           if [[ "$zone_account_id" != "$CLOUDFLARE_ACCOUNT_ID" ]]; then
-            echo "::error::hapn.info is visible to the API token but belongs to a different Cloudflare account. Update the CLOUDFLARE_ACCOUNT_ID repository secret to the account ID that owns this zone. Do not change the API token."
+            echo "::error::The configured account ID does not own hapn.info."
             exit 1
           fi
-
           if [[ "$zone_status" != "active" ]]; then
-            echo "::error::hapn.info zone is not active yet. Complete nameserver delegation at the domain registrar, then rerun this workflow."
+            echo "::error::hapn.info zone is not active."
             exit 1
           fi
 
