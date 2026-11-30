@@ -68,6 +68,9 @@ create table public.admin_audit_log (
 
 \i supabase/migrations/20261130250000_phase7_college_staff_and_clubs.sql
 
+insert into public.college_staff(user_id,college_id,status,permissions,invited_by)
+values ('33333333-3333-4333-8333-333333333333','aaaaaaaa-1111-4111-8111-111111111111','active',array['clubs_manage'],'11111111-1111-4111-8111-111111111111');
+
 -- Seed fixtures through the identity guard as each college's own admin.
 select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
 insert into public.clubs(college_id,name,slug,status,created_by) values
@@ -131,6 +134,18 @@ do $$ begin
  end;
  if (select count(*) from public.club_memberships) <> 1 then raise exception 'FAIL: student can see another college membership'; end if;
 end $$;
+
+-- Delegated staff permission must work through the scoped SECURITY DEFINER helper.
+reset role;
+select set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333',false);
+select set_config('request.jwt.claims','{"sub":"33333333-3333-4333-8333-333333333333","aal":"aal1"}',false);
+set role authenticated;
+update public.clubs set description='Updated by delegated staff' where slug='admin-a-club';
+do $ begin
+ if not exists(select 1 from public.clubs where slug='admin-a-club' and description='Updated by delegated staff') then
+  raise exception 'FAIL: delegated clubs_manage permission was not honored';
+ end if;
+end $;
 
 -- Only College A admin can review and assign a club role.
 reset role;
