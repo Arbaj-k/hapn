@@ -109,6 +109,8 @@ async function main() {
   assert.match(previewHtml, /twitter:card" content="summary_large_image"/);
   assert.match(previewHtml, /canonical" href="https:\/\/hapn\.info\/event\/\?id=/);
   assert.equal(previewResponse.headers.get("permissions-policy"), "camera=(self), microphone=(), geolocation=()");
+  assert.equal(previewResponse.headers.get("cache-control"), "private, max-age=300", "crawler HTML must not enter a shared cache");
+  assert.equal(previewResponse.headers.get("vary"), "User-Agent", "crawler and human responses must be cache-separated");
   assert.ok(previewResponse.headers.get("content-security-policy").includes("object-src 'none'"));
   const supabaseCall = preview.calls.find(call => call.target.startsWith("https://xeablvxtlxdwuiiawsgq.supabase.co/"));
   assert.ok(supabaseCall, "social event crawler should fetch public event metadata");

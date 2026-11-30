@@ -106,7 +106,8 @@ async function createEventPreview(request) {
 
     const headers = new Headers({
       "content-type": "text/html; charset=UTF-8",
-      "cache-control": "public, max-age=300",
+      "cache-control": "private, max-age=300",
+      "vary": "User-Agent",
       "x-content-type-options": "nosniff",
       "x-frame-options": "DENY",
       "strict-transport-security": "max-age=31536000",
