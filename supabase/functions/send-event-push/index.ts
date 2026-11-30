@@ -43,6 +43,10 @@ Deno.serve(async (req: Request) => {
     const authClient = createClient(supabaseUrl, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data: authData, error: authError } = await authClient.auth.getUser(token);
     if (authError || !authData.user) return json({ error: "Invalid session" }, 401);
+    const { data: claimsData, error: claimsError } = await authClient.auth.getClaims(token);
+    if (claimsError || claimsData?.claims?.aal !== "aal2") {
+      return json({ error: "Two-step verification is required for administrator notifications." }, 403);
+    }
 
     const adminClient = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data: profile, error: profileError } = await adminClient.from("profiles")
