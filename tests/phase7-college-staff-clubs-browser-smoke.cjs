@@ -80,7 +80,7 @@ async function run(){
     assert.equal(await staffPage.locator('#staff-management').isHidden(),true);
     await staffPage.locator('#clubs-list').getByText('Robotics Club').waitFor();
     const studentPage = await browser.newPage();
-    const studentRows = { clubs:[{id:'club-1',college_id:'college-1',name:'Robotics Club',slug:'robotics',description:'Build and learn together.',category:'Technology',logo_url:null,status:'approved'}], club_memberships:[], profiles:[{user_id:'student-1',role:'student',is_active:true,college_id:'college-1'}] };
+    const studentRows = { clubs:[{id:'club-1',college_id:'college-1',name:'Robotics Club',slug:'robotics',description:'Build and learn together.',category:'Technology',logo_url:null,status:'approved'}], club_memberships:[], profiles:[{user_id:'student-1',role:'student',is_active:true,college_id:'college-1',college_email_verified:true}] };
     const studentMock = `(() => {
       const rows=${JSON.stringify(studentRows)};
       function client(){
