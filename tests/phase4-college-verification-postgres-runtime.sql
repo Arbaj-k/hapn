@@ -273,6 +273,23 @@ begin
 end
 $test$;
 
+-- Changing college cancels a pending manual request instead of labelling it rejected.
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000005',false);
+select set_config('request.jwt.claims','{"aal":"aal1","is_anonymous":false}',false);
+update public.profiles set college_id='10000000-0000-4000-8000-000000000001'
+where user_id='20000000-0000-4000-8000-000000000005';
+do $test$
+begin
+  if not exists(select 1 from public.college_verification_requests where user_id='20000000-0000-4000-8000-000000000005' and status='cancelled') then
+    raise exception 'College switch did not cancel the stale manual verification request';
+  end if;
+end
+$test$;
+
+-- Restore the College Admin session for the approval test.
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',false);
+select set_config('request.jwt.claims','{"aal":"aal2","session_id":"40000000-0000-4000-8000-000000000001","is_anonymous":false}',false);
+
 select public.review_college_verification_request(
   (select id from public.college_verification_requests where user_id='20000000-0000-4000-8000-000000000003'),
   true,
