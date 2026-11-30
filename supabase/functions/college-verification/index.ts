@@ -108,7 +108,7 @@ Deno.serve(async (req: Request) => {
       auth: { persistSession: false, autoRefreshToken: false },
       global: { headers: { Authorization: "Bearer " + bearer } },
     });
-    const { data: authData, error: authError } = await authClient.auth.getUser();
+    const { data: authData, error: authError } = await authClient.auth.getUser(bearer);
     if (authError || !authData.user || authData.user.is_anonymous) {
       return json({ error: "Your Hapn session could not be verified. Please sign in again." }, 401, origin);
     }
