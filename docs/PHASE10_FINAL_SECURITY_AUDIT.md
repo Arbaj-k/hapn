@@ -35,6 +35,12 @@ The Pages workflow allowed any workflow_dispatch ref to enter its deploy job bec
 
 **Fix:** the Pages deploy job now requires both a non-PR event and github.ref == 'refs/heads/main'. Feature-branch dispatches may run build checks but cannot deploy.
 
+### P2 — Pages artifact included repository-only source and infrastructure files
+
+The static Pages assembly copied the entire repository tree, including Supabase migrations/functions, test fixtures, audit documents, Worker source, and build/hosting configuration. The repository is public, so this was not evidence of a leaked secret, but it unnecessarily published development and infrastructure files as website paths.
+
+**Fix:** the Pages artifact now excludes environment files, docs, tests, Supabase source, Cloudflare Worker source, and build/hosting configuration while retaining the generated site, public assets, sitemap, and static pages. CI asserts these exclusions.
+
 ## Automated audit checks added
 
 - .env and generated js/config.js remain ignored; browser build configuration rejects Supabase secret/service-role keys.
