@@ -189,8 +189,13 @@ Deno.serve(async (req: Request) => {
       const rawToken = hex(random);
       const tokenHash = await sha256(rawToken);
       // Invalidate previous outstanding links without deleting their rate-limit history.
-      await service.from("college_verification_tokens").update({ consumed_at: new Date().toISOString() })
+      const { error: invalidateError } = await service.from("college_verification_tokens")
+        .update({ consumed_at: new Date().toISOString() })
         .eq("user_id", authData.user.id).is("consumed_at", null);
+      if (invalidateError) {
+        console.error("[college-verification] Previous token invalidation failed.");
+        return json({ error: "Could not start verification. Please try again." }, 503, origin);
+      }
       const requestedReturn = typeof body.return_to === "string" ? body.return_to : "/profile/";
       let returnPath = "/profile/";
       try {
