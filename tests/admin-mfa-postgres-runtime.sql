@@ -113,6 +113,26 @@ select set_config('request.jwt.claims', '{"sub":"11111111-1111-4111-8111-1111111
 insert into public.events(title) values ('AAL2 admin write accepted');
 
 -- College Admin: AAL1 is rejected, AAL2 is accepted.
+-- Event and invitation lifecycle changes are audited without copying invitation email addresses.
+select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', false);
+select set_config('request.jwt.claims', '{"sub":"11111111-1111-4111-8111-111111111111","aal":"aal2","session_id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"}', false);
+insert into public.events(title) values ('phase6 audit event');
+insert into public.admin_invitations(email) values ('private-invitee@example.test');
+do $phase6_lifecycle_audit$
+begin
+  if not exists (select 1 from public.admin_audit_log where actor_user_id='11111111-1111-4111-8111-111111111111' and target_table='events' and action='events.insert') then
+    raise exception 'FAIL: event insert was not audited with the actor';
+  end if;
+  if not exists (select 1 from public.admin_audit_log where actor_user_id='11111111-1111-4111-8111-111111111111' and target_table='admin_invitations' and action='admin_invitations.insert') then
+    raise exception 'FAIL: invitation insert was not audited with the actor';
+  end if;
+  if exists (select 1 from public.admin_audit_log where target_table='admin_invitations' and (coalesce(before_data,'{}'::jsonb) ? 'email' or coalesce(after_data,'{}'::jsonb) ? 'email')) then
+    raise exception 'FAIL: invitation email leaked into the audit log';
+  end if;
+  raise notice 'PASS: event and invitation audit entries omit invitation PII';
+end
+$phase6_lifecycle_audit$;
+
 select set_config('request.jwt.claim.sub', '22222222-2222-4222-8222-222222222222', false);
 select set_config('request.jwt.claims', '{"sub":"22222222-2222-4222-8222-222222222222","aal":"aal1","session_id":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"}', false);
 do $$
