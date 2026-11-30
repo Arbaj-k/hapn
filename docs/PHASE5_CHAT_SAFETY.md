@@ -11,6 +11,7 @@ Phase 5 adds durable block/unblock controls to Hapn Anonchat without linking an 
 - Match polling preserves an existing waiting user's queue position instead of deleting and re-creating the row.
 - Previously blocked authors' messages, posts and comments are hidden when the user opens the relevant room.
 - A Blocked users control lists stored nicknames and lets the user unblock an entry.
+- The verified student account menu on Campus Board now includes a direct Anonchat link; navigation does not pass student identity or profile fields into the anonymous chat session.
 - The server validates that both identities are anonymous Auth users. Ordinary signed-in student/admin accounts cannot create blocks or use the anonymous matchmaking RPC.
 - The chat keeps its dedicated Supabase Auth storage key and obtains an anonymous session; it does not read student profiles, college email, phone, roll number or account identity.
 
