@@ -181,6 +181,9 @@ begin
   if not exists(select 1 from public.colleges c where c.id=v_profile.college_id and c.is_active is true) then
     raise exception 'Your college is not active on Hapn' using errcode='42501';
   end if;
+  if not exists(select 1 from public.colleges c where c.id=v_challenge.college_id and c.is_active is true) then
+    raise exception 'The event college is not active on Hapn' using errcode='42501';
+  end if;
   if v_challenge.visibility_scope<>'all' and v_profile.college_id is distinct from v_challenge.college_id then
     raise exception 'This event is only available to students from its college' using errcode='42501';
   end if;
