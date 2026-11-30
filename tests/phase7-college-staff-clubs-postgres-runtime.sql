@@ -243,3 +243,18 @@ do $replay$ begin
  end;
 end $replay$;
 reset role;
+
+reset role;
+select set_config('request.jwt.claim.sub','44444444-4444-4444-8444-444444444444',false);
+select set_config('request.jwt.claims','{"sub":"44444444-4444-4444-8444-444444444444","aal":"aal2","session_id":"dddddddd-dddd-4ddd-8ddd-dddddddddddd"}',false);
+set role authenticated;
+do $accepted_staff_context$ declare v_context jsonb; begin
+ v_context := public.current_college_staff_clubs_context();
+ if v_context->>'college_id' <> 'bbbbbbbb-2222-4222-8222-222222222222' then
+  raise exception 'FAIL: accepted staff did not receive the correct college scope';
+ end if;
+ if public.current_college_staff_has_permission_for_college('bbbbbbbb-2222-4222-8222-222222222222','clubs_manage') is not true then
+  raise exception 'FAIL: accepted staff AAL2 Clubs permission not honored';
+ end if;
+end $accepted_staff_context$;
+reset role;
