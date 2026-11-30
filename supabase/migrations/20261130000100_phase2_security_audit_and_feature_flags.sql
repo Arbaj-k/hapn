@@ -171,13 +171,19 @@ create trigger college_feature_flags_security_audit
 
 alter table public.college_feature_flags enable row level security;
 revoke all on public.college_feature_flags from public, anon, authenticated;
-grant select on public.college_feature_flags to anon, authenticated;
+grant select (feature_key, college_id, enabled, description)
+  on public.college_feature_flags to anon, authenticated;
 -- All writes go through the SECURITY DEFINER setter below; no browser table writes.
 
 drop policy if exists "Public read enabled feature flags" on public.college_feature_flags;
 create policy "Public read enabled feature flags"
   on public.college_feature_flags for select to anon, authenticated
   using (enabled = true);
+
+drop policy if exists "Super admins read all feature flags" on public.college_feature_flags;
+create policy "Super admins read all feature flags"
+  on public.college_feature_flags for select to authenticated
+  using (public.is_real_campus_user() and public.is_super_admin());
 
 drop policy if exists "Super admins manage feature flags" on public.college_feature_flags;
 create policy "Super admins manage feature flags"
