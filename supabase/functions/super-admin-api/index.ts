@@ -108,6 +108,11 @@ Deno.serve(async (req: Request) => {
     const { data: profile, error: profileErr } = await admin.from("profiles").select("role,is_active").eq("user_id", userData.user.id).maybeSingle();
     if (profileErr) return fail("admin_profile_lookup_failed");
     if (profile?.role !== "super_admin" || profile?.is_active !== true) return json({ error: "Super Admin access required" }, 403);
+    if (body.action === "health_check") {
+      const { error: databaseError } = await admin.from("colleges").select("id", { head: true, count: "exact" });
+      if (databaseError) return fail("database_health_check_failed");
+      return json({ ok: true, checks: { api: "ok", database: "ok", session: "ok" } });
+    }
     if (body.action === "invite_college_admin") {
       const email = String(body.email ?? "").trim().toLowerCase(), collegeId = String(body.college_id ?? ""), fullName = String(body.full_name ?? "").trim().slice(0, 80);
       if (!/^\S+@\S+\.\S+$/.test(email) || !collegeId) return json({ error: "Valid email and college are required" }, 400);
