@@ -15,7 +15,8 @@ declare
   v_actor_active boolean;
 begin
   if (select auth.uid()) is null then
-    return case when tg_op = 'DELETE' then old else new end;
+    if tg_op = 'DELETE' then return old; end if;
+    return new;
   end if;
 
   select p.role, p.is_active
@@ -30,7 +31,8 @@ begin
       using errcode = '42501';
   end if;
 
-  return case when tg_op = 'DELETE' then old else new end;
+  if tg_op = 'DELETE' then return old; end if;
+  return new;
 end;
 $$;
 
