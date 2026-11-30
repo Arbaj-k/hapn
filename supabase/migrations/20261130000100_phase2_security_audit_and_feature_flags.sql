@@ -48,6 +48,7 @@ declare
   v_after jsonb;
   v_id text;
   v_action text;
+  v_relevant_change boolean := true;
 begin
   if tg_op <> 'INSERT' then v_old := to_jsonb(old); end if;
   if tg_op <> 'DELETE' then v_new := to_jsonb(new); end if;
@@ -66,26 +67,40 @@ begin
       jsonb_build_object('role',v_old->>'role','college_id',v_old->>'college_id','is_active',v_old->>'is_active') end;
     v_after := case when v_new is null then null else
       jsonb_build_object('role',v_new->>'role','college_id',v_new->>'college_id','is_active',v_new->>'is_active') end;
-    if tg_op = 'UPDATE' and v_before is not distinct from v_after then return new; end if;
+    if tg_op = 'UPDATE' then v_relevant_change := v_before is distinct from v_after; end if;
   elsif tg_table_name = 'colleges' then
     v_id := coalesce(v_new->>'id',v_old->>'id');
     v_before := case when v_old is null then null else
       jsonb_build_object('name',v_old->>'name','is_active',v_old->>'is_active') end;
     v_after := case when v_new is null then null else
       jsonb_build_object('name',v_new->>'name','is_active',v_new->>'is_active') end;
-    if tg_op = 'UPDATE' and v_before is not distinct from v_after then return new; end if;
+    if tg_op = 'UPDATE' then v_relevant_change := v_before is distinct from v_after; end if;
   elsif tg_table_name = 'hapn_inbox' then
-    v_id := coalesce(v_new->>'id',v_old->>'id');
-    v_before := case when v_old is null then null else
-      jsonb_build_object('status',v_old->>'status','replied_by',v_old->>'replied_by','replied_at',v_old->>'replied_at') end;
-    v_after := case when v_new is null then null else
-      jsonb_build_object('status',v_new->>'status','replied_by',v_new->>'replied_by','replied_at',v_new->>'replied_at') end;
-    if tg_op = 'UPDATE' and v_before is not distinct from v_after then return new; end if;
-    if tg_op <> 'UPDATE' then return new; end if;
+    if tg_op <> 'UPDATE' then
+      if tg_op = 'DELETE' then return old; end if;
+      return new;
+    end if;
+    v_id := v_new->>'id';
+    v_before := jsonb_build_object(
+      'status',v_old->>'status',
+      'replied_by',v_old->>'replied_by',
+      'replied_at',v_old->>'replied_at',
+      'reply_present',(v_old->>'admin_reply') is not null
+    );
+    v_after := jsonb_build_object(
+      'status',v_new->>'status',
+      'replied_by',v_new->>'replied_by',
+      'replied_at',v_new->>'replied_at',
+      'reply_present',(v_new->>'admin_reply') is not null
+    );
+    v_relevant_change := v_before is distinct from v_after
+      or (v_old->'admin_reply') is distinct from (v_new->'admin_reply');
   else
     if tg_op = 'DELETE' then return old; end if;
-  return new;
+    return new;
   end if;
+
+  if not v_relevant_change then return new; end if;
 
   insert into public.admin_audit_log (
     actor_user_id, action, target_table, target_id, before_data, after_data
