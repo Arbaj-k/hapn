@@ -252,4 +252,36 @@ create trigger clubs_phase7_audit
   after insert or update or delete on public.clubs
   for each row execute function public.audit_phase7_club_change();
 
+
+create or replace function public.audit_phase7_club_membership_change()
+returns trigger language plpgsql security definer set search_path = ''
+as $
+declare
+  v_id text;
+  v_club_id uuid;
+  v_before jsonb;
+  v_after jsonb;
+begin
+  if tg_op <> 'INSERT' then
+    v_id := old.id::text;
+    v_club_id := old.club_id;
+    v_before := jsonb_build_object('status',old.status,'club_role',old.club_role,'club_id',old.club_id);
+  end if;
+  if tg_op <> 'DELETE' then
+    v_id := new.id::text;
+    v_club_id := new.club_id;
+    v_after := jsonb_build_object('status',new.status,'club_role',new.club_role,'club_id',new.club_id);
+  end if;
+  insert into public.admin_audit_log(actor_user_id,action,target_table,target_id,before_data,after_data)
+  values(auth.uid(),'club_memberships.'||lower(tg_op),'club_memberships',v_id,v_before,v_after);
+  if tg_op = 'DELETE' then return old; end if;
+  return new;
+end;
+$;
+revoke all on function public.audit_phase7_club_membership_change() from public, anon, authenticated;
+drop trigger if exists club_memberships_phase7_audit on public.club_memberships;
+create trigger club_memberships_phase7_audit
+  after insert or update or delete on public.club_memberships
+  for each row execute function public.audit_phase7_club_membership_change();
+
 commit;
