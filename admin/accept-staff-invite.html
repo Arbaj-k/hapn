@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; form-action 'self'; frame-ancestors 'none'">
+  <link rel="stylesheet" href="../css/style.css"><link rel="stylesheet" href="../css/admin.css">
+  <title>Accept College Staff Invitation – Hapn</title>
+</head>
+<body class="admin-body" data-root="../">
+  <header class="admin-header"><div class="container admin-header-inner"><a class="brand" href="../index.html"><img src="../assets/images/logo.svg" alt="" width="34" height="34"><span>Hapn</span></a></div></header>
+  <main class="container admin-main narrow">
+    <section class="card section">
+      <h1>College Staff Invitation</h1>
+      <p id="invite-description">Check your Hapn sign-in, then accept this invitation.</p>
+      <div id="invite-message" role="status" aria-live="polite" class="notice" hidden></div>
+      <p id="invite-email-help" class="hint" hidden>If you are not signed in, open Hapn in another tab, sign in with the email address this invitation was sent to, then return here.</p>
+      <p><a id="open-hapn" href="../index.html" target="_blank" rel="noopener">Open Hapn to sign in</a></p>
+      <button class="btn btn-primary" id="accept-invite" type="button">Check sign-in and accept</button>
+    </section>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script>
+  <script src="../js/config.js"></script><script src="../js/supabase.js"></script><script src="../js/accept-staff-invite.js"></script>
+</body></html>
