@@ -46,7 +46,7 @@ alter table public.chat_private_messages enable row level security;
 alter table public.chat_private_reports enable row level security;
 
 grant usage on schema public, auth to authenticated;
-grant select, update on public.chat_messages, public.chat_reports,
+grant select, insert, update, delete, truncate on public.chat_messages, public.chat_reports,
  public.chat_private_conversations, public.chat_private_messages,
  public.chat_private_reports to authenticated;
 
