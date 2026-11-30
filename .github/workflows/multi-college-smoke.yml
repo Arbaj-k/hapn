@@ -73,3 +73,36 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f tests/admin-mfa-postgres-runtime.sql
+
+  supabase-auth-mfa-runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.81.3
+      - name: Initialize an isolated local Supabase project
+        run: |
+          mkdir -p /tmp/hapn-local-supabase
+          cd /tmp/hapn-local-supabase
+          supabase init
+      - name: Start local Supabase services (no hosted project or secrets)
+        working-directory: /tmp/hapn-local-supabase
+        run: supabase start
+      - name: Export local Supabase test credentials
+        working-directory: /tmp/hapn-local-supabase
+        run: |
+          eval "$(supabase status -o env)"
+          echo "SUPABASE_URL=$API_URL" >> "$GITHUB_ENV"
+          echo "SUPABASE_ANON_KEY=$ANON_KEY" >> "$GITHUB_ENV"
+          echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY" >> "$GITHUB_ENV"
+      - name: Install the exact Supabase JS version used by Hapn
+        run: npm install --prefix /tmp/hapn-mfa-deps --no-save @supabase/supabase-js@2.118.0
+      - name: Test real Auth TOTP enrollment and repeat-login challenge
+        env:
+          NODE_PATH: /tmp/hapn-mfa-deps/node_modules
+        run: node tests/admin-mfa-auth-runtime.cjs
