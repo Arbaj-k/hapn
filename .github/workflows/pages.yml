@@ -32,6 +32,9 @@ jobs:
       - name: Verify events compatibility script cache version
         run: node tests/events-script-cache-version.test.cjs
 
+      - name: Verify profile header schema compatibility
+        run: node tests/student-header-schema-compatibility.test.cjs
+
       - name: Verify international GEO discovery guide
         run: node tests/international-geo-smoke.cjs
 
