@@ -72,6 +72,7 @@ async function run(){
     await page.locator('#reassign-dialog').waitFor({state:'visible'});
     assert.equal(await page.locator('#reassign-college option').count(),2);
     assert.equal(await page.locator('#reassign-college').inputValue(),'college-1');
+    await page.locator('#reassign-dialog [data-close]').click();
     await page.locator('[data-view="settings"]').click();
     await page.waitForFunction(()=>document.querySelector('#maintenance-status')?.textContent.includes('disabled'));
     await page.locator('#maintenance-enabled').check();
