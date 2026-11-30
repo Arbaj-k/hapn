@@ -16,7 +16,7 @@ alter table public.events add constraint events_registration_capacity_check
 
 create table if not exists public.event_registrations (
   id uuid primary key default gen_random_uuid(),
-  event_id uuid not null references public.events(id) on delete cascade,
+  event_id uuid not null references public.events(id) on delete restrict,
   user_id uuid not null references auth.users(id) on delete cascade,
   status text not null default 'registered' check (status in ('registered','cancelled')),
   registered_at timestamptz not null default pg_catalog.now(),
