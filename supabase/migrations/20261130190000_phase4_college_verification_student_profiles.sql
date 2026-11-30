@@ -723,7 +723,7 @@ select
   p.bio,
   p.verified_campus_badge
 from public.profiles p
-where p.is_active=true;
+where p.is_active=true and p.role='student';
 
 revoke all on public.public_profiles from public;
 grant select on public.public_profiles to anon, authenticated;
