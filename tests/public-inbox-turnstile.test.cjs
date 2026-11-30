@@ -9,6 +9,7 @@ const worker = fs.readFileSync('cloudflare/production-headers-worker.js', 'utf8'
 
 assert.match(html, /challenges\.cloudflare\.com\/turnstile\/v0\/api\.js/);
 assert.match(html, /id="turnstile-widget"/);
+assert.ok(html.indexOf("id=\\"turnstile-api\\"") < html.indexOf("/js/send-message.js"), "Turnstile script element must exist before the client registers its load listener");
 assert.doesNotMatch(html, /onload=/i, "Inline event handlers are blocked by the production CSP");
 assert.match(client, /turnstile\.render/);
 assert.match(client, /addEventListener/);
