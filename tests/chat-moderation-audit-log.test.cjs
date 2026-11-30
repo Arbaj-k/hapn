@@ -4,6 +4,8 @@ const fs=require('node:fs');
 const path=require('node:path');
 const sql=fs.readFileSync(path.join(__dirname,'..','supabase/migrations/20261130170000_restore_chat_moderation_security.sql'),'utf8');
 assert.match(sql,/create or replace function public\.is_chat_moderator\(\)/i);
+assert.match(sql,/auth\.jwt\(\)[\s\S]{0,80}aal2/i,'Chat moderator access must require AAL2');
+assert.match(sql,/from auth\.sessions s[\s\S]{0,140}session_id/i,'Chat moderator access must require a live Auth session');
 assert.match(sql,/create table if not exists public\.chat_moderation_audit/i);
 assert.match(sql,/enable row level security/i);
 assert.match(sql,/revoke all on table public\.chat_moderation_audit from public, anon, authenticated/i);
