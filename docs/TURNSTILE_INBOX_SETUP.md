@@ -1,12 +1,11 @@
 # Hapn public inbox Turnstile setup
 
-This change protects the public Send a Message form with Cloudflare Turnstile. The browser only receives the public site key; the secret must remain in Supabase Edge Function secrets. No widget or key has been created or verified yet.
+This change protects the public Send a Message form with Cloudflare Turnstile. The browser only receives the public site key; the secret must remain in Supabase Edge Function secrets. The existing Cloudflare Managed widget **Hapn Public Contact Form** is reused. Its public site key is configured in `js/send-message.js`; its allowed hosts are `hapn.info` and `www.hapn.info`.
 
 ## One-time secret configuration
 
-1. Create the **Hapn Public Contact Form** Turnstile widget for the confirmed domains after the account owner approves widget creation. The sitekey is intentionally unset in the branch until this step is completed.
-2. Copy its **Secret key** (do not put it in GitHub, HTML, JavaScript, or a public issue).
-3. In Supabase Dashboard for the Hapn project, open **Edge Functions → Secrets** and add:
+1. Open the existing **Hapn Public Contact Form** widget in Cloudflare and retrieve its current **Secret key** (do not put it in GitHub, HTML, JavaScript, or a public issue).
+2. In Supabase Dashboard for the Hapn project, open **Edge Functions → Secrets** and add:
    - Name: `TURNSTILE_SECRET_KEY`
    - Value: the Turnstile Secret key copied from Cloudflare
 4. Keep the secret out of client-side environment variables and repository files.
