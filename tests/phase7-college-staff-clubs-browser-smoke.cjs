@@ -67,6 +67,7 @@ async function run(){
     await page.getByText('Membership updated.').waitFor();
     await page.locator('#club-memberships-list').getByText('active').waitFor();
     const staffPage = await browser.newPage();
+    await staffPage.addInitScript({content:'window.__phase7Rows='+JSON.stringify(rows)+';'});
     await staffPage.route('https://cdn.jsdelivr.net/**',route=>route.fulfill({status:200,contentType:'application/javascript',body:''}));
     await staffPage.route('**/js/config.js',route=>route.fulfill({status:200,contentType:'application/javascript',body:'window.CE_CONFIG={};'}));
     await staffPage.route('**/js/supabase.js*',route=>route.fulfill({status:200,contentType:'application/javascript',body:supabaseMock}));
