@@ -174,6 +174,7 @@
      ADD / EDIT EVENT FORM
      ===================================================== */
   let editing = null;   // the event being edited (null when adding)
+  let attendanceRefreshTimer = null;
 
 
   function readForm() {
@@ -353,6 +354,130 @@
     }
   }
 
+  function stopAttendanceQrRefresh() {
+    if (attendanceRefreshTimer) window.clearInterval(attendanceRefreshTimer);
+    attendanceRefreshTimer = null;
+  }
+
+  async function refreshAttendanceQr(eventId) {
+    const tokenNode = $('attendance-qr-token');
+    const expiryNode = $('attendance-qr-expiry');
+    const qrWrap = $('attendance-qr-wrap');
+    const { data, error } = await sb.rpc('issue_event_attendance_qr', { p_event_id: eventId });
+    if (error) throw error;
+    const row = Array.isArray(data) ? data[0] : data;
+    if (!row || !row.qr_token || !row.expires_at) throw new Error('No current QR challenge was returned.');
+    tokenNode.textContent = row.qr_token;
+    expiryNode.textContent = 'Current code expires at ' + new Date(row.expires_at).toLocaleTimeString() + '.';
+    if (window.QRCode && typeof window.QRCode.toCanvas === 'function') {
+      await window.QRCode.toCanvas($('attendance-qr'), row.qr_token, { width: 240, margin: 2, errorCorrectionLevel: 'M' });
+    } else {
+      $('attendance-qr').hidden = true;
+      expiryNode.textContent += ' QR image library unavailable; students can enter the fallback code manually.';
+    }
+    qrWrap.hidden = false;
+  }
+
+  async function loadAttendanceSummary(eventId) {
+    const summaryNode = $('attendance-summary');
+    const rosterNode = $('attendance-roster');
+    try {
+      const [summaryResult, rosterResult] = await Promise.all([
+        sb.rpc('college_event_attendance_summary', { p_event_id: eventId }),
+        sb.rpc('college_event_attendance_roster', { p_event_id: eventId })
+      ]);
+      if (summaryResult.error) throw summaryResult.error;
+      if (rosterResult.error) throw rosterResult.error;
+      const summary = Array.isArray(summaryResult.data) ? summaryResult.data[0] : summaryResult.data;
+      const rows = Array.isArray(rosterResult.data) ? rosterResult.data : [];
+      if (summary) {
+        summaryNode.textContent = (summary.checked_in_count || 0) + ' checked in · ' +
+          (summary.pending_count || 0) + ' not yet checked in · ' +
+          (summary.registered_count || 0) + ' active registrations · ' +
+          (summary.attendance_rate || 0) + '% attendance';
+      }
+      if (!rows.length) {
+        rosterNode.textContent = 'No active Hapn registrations for this event yet.';
+        return;
+      }
+      rosterNode.innerHTML = '<table><thead><tr><th>Student</th><th>Department</th><th>Registered</th><th>Attendance</th></tr></thead><tbody>' +
+        rows.map((row) => '<tr><td>' + CE.esc(row.student_name || 'Hapn student') +
+          '</td><td>' + CE.esc(row.department || '—') +
+          '</td><td>' + CE.esc(new Date(row.registered_at).toLocaleString()) +
+          '</td><td>' + (row.checked_in_at ? 'Checked in · ' + CE.esc(new Date(row.checked_in_at).toLocaleTimeString()) : 'Pending') +
+          '</td></tr>').join('') + '</tbody></table>';
+    } catch (error) {
+      summaryNode.textContent = 'Attendance metrics are unavailable. Check your College Admin access and refresh.';
+      rosterNode.textContent = '';
+      console.warn('[admin] attendance summary unavailable:', error && error.code || 'unknown');
+    }
+  }
+
+  async function loadAttendancePanel(eventId) {
+    const panel = $('attendance-panel');
+    if (!panel || !eventId) return;
+    panel.hidden = false;
+    $('attendance-session-status').textContent = 'Checking attendance session…';
+    try {
+      const { data, error } = await sb.rpc('college_event_attendance_session_status', { p_event_id: eventId });
+      if (error) throw error;
+      const session = Array.isArray(data) ? data[0] : data;
+      await loadAttendanceSummary(eventId);
+      if (!session || !session.session_id) {
+        stopAttendanceQrRefresh();
+        $('attendance-session-status').textContent = 'Attendance is not open. Start a session when students are ready to check in.';
+        $('start-attendance-session').hidden = false;
+        $('close-attendance-session').hidden = true;
+        $('attendance-qr-wrap').hidden = true;
+        return;
+      }
+      $('attendance-session-status').textContent = 'Attendance is open · started ' + new Date(session.opened_at).toLocaleString();
+      $('start-attendance-session').hidden = true;
+      $('close-attendance-session').hidden = false;
+      await refreshAttendanceQr(eventId);
+      stopAttendanceQrRefresh();
+      attendanceRefreshTimer = window.setInterval(async () => {
+        try {
+          await refreshAttendanceQr(eventId);
+          await loadAttendanceSummary(eventId);
+        } catch (error) {
+          $('attendance-qr-expiry').textContent = 'Could not refresh the QR. Check your connection and reload this page.';
+          console.warn('[admin] QR rotation failed:', error && error.code || 'unknown');
+        }
+      }, 30000);
+    } catch (error) {
+      $('attendance-session-status').textContent = 'Attendance controls are unavailable. Check your College Admin access and refresh.';
+      console.warn('[admin] attendance session status unavailable:', error && error.code || 'unknown');
+    }
+  }
+
+  async function startAttendanceSession(eventId) {
+    const button = $('start-attendance-session');
+    button.disabled = true;
+    try {
+      const { error } = await sb.rpc('open_event_attendance', { p_event_id: eventId });
+      if (error) throw error;
+      CE.toast('Attendance session opened. Show the rotating QR to students.');
+      await loadAttendancePanel(eventId);
+    } catch (error) {
+      CE.toast(friendlyError(error), 'error');
+    } finally { button.disabled = false; }
+  }
+
+  async function closeAttendanceSession(eventId) {
+    const button = $('close-attendance-session');
+    button.disabled = true;
+    try {
+      const { error } = await sb.rpc('close_event_attendance', { p_event_id: eventId });
+      if (error) throw error;
+      stopAttendanceQrRefresh();
+      CE.toast('Attendance session closed.');
+      await loadAttendancePanel(eventId);
+    } catch (error) {
+      CE.toast(friendlyError(error), 'error');
+    } finally { button.disabled = false; }
+  }
+
   async function initForm() {
     const id = new URLSearchParams(location.search).get('id');
 
@@ -378,13 +503,26 @@
       $('poster-hint').textContent = 'Leave empty to keep the current poster. JPG, PNG or WebP, up to 5 MB.';
       document.title = 'Edit event – Hapn';
       fillForm(data);
-      if (data.registration_mode === 'internal') await loadRegistrationRoster(data.id);
+      if (data.registration_mode === 'internal') {
+        await loadRegistrationRoster(data.id);
+        await loadAttendancePanel(data.id);
+      }
     }
 
     $('registration_mode').addEventListener('change', () => {
       const internal = $('registration_mode').value === 'internal';
       $('registration-roster-panel').hidden = !internal || !editing;
+      $('attendance-panel').hidden = !internal || !editing;
+      if (internal && editing) loadAttendancePanel(editing.id);
+      else stopAttendanceQrRefresh();
     });
+    $('start-attendance-session').addEventListener('click', () => {
+      if (editing) startAttendanceSession(editing.id);
+    });
+    $('close-attendance-session').addEventListener('click', () => {
+      if (editing) closeAttendanceSession(editing.id);
+    });
+    window.addEventListener('pagehide', stopAttendanceQrRefresh);
 
     document.querySelectorAll('input[name="event-category"]').forEach((el) => el.addEventListener('change', () => {
       const otherSelected = document.querySelector('input[name="event-category"][value="Other"]').checked;
