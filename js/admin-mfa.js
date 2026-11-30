@@ -30,19 +30,20 @@
     message.textContent = text;
   }
   function safeNext() {
-    const requested = new URLSearchParams(location.search).get('next') ||
-      (isStaffAccount ? '/admin/clubs.html' : '/admin/dashboard.html');
-    let safe = isStaffAccount ? '/admin/clubs.html' :
-      (accountRole === 'super_admin' ? '/admin/super-admin.html' : '/admin/dashboard.html');
+    const defaultPath = accountRole === 'super_admin'
+      ? '/admin/super-admin.html'
+      : (isStaffAccount ? '/admin/clubs.html' : '/admin/dashboard.html');
+    const requested = new URLSearchParams(location.search).get('next') || defaultPath;
+    let safe = defaultPath;
     try {
       const target = new URL(requested, location.origin);
       // URL parsing normalizes dot segments before this check, preventing
       // /admin/../../... paths from escaping the protected route namespace.
-      const allowedPath = isStaffAccount
-        ? target.pathname === '/admin/clubs.html'
-        : accountRole === 'super_admin'
-          ? target.pathname === '/admin/super-admin.html'
-          : target.pathname.startsWith('/admin/') && target.pathname !== '/admin/super-admin.html';
+      const allowedPath = accountRole === 'super_admin'
+        ? target.pathname === '/admin/super-admin.html'
+        : (isStaffAccount
+          ? target.pathname === '/admin/clubs.html'
+          : target.pathname.startsWith('/admin/') && target.pathname !== '/admin/super-admin.html');
       if (target.origin === location.origin &&
           allowedPath &&
           !target.pathname.includes(String.fromCharCode(92)) &&
@@ -83,10 +84,10 @@
     );
     if (profileError && !profilesTableMissing) throw profileError;
 
-    accountRole = !profileError && profile ? profile.role : null;
     let isAdminAccount = !!profile && profile.is_active === true &&
       ['super_admin', 'college_admin'].includes(profile.role) &&
       (profile.role !== 'college_admin' || !!profile.college_id);
+    if (isAdminAccount) accountRole = profile.role;
 
     // Preserve the existing College Admin login only on deployments where the
     // profiles table genuinely does not exist. Never use this fallback for a
@@ -96,11 +97,12 @@
         .select('user_id,role').eq('user_id', userData.user.id).eq('role', 'admin').maybeSingle();
       if (legacyError) throw legacyError;
       isAdminAccount = !!legacyAdmin;
-      if (isAdminAccount) accountRole = 'college_admin';
+      if (isAdminAccount) accountRole = 'legacy_admin';
     }
     if (!isAdminAccount) {
       const { data: staffContext, error: staffError } = await sb.rpc('current_college_staff_clubs_context');
       isStaffAccount = !staffError && !!staffContext && !!staffContext.college_id;
+      if (isStaffAccount) accountRole = 'college_staff';
     }
     if (!isAdminAccount && !isStaffAccount) {
       await sb.auth.signOut();
