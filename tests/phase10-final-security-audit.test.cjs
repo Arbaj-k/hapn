@@ -44,6 +44,10 @@ for (const file of browserFiles) {
 const pages = read('.github/workflows/pages.yml');
 assert.match(pages, /if: github\.event_name != 'pull_request' && github\.ref == 'refs\/heads\/main'/);
 assert.match(pages, /needs: build/);
+for (const excluded of [
+  '--exclude="supabase/"','--exclude="tests/"','--exclude="docs/"',
+  '--exclude="cloudflare/"','--exclude=".env.*"','--exclude="wrangler.toml"'
+]) assert.ok(pages.includes(excluded), 'Pages artifact must exclude ' + excluded);
 const workerWorkflow = read('.github/workflows/deploy-security-worker.yml');
 assert.match(workerWorkflow, /confirm_production_deploy/);
 assert.match(workerWorkflow, /inputs\.confirm_production_deploy == 'yes'/);
