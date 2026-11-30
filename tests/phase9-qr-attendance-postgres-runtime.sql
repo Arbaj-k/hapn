@@ -255,8 +255,27 @@ begin
   begin perform * from public.check_in_event_with_qr(v_token);
   exception when others then if sqlstate='22023' then v_failed:=true; else raise; end if; end;
   if not v_failed then raise exception 'expired QR challenge was accepted'; end if;
-end $$;
+end $;
 
+reset role;
+update public.profiles set role='super_admin' where user_id='99999999-9999-4999-8999-999999999999';
+set role authenticated;
+do $
+declare v_global record; v_college record;
+begin
+  perform set_config('request.jwt.claim.sub','99999999-9999-4999-8999-999999999999',true);
+  perform set_config('request.jwt.claims','{"sub":"99999999-9999-4999-8999-999999999999","aal":"aal2","session_id":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"}',true);
+  select * into v_global from public.super_admin_attendance_analytics();
+  if v_global.registered_count<>1 or v_global.checked_in_count<>1 or v_global.attendance_rate<>100 then
+    raise exception 'Super Admin global attendance aggregates are inaccurate';
+  end if;
+  select * into v_college from public.super_admin_attendance_by_college();
+  if v_college.college_id<>'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid
+     or v_college.college_name<>'College A' or v_college.registered_count<>1
+     or v_college.checked_in_count<>1 or v_college.pending_count<>0 then
+    raise exception 'Super Admin per-college attendance aggregates are inaccurate';
+  end if;
+end $;
 reset role;
 
 -- A checked-in registration cannot be cancelled and attendance evidence prevents event deletion.
