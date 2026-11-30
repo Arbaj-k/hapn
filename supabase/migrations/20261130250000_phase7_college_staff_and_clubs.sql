@@ -349,6 +349,12 @@ begin
   if v_email is null or v_email = '' then
     raise exception 'Verified email required' using errcode = '42501';
   end if;
+  if not exists (
+    select 1 from public.profiles p
+    where p.user_id=v_uid and p.is_active=true
+  ) then
+    raise exception 'An active Hapn profile is required' using errcode = '42501';
+  end if;
   if p_token_hash is null or p_token_hash !~ '^[a-f0-9]{64}$' then
     raise exception 'Invalid invitation' using errcode = '22023';
   end if;
