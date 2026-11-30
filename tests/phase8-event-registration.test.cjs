@@ -20,6 +20,7 @@ assert.match(migration,/on delete restrict/);
 assert.match(migration,/alter table public\.event_registrations enable row level security/);
 assert.match(migration,/user_id=\(select auth\.uid\(\)\)/);
 assert.match(migration,/college_email_verified is not true/);
+assert.match(migration,/where p\.user_id=v_user for share/);
 assert.match(migration,/visibility_scope<>'all'/);
 assert.match(migration,/for update/);
 assert.match(migration,/v_had_existing := found/);
