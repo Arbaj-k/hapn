@@ -18,7 +18,7 @@ $$;
 grant usage on schema auth,public to anon,authenticated;
 create table public.colleges(id uuid primary key,name text,is_active boolean not null default true);
 create table public.profiles(
-  user_id uuid primary key references auth.users(id),email text,full_name text,department text,
+  user_id uuid primary key references auth.users(id) on delete cascade,email text,full_name text,department text,
   role text not null,is_active boolean not null default true,college_id uuid references public.colleges(id),
   college_email_verified boolean not null default false
 );
@@ -265,6 +265,14 @@ begin
         and user_id='22222222-2222-4222-8222-222222222222';
   exception when check_violation then v_failed:=true; end;
   if not v_failed then raise exception 'checked-in registration was allowed to be cancelled'; end if;
+
+  -- Account deletion anonymizes the attendance receipt instead of blocking deletion or erasing event evidence.
+  delete from auth.users where id='22222222-2222-4222-8222-222222222222';
+  if not exists(select 1 from public.event_attendance
+    where event_id='aaaaaaaa-0000-4000-8000-000000000001' and user_id is null and registration_id is null) then
+    raise exception 'account deletion did not preserve anonymized attendance evidence';
+  end if;
+
   v_failed:=false;
   begin delete from public.events where id='aaaaaaaa-0000-4000-8000-000000000001';
   exception when foreign_key_violation then v_failed:=true; end;
