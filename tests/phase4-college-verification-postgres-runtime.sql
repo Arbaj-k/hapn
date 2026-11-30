@@ -172,19 +172,32 @@ begin
 end
 $test$;
 
--- A confirmed email whose domain is approved is automatically verified.
+-- A confirmed primary Hapn email, even on an approved domain, does not
+-- substitute for the separate college-email confirmation link.
 insert into auth.users(id,email,is_anonymous,email_confirmed_at,raw_user_meta_data)
 values ('20000000-0000-4000-8000-000000000004','domain@college.edu',false,now(),'{"full_name":"Domain Student"}');
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000004',false);
+select set_config('request.jwt.claims','{"aal":"aal1","is_anonymous":false}',false);
+update public.profiles set college_id='10000000-0000-4000-8000-000000000001'
+where user_id='20000000-0000-4000-8000-000000000004';
 do $test$
+declare rejected boolean := false;
 begin
-  if not exists(select 1 from public.profiles where user_id='20000000-0000-4000-8000-000000000004' and college_email_verified and verification_method='email_domain') then
-    raise exception 'Approved college domain was not verified';
+  if not exists(select 1 from public.profiles where user_id='20000000-0000-4000-8000-000000000004' and role='student' and not college_email_verified) then
+    raise exception 'Primary email domain incorrectly granted college verification';
   end if;
-  if not exists(select 1 from public.campus_members where user_id='20000000-0000-4000-8000-000000000004') then
-    raise exception 'Approved domain student did not receive campus membership';
+  if exists(select 1 from public.campus_members where user_id='20000000-0000-4000-8000-000000000004') then
+    raise exception 'Unverified account unexpectedly received campus membership';
   end if;
+  begin
+    perform 1 from public.ensure_campus_member();
+  exception when others then
+    rejected := true;
+  end;
+  if not rejected then raise exception 'Campus Board accepted a student without separate college verification'; end if;
 end
 $test$;
+
 
 -- Manual verification requests are visible to the assigned College Admin and
 -- require an active AAL2 session for queue reads and review actions.
