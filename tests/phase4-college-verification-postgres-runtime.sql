@@ -324,7 +324,7 @@ values (
 -- The production Edge Function calls this RPC with the service_role JWT.
 select set_config('request.jwt.claim.sub','',false);
 select set_config('request.jwt.claims','{"role":"service_role"}',false);
-select public.complete_college_email_verification(repeat('a',64));
+select public.complete_college_email_verification(repeat('a',64),'20000000-0000-4000-8000-000000000003');
 do $test$
 begin
   if not exists(select 1 from public.profiles where user_id='20000000-0000-4000-8000-000000000003' and college_email_verified and verification_method='email_domain') then
