@@ -11,6 +11,10 @@ assert.match(mfaPage, /auth\.mfa\.challenge\(\{\s*factorId\s*\}/);
 assert.match(mfaPage, /auth\.mfa\.verify\(\{\s*factorId,\s*challengeId,\s*code\s*\}/);
 assert.match(mfaPage, /currentLevel\s*===\s*'aal2'/);
 assert.match(mfaPage, /startsWith\('\/admin\/'\)/);
+assert.match(mfaPage, /verifiedFactors\s*=\s*\(factors\.totp\s*\|\|\s*\[\]\)\.filter/);
+assert.match(mfaPage, /auth\.mfa\.challenge\(\{\s*factorId\s*\}\)/);
+assert.match(mfaPage, /mfa-factor-select/);
+assert.match(read('admin/mfa.html'), /id="mfa-factor-select"/);
 
 for (const file of [
   'admin/inbox.js',
