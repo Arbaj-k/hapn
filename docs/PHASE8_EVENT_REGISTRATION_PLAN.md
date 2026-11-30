@@ -1,6 +1,6 @@
 # Phase 8 — Public Discovery & Event Registration
 
-Status: implementation planning and repository audit started on an isolated stacked branch. No schema or application behavior has been changed yet.
+Status: implementation committed on the isolated stacked branch; CI validation is in progress. No production schema, deployment, or data changes have been made.
 
 ## Branching and dependency
 - Branch: `phase8-public-event-registration`
@@ -38,3 +38,20 @@ Status: implementation planning and repository audit started on an isolated stac
 ## Safety / activation
 - Add migrations and tests only to this branch.
 - No production migration, Edge Function deployment, Cloudflare change, secret change, production data modification, merge, or deployment without explicit approval.
+
+## Implemented on the Phase 8 branch
+
+- Additive migration adds `registration_mode` (default `external`), optional seat capacity, and an IST-aware closing timestamp. Existing events retain their external registration behavior.
+- Private `event_registrations` table has one row per event/student, registered/cancelled states, RLS owner-only reads, and no direct browser writes.
+- `register_for_event` validates active student status, college-email verification, active college, event publication/visibility, internal mode, deadline, and event start. It locks the event row before counting seats and allocating a registration.
+- Re-registration after cancellation reuses the unique event/student row; cancellation locks the same event row and releases capacity.
+- Student event detail CTA invokes the database RPC; signed-out visitors are sent to login. External event registration links remain unchanged.
+- Student `/my-registrations/` page supports viewing registration state and safe cancellation; profile shortcut and account menu link added.
+- College Admin edit-event page exposes internal registration settings and a roster RPC. Roster access requires a live AAL2 College Admin session and the event's own college. Student email addresses are not exposed in the roster.
+- Added static security/UI checks and a PostgreSQL runtime fixture covering duplicate registration, capacity exhaustion/release, unverified students, cross-college isolation, external/unpublished events, expired deadline, and College Admin roster access.
+- CI workflow now runs the Phase 8 static and PostgreSQL checks on branch pushes.
+
+## Remaining validation before marking review-ready
+
+- Confirm all GitHub Actions jobs pass on the final branch head, including PostgreSQL runtime and existing browser/MFA suites.
+- Deployed preview email/auth flows are not part of Phase 8; no production migration, Edge Function deployment, merge, or deployment has been performed.
