@@ -55,6 +55,9 @@ async function main() {
     "https://cdn.jsdelivr.net",
     "https://cdn.onesignal.com",
     "https://static.cloudflareinsights.com",
+    "https://www.gstatic.com",
+    "https://firebaselogging.googleapis.com",
+    "https://firebaseperfm.com",
     "https://xeablvxtlxdwuiiawsgq.supabase.co"
   ]) {
     assert.ok(csp.includes(directive), "CSP must include " + directive);
