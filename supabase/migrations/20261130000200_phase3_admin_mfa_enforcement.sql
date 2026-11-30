@@ -13,6 +13,7 @@ as $$
 declare
   v_actor_role text;
   v_actor_active boolean;
+  v_legacy_admin boolean := false;
 begin
   if (select auth.uid()) is null then
     if tg_op = 'DELETE' then return old; end if;
@@ -24,8 +25,15 @@ begin
   from public.profiles as p
   where p.user_id = (select auth.uid());
 
-  if v_actor_active is true
-     and v_actor_role in ('super_admin', 'college_admin')
+  if v_actor_active is not true or v_actor_role not in ('super_admin', 'college_admin') then
+    select exists (
+      select 1 from public.admins as a
+      where a.user_id = (select auth.uid()) and a.role = 'admin'
+    ) into v_legacy_admin;
+  end if;
+
+  if ((v_actor_active is true and v_actor_role in ('super_admin', 'college_admin'))
+      or v_legacy_admin)
      and coalesce((select auth.jwt() ->> 'aal'), '') <> 'aal2' then
     raise exception 'Two-step verification is required for administrator changes'
       using errcode = '42501';
