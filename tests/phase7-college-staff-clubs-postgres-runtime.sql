@@ -270,7 +270,7 @@ select public.set_college_staff_status((
   where x->>'user_id'='33333333-3333-4333-8333-333333333333'
 ),'suspended');
 do $staff_suspend$ begin
- if not exists(select 1 from public.college_staff where user_id='33333333-3333-4333-8333-333333333333' and status='suspended') then
+ if not exists(select 1 from jsonb_array_elements(public.list_college_staff_management()->'staff') as x where x->>'user_id'='33333333-3333-4333-8333-333333333333' and x->>'status'='suspended') then
   raise exception 'FAIL: College Admin could not suspend delegated staff';
  end if;
 end $staff_suspend$;
@@ -280,7 +280,7 @@ select public.set_college_staff_status((
   where x->>'user_id'='33333333-3333-4333-8333-333333333333'
 ),'active');
 do $staff_reactivate$ begin
- if not exists(select 1 from public.college_staff where user_id='33333333-3333-4333-8333-333333333333' and status='active') then
+ if not exists(select 1 from jsonb_array_elements(public.list_college_staff_management()->'staff') as x where x->>'user_id'='33333333-3333-4333-8333-333333333333' and x->>'status'='active') then
   raise exception 'FAIL: College Admin could not reactivate suspended staff';
  end if;
 end $staff_reactivate$;
