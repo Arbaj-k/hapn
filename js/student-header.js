@@ -16,16 +16,15 @@ async function init(){
  try{
   const {data,error}=await sb.auth.getSession();if(error||!data.session?.user)return;
   const user=data.session.user;
-  const {data:profile,error:profileError}=await sb.from('profiles').select('role,full_name,avatar_path,is_active').eq('user_id',user.id).maybeSingle();
+  // Keep the global header compatible with the production profiles schema.
+  // Avatar fields are introduced by the pending student-profile migration.
+  const {data:profile,error:profileError}=await sb.from('profiles').select('role,full_name,is_active').eq('user_id',user.id).maybeSingle();
   if(profileError||!profile||profile.role!=='student'||!profile.is_active)return;
   addStyles();
   const menu=document.createElement('div');menu.className='student-header-menu';
   const trigger=document.createElement('button');trigger.type='button';trigger.className='student-header-trigger';trigger.setAttribute('aria-label','Open student account menu');trigger.setAttribute('aria-expanded','false');
-  if(profile.avatar_path){
-   const img=document.createElement('img');img.alt='';img.src=sb.storage.from('profile-avatars').getPublicUrl(profile.avatar_path).data.publicUrl;trigger.appendChild(img);
-  }else{
-   const initials=(profile.full_name||user.email||'H').trim().split(/\s+/).slice(0,2).map(s=>s[0]||'').join('').toUpperCase();trigger.textContent=initials||'H';
-  }
+  const initials=(profile.full_name||user.email||'H').trim().split(/\s+/).slice(0,2).map(s=>s[0]||'').join('').toUpperCase();
+  trigger.textContent=initials||'H';
   const pop=document.createElement('div');pop.className='student-header-popover';pop.setAttribute('aria-label','Student account');
   const email=document.createElement('div');email.className='student-header-email';email.textContent=profile.full_name||user.email||'Hapn student';pop.appendChild(email);
   const links=[['Profile','/profile/'],['My Registrations','/my-registrations/'],['Event Check-in','/attendance/'],['Campus Board','/connect/board/'],['Anonchat','/chat/'],['Account Settings','/profile/#account-settings']];
