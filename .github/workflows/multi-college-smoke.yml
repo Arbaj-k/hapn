@@ -42,6 +42,8 @@ jobs:
           node --check js/anonymous-chat-v3.js
       - name: Run multi-college security smoke checks
         run: node tests/multi-college-smoke.cjs
+      - name: Run public events schema compatibility checks
+        run: node tests/events-schema-compatibility.test.cjs
       - name: Run link-only image sharing regression checks
         run: node tests/share-image-link-only.test.cjs
       - name: Run Anonchat header and responsive navigation regression checks
