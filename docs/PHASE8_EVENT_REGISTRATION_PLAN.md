@@ -1,6 +1,6 @@
 # Phase 8 — Public Discovery & Event Registration
 
-Status: implementation committed on the isolated stacked branch; CI validation is in progress. No production schema, deployment, or data changes have been made.
+Status: Phase 8 is merged into `main` via PR #189 after all required CI checks passed. The migration, student registration UI, College Admin roster, and PostgreSQL/browser regression coverage are in the repository; the production migration remains unapplied. Existing events retain external registration by default; first-party registration must be enabled per event only after production activation and acceptance testing.
 
 ## Branching and dependency
 - Branch: `phase8-public-event-registration`
