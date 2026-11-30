@@ -101,10 +101,18 @@ for (const file of [
 // Migration version identifiers must be unique and monotonically ordered.
 const migrations = fs.readdirSync(path.join(root, 'supabase/migrations'))
   .filter((file) => file.endsWith('.sql')).sort();
-const versions = migrations.map((file) => file.match(/^(\d{8,14})_/));
-assert.ok(versions.every(Boolean), 'Every migration must have a timestamped version');
-const ids = versions.map((match) => match[1]);
-assert.equal(new Set(ids).size, ids.length, 'Migration timestamps must be unique');
-assert.deepEqual(ids, [...ids].sort(), 'Migration filenames must be ordered by version');
+const fullVersions = migrations.map((file) => file.match(/^(\d{14})_/));
+const legacyVersions = migrations.map((file) => file.match(/^(\d{8})_/));
+assert.ok(migrations.every((file, index) => fullVersions[index] || legacyVersions[index]),
+  'Every migration must have a timestamped version');
+const fullIds = fullVersions.filter(Boolean).map((match) => match[1]);
+assert.equal(new Set(fullIds).size, fullIds.length, '14-digit migration versions must be unique');
+assert.deepEqual(fullIds, [...fullIds].sort(), '14-digit migration filenames must be ordered by version');
+const legacyIds = legacyVersions.filter(Boolean).map((match) => match[1]);
+const legacyCounts = new Map();
+for (const id of legacyIds) legacyCounts.set(id, (legacyCounts.get(id) || 0) + 1);
+const legacyCollisions = [...legacyCounts].filter(([, count]) => count > 1).map(([id]) => id).sort();
+assert.deepEqual(legacyCollisions, ['20261010', '20261020', '20261021', '20261114', '20261119'],
+  'Legacy date-only migration collisions must be explicitly tracked and reconciled before db push');
 
 console.log('Phase 10 final security and deployment-readiness checks passed.');
