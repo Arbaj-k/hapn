@@ -44,6 +44,8 @@ jobs:
         run: node tests/admin-mfa-enforcement.test.cjs
       - name: Run event-submission moderator role-scope checks
         run: node tests/event-submission-moderator-role-scope.test.cjs
+      - name: Run event-submission rate-limit checks
+        run: node tests/event-submission-rate-limit.test.cjs
       - name: Run chat report moderation privilege checks
         run: node tests/private-chat-report-moderation.test.cjs
       - name: Run account-deletion report retention checks
@@ -98,6 +100,8 @@ jobs:
           psql -h 127.0.0.1 -U postgres -d hapn_phase4_runtime -v ON_ERROR_STOP=1 -f tests/phase4-college-verification-postgres-runtime.sql
           createdb -h 127.0.0.1 -U postgres hapn_phase5_runtime
           psql -h 127.0.0.1 -U postgres -d hapn_phase5_runtime -v ON_ERROR_STOP=1 -f tests/phase5-chat-block-controls-postgres-runtime.sql
+          createdb -h 127.0.0.1 -U postgres hapn_event_submission_runtime
+          psql -h 127.0.0.1 -U postgres -d hapn_event_submission_runtime -v ON_ERROR_STOP=1 -f tests/event-submission-rate-limit-postgres-runtime.sql
 
   supabase-auth-mfa-runtime:
     runs-on: ubuntu-latest
