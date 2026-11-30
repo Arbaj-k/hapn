@@ -8,7 +8,9 @@
   var reloadOnControllerChange = false;
 
   function showUpdateNotice() {
-    if (!waitingWorker || document.getElementById('hapn-update-notice')) return;
+    var dismissed = false;
+    try { dismissed = window.sessionStorage.getItem('hapn-pwa-update-dismissed-v5') === '1'; } catch (_) {}
+    if (!waitingWorker || dismissed || document.getElementById('hapn-update-notice')) return;
     var notice = document.createElement('aside');
     notice.id = 'hapn-update-notice';
     notice.className = 'hapn-pwa-update';
@@ -24,6 +26,7 @@
       if (button) { button.disabled = true; button.textContent = 'Updating…'; }
     });
     document.getElementById('hapn-update-later').addEventListener('click', function () {
+      try { window.sessionStorage.setItem('hapn-pwa-update-dismissed-v5', '1'); } catch (_) {}
       notice.remove();
     });
   }
