@@ -57,6 +57,7 @@ assert.match(verificationFinalization, /student completed college verification/)
 assert.match(verificationFinalization, /status = 'pending'/);
 assert.match(verificationCancellation, /'rejected','cancelled'/);
 assert.match(verificationCancellation, /status='cancelled'/);
+assert.match(verificationCancellation, /create trigger profiles_close_stale_college_verification_requests/);
 assert.match(verificationCancellation, /status = 'cancelled'/);
 assert.match(migration, /delete from public\.campus_members where user_id = old\.user_id/);
 assert.match(migration, /create or replace view public\.public_profiles/);
