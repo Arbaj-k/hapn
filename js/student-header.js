@@ -9,7 +9,7 @@ function addStyles(){
  document.head.appendChild(style);
 }
 async function init(){
- const header=document.querySelector('.site-header .header-inner');
+ const header=document.querySelector('.site-header .header-inner, .header .header-inner, .hapn-global-bar, .sidebar .brand');
  if(!header||!sb?.auth)return;
  try{
   const {data,error}=await sb.auth.getSession();if(error||!data.session?.user)return;
