@@ -5,7 +5,9 @@ const path = require('node:path');
 
 const root = path.join(__dirname, '..');
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
+const excludedBrowserDirs = new Set(['.git', '.github', 'node_modules', '_site', 'docs', 'tests', 'supabase', 'cloudflare']);
 const walk = (dir) => fs.readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap((entry) => {
+  if (entry.isDirectory() && excludedBrowserDirs.has(entry.name)) return [];
   const full = path.join(dir, entry.name);
   if (entry.isDirectory()) return walk(full);
   return [full];
@@ -24,7 +26,7 @@ assert.match(build, /payload\.role !== 'anon'/);
 assert.match(build, /service-role keys are forbidden/i);
 
 // High-confidence secret patterns must never appear in browser-delivered source.
-const browserFiles = ['index.html', ...walk('js'), ...walk('admin'), ...walk('css')]
+const browserFiles = walk('.')
   .filter((file) => /\.(?:html|js|css)$/i.test(file) && !file.endsWith('/config.js'));
 const secretPatterns = [
   /sb_secret_[A-Za-z0-9_-]{20,}/i,
