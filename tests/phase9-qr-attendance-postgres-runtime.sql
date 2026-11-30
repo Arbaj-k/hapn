@@ -179,7 +179,12 @@ begin
 
   -- The registered student can check in once.
   perform set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',true);
-  perform set_config('request.jwt.claims','{"sub":"22222222-2222-4222-8222-222222222222","aal":"aal1"}',true);
+  perform set_config('request.jwt.claims','{"sub":"22222222-2222-4222-8222-222222222222","aal":"aal1","is_anonymous":true}',true);
+  v_failed:=false;
+  begin perform * from public.check_in_event_with_qr(v_token);
+  exception when others then if sqlstate='42501' then v_failed:=true; else raise; end if; end;
+  if not v_failed then raise exception 'anonymous auth user checked in'; end if;
+  perform set_config('request.jwt.claims','{"sub":"22222222-2222-4222-8222-222222222222","aal":"aal1","is_anonymous":false}',true);
   select count(*) into v_count from public.check_in_event_with_qr(v_token);
   if v_count<>1 then raise exception 'valid student check-in did not return one receipt'; end if;
   select count(*) into v_count from public.my_event_attendance();
