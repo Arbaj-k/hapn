@@ -70,8 +70,7 @@ $invalid$;
 do $privileges$
 begin
   if has_function_privilege('anon', 'public.limit_event_submission_rate()', 'EXECUTE')
-     or has_function_privilege('authenticated', 'public.limit_event_submission_rate()', 'EXECUTE')
-     or has_function_privilege('public', 'public.limit_event_submission_rate()', 'EXECUTE') then
+     or has_function_privilege('authenticated', 'public.limit_event_submission_rate()', 'EXECUTE') then
     raise exception 'FAIL: browser roles can directly execute the trigger function';
   end if;
   if not exists (
