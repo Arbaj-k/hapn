@@ -188,7 +188,8 @@ Deno.serve(async (req: Request) => {
       crypto.getRandomValues(random);
       const rawToken = hex(random);
       const tokenHash = await sha256(rawToken);
-      await service.from("college_verification_tokens").delete()
+      // Invalidate previous outstanding links without deleting their rate-limit history.
+      await service.from("college_verification_tokens").update({ consumed_at: new Date().toISOString() })
         .eq("user_id", authData.user.id).is("consumed_at", null);
       const requestedReturn = typeof body.return_to === "string" ? body.return_to : "/profile/";
       let returnPath = "/profile/";
