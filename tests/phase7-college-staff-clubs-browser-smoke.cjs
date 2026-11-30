@@ -77,7 +77,36 @@ async function run(){
     await staffPage.waitForFunction(()=>document.querySelector('#admin-content')?.hidden===false);
     assert.equal(await staffPage.locator('#staff-management').isHidden(),true);
     await staffPage.locator('#clubs-list').getByText('Robotics Club').waitFor();
-    console.log('Phase 7 Chromium smoke passed: College Admin invitation/club flows and delegated staff Clubs access.');
+    const studentPage = await browser.newPage();
+    const studentRows = { clubs:[{id:'club-1',college_id:'college-1',name:'Robotics Club',slug:'robotics',description:'Build and learn together.',category:'Technology',logo_url:null,status:'approved'}], club_memberships:[], profiles:[{user_id:'student-1',role:'student',is_active:true,college_id:'college-1'}] };
+    const studentMock = `(() => {
+      const rows=${JSON.stringify(studentRows)};
+      function client(){
+        function from(table){let filters=[],operation='select',payload=null,single=false;
+          const q={select(){return q;},eq(k,v){filters.push(row=>row[k]===v);return q;},order(){return q;},maybeSingle(){single=true;return q;},insert(v){operation='insert';payload=v;return q;},
+            then(resolve,reject){try{const list=rows[table]||[];let data;
+              if(operation==='insert'){const values=Array.isArray(payload)?payload:[payload];values.forEach(v=>list.push({...v,id:'membership-'+(list.length+1)}));data=values;}
+              else data=list.filter(row=>filters.every(test=>test(row)));
+              return Promise.resolve({data:single?(data[0]||null):data,error:null}).then(resolve,reject);
+            }catch(error){return Promise.reject(error).then(resolve,reject);}}
+          };return q;
+        }
+        return {from,auth:{getUser:async()=>({data:{user:{id:'student-1',email:'student@example.test'}},error:null})}};
+      }
+      window.sb=client();window.sbPublic=client();window.__studentRows=rows;
+    })();`;
+    await studentPage.route('https://cdn.jsdelivr.net/**',route=>route.fulfill({status:200,contentType:'application/javascript',body:''}));
+    await studentPage.route('**/js/config.js',route=>route.fulfill({status:200,contentType:'application/javascript',body:'window.CE_CONFIG={};'}));
+    await studentPage.route('**/js/supabase.js*',route=>route.fulfill({status:200,contentType:'application/javascript',body:studentMock}));
+    await studentPage.route('**/js/common.js',route=>route.fulfill({status:200,contentType:'application/javascript',body:commonStub}));
+    await studentPage.route('**/js/college-selection.js*',route=>route.fulfill({status:200,contentType:'application/javascript',body:"window.HapnCollegeSelection={ready:Promise.resolve(),get:()=> 'college-1',getName:()=> 'College One',set:()=>true};"}));
+    await studentPage.goto(base+'/clubs/');
+    await studentPage.getByRole('heading',{name:'Robotics Club'}).waitFor();
+    await studentPage.getByRole('button',{name:'Request to join'}).click();
+    await studentPage.getByText(/Request sent/).waitFor();
+    assert.equal(await studentPage.evaluate(()=>window.__studentRows.club_memberships.length),1);
+    assert.equal(await studentPage.evaluate(()=>window.__studentRows.club_memberships[0].user_id),'student-1');
+    console.log('Phase 7 Chromium smoke passed: College Admin, delegated staff and student Clubs discovery/join request flows.');
   } finally { await browser.close(); server.close(); }
 }
 run().catch(error=>{console.error(error);process.exitCode=1;server.close();});
