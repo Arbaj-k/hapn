@@ -377,23 +377,7 @@ create index if not exists college_verification_college_queue
 
 alter table public.college_verification_requests enable row level security;
 revoke all on public.college_verification_requests from public, anon;
-grant select,insert on public.college_verification_requests to authenticated;
-
-drop policy if exists "Students create own manual verification requests" on public.college_verification_requests;
-create policy "Students create own manual verification requests"
-  on public.college_verification_requests for insert to authenticated
-  with check (
-    user_id=(select auth.uid())
-    and status='pending'
-    and reviewed_by is null
-    and reviewed_at is null
-    and exists (
-      select 1 from public.profiles p
-      join public.colleges c on c.id=p.college_id and c.is_active=true
-      where p.user_id=(select auth.uid()) and p.role='student' and p.is_active=true
-        and p.college_id=college_verification_requests.college_id
-    )
-  );
+grant select on public.college_verification_requests to authenticated;
 
 drop policy if exists "Students and assigned admins read verification requests" on public.college_verification_requests;
 create policy "Students and assigned admins read verification requests"
