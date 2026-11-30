@@ -56,6 +56,9 @@ jobs:
       - name: Verify Cloudflare security Worker
         run: node tests/cloudflare-worker-smoke.cjs
 
+      - name: Verify Firebase Performance Monitoring integration
+        run: node tests/firebase-performance-smoke.cjs
+
       - name: Generate browser config from repository variables
         env:
           SUPABASE_URL: ${{ vars.SUPABASE_URL }}
