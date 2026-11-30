@@ -29,6 +29,9 @@ jobs:
       - name: Run production hardening regression tests
         run: node tests/production-hardening-smoke.cjs
 
+      - name: Verify events compatibility script cache version
+        run: node tests/events-script-cache-version.test.cjs
+
       - name: Verify profile header schema compatibility
         run: node tests/student-header-schema-compatibility.test.cjs
 
