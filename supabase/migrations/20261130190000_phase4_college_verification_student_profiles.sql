@@ -438,6 +438,9 @@ begin
   if not found or v_profile.college_id is null then
     raise exception 'Choose your college in your profile first';
   end if;
+  if not exists(select 1 from public.colleges c where c.id=v_profile.college_id and c.is_active=true) then
+    raise exception 'Your selected college is not currently active on Hapn';
+  end if;
   if exists (
     select 1 from public.college_verification_requests r
     where r.user_id=auth.uid() and r.status='pending'
@@ -515,6 +518,9 @@ begin
   where id=p_request_id
   for update;
   if not found then raise exception 'Verification request not found'; end if;
+  if not exists(select 1 from public.colleges c where c.id=v_request.college_id and c.is_active=true) then
+    raise exception 'This college is not currently active on Hapn';
+  end if;
   if public.is_college_admin() and not public.is_super_admin()
      and public.current_college_id() is distinct from v_request.college_id then
     raise exception 'This request belongs to another college' using errcode='42501';
