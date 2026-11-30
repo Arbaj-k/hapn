@@ -35,8 +35,8 @@ for (const file of [
 }
 
 const migration = read('supabase/migrations/20261130000200_phase3_admin_mfa_enforcement.sql');
-for (const table of ['colleges', 'events', 'admin_invitations', 'college_email_domains', 'hapn_inbox', 'profiles']) {
-  assert.match(migration, new RegExp('create trigger require_admin_aal2_' + table + '\\b'), table + ' must have an AAL2 trigger');
+for (const [table, trigger] of [['colleges', 'colleges'], ['events', 'events'], ['admin_invitations', 'invitations'], ['college_email_domains', 'domains'], ['hapn_inbox', 'inbox'], ['profiles', 'profiles']]) {
+  assert.match(migration, new RegExp('create trigger require_admin_aal2_' + trigger + '\\b[\\s\\S]{0,120} on public\\.' + table), table + ' must have an AAL2 trigger');
 }
 assert.match(migration, /coalesce\(\(select auth\.jwt\(\) ->> 'aal'\), ''\) <> 'aal2'/);
 assert.match(migration, /set search_path = ''/);
