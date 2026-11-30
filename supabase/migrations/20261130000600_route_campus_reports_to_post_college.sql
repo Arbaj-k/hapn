@@ -3,6 +3,21 @@
 -- moderation evidence must only be routed to that post's owning college.
 begin;
 
+-- Correct existing report records and their inbox copies so old cross-college
+-- reports are visible only to the college responsible for the reported post.
+update public.campus_post_reports r
+set college_id = p.college_id
+from public.campus_posts p
+where p.id = r.post_id
+  and r.college_id is distinct from p.college_id;
+
+update public.hapn_inbox i
+set college_id = p.college_id
+from public.campus_posts p
+where i.source_type = 'campus_post_report'
+  and i.source_id = p.id
+  and i.college_id is distinct from p.college_id;
+
 drop policy if exists "Members submit reports for campus posts" on public.campus_post_reports;
 create policy "Members submit reports for campus posts"
   on public.campus_post_reports
