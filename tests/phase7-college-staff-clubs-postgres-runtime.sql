@@ -258,3 +258,30 @@ do $accepted_staff_context$ declare v_context jsonb; begin
  end if;
 end $accepted_staff_context$;
 reset role;
+
+-- College Admin can suspend and reactivate delegated staff, but only within their college.
+reset role;
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
+select set_config('request.jwt.claims','{"sub":"11111111-1111-4111-8111-111111111111","aal":"aal2","session_id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"}',false);
+set role authenticated;
+select public.set_college_staff_status((
+  select (x->>'id')::uuid
+  from jsonb_array_elements(public.list_college_staff_management()->'staff') as x
+  where x->>'user_id'='33333333-3333-4333-8333-333333333333'
+),'suspended');
+do $staff_suspend$ begin
+ if not exists(select 1 from public.college_staff where user_id='33333333-3333-4333-8333-333333333333' and status='suspended') then
+  raise exception 'FAIL: College Admin could not suspend delegated staff';
+ end if;
+end $staff_suspend$;
+select public.set_college_staff_status((
+  select (x->>'id')::uuid
+  from jsonb_array_elements(public.list_college_staff_management()->'staff') as x
+  where x->>'user_id'='33333333-3333-4333-8333-333333333333'
+),'active');
+do $staff_reactivate$ begin
+ if not exists(select 1 from public.college_staff where user_id='33333333-3333-4333-8333-333333333333' and status='active') then
+  raise exception 'FAIL: College Admin could not reactivate suspended staff';
+ end if;
+end $staff_reactivate$;
+reset role;
