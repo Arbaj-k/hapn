@@ -152,8 +152,10 @@ update public.events set "date"=(pg_catalog.now() at time zone 'Asia/Kolkata')::
   "time"=time '00:00',end_date=(pg_catalog.now() at time zone 'Asia/Kolkata')::date,end_time=time '23:59'
 where id='aaaaaaaa-0000-4000-8000-000000000001';
 
+create table public.phase9_qr_test_tokens(token text,rotated text);
+grant select,insert on public.phase9_qr_test_tokens to authenticated;
 set role authenticated;
-do $$
+do $
 declare
   v_session uuid;
   v_same_session uuid;
@@ -173,6 +175,7 @@ begin
   if length(v_token)<>64 then raise exception 'QR token is not a 256-bit hex value'; end if;
   select qr_token into v_rotated from public.issue_event_attendance_qr('aaaaaaaa-0000-4000-8000-000000000001');
   if v_rotated=v_token then raise exception 'QR challenge did not rotate'; end if;
+  insert into public.phase9_qr_test_tokens(token,rotated) values(v_token,v_rotated);
 
   -- The registered student can check in once.
   perform set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',true);
@@ -211,19 +214,6 @@ begin
   exception when others then if sqlstate='42501' then v_failed:=true; else raise; end if; end;
   if not v_failed then raise exception 'cross-college student checked in'; end if;
 
-  -- Expired challenge must fail even if its QR string is otherwise well formed.
-  perform set_config('request.jwt.claim.sub','99999999-9999-4999-8999-999999999999',true);
-  perform set_config('request.jwt.claims','{"sub":"99999999-9999-4999-8999-999999999999","aal":"aal2","session_id":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"}',true);
-  update public.event_attendance_challenges
-    set expires_at=pg_catalog.now()-interval '1 second'
-    where token_digest=extensions.digest(convert_to(v_rotated,'UTF8'),'sha256');
-  perform set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',true);
-  perform set_config('request.jwt.claims','{"sub":"22222222-2222-4222-8222-222222222222","aal":"aal1"}',true);
-  v_failed:=false;
-  begin perform * from public.check_in_event_with_qr(v_rotated);
-  exception when others then if sqlstate='22023' then v_failed:=true; else raise; end if; end;
-  if not v_failed then raise exception 'expired QR challenge was accepted'; end if;
-
   -- Admin aggregate/roster is scoped to the same college and contains no email addresses.
   perform set_config('request.jwt.claim.sub','99999999-9999-4999-8999-999999999999',true);
   perform set_config('request.jwt.claims','{"sub":"99999999-9999-4999-8999-999999999999","aal":"aal2","session_id":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"}',true);
@@ -242,6 +232,22 @@ begin
   exception when others then if sqlstate='P0002' then v_failed:=true; else raise; end if; end;
   if not v_failed then raise exception 'closed attendance session issued another QR'; end if;
 end $$;
+reset role;
+update public.event_attendance_challenges
+  set expires_at=pg_catalog.now()-interval '1 second'
+  where token_digest=extensions.digest(convert_to((select rotated from public.phase9_qr_test_tokens limit 1),'UTF8'),'sha256');
+set role authenticated;
+do $
+declare v_token text; v_failed boolean:=false;
+begin
+  select rotated into v_token from public.phase9_qr_test_tokens limit 1;
+  perform set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',true);
+  perform set_config('request.jwt.claims','{"sub":"22222222-2222-4222-8222-222222222222","aal":"aal1"}',true);
+  begin perform * from public.check_in_event_with_qr(v_token);
+  exception when others then if sqlstate='22023' then v_failed:=true; else raise; end if; end;
+  if not v_failed then raise exception 'expired QR challenge was accepted'; end if;
+end $;
+
 reset role;
 
 -- A checked-in registration cannot be cancelled and attendance evidence prevents event deletion.
@@ -262,4 +268,5 @@ begin
     raise exception 'attendance history was not preserved';
   end if;
 end $$;
+drop table public.phase9_qr_test_tokens;
 select 'Phase 9 PostgreSQL QR attendance runtime checks passed' as result;
