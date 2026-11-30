@@ -12,17 +12,17 @@ alter default privileges for role postgres in schema public
 create table public.cleanup_fixture(id int primary key);
 insert into public.cleanup_fixture values (1);
 
-create function public.internal_cleanup_fixture()
+create function public.hapn_cleanup_expired_chat()
 returns void language sql
 as $$ delete from public.cleanup_fixture where id=1 $$;
 
-create function public.trigger_helper_fixture()
+create function public.set_updated_at()
 returns trigger language plpgsql
 as $$ begin new.updated_at := now(); return new; end $$;
 
 create table public.trigger_fixture(id int primary key, updated_at timestamptz);
 create trigger trigger_fixture_updated before update on public.trigger_fixture
-for each row execute function public.trigger_helper_fixture();
+for each row execute function public.set_updated_at();
 
 create function public.explicit_public_rpc_fixture()
 returns text language sql as $$ select 'ok'::text $$;
@@ -32,17 +32,17 @@ grant execute on function public.explicit_public_rpc_fixture() to anon, authenti
 
 do $grants$
 begin
-  if has_function_privilege('anon','public.internal_cleanup_fixture()','EXECUTE')
-     or has_function_privilege('authenticated','public.internal_cleanup_fixture()','EXECUTE')
-     or has_function_privilege('anon','public.trigger_helper_fixture()','EXECUTE')
-     or has_function_privilege('authenticated','public.trigger_helper_fixture()','EXECUTE') then
+  if has_function_privilege('anon','public.hapn_cleanup_expired_chat()','EXECUTE')
+     or has_function_privilege('authenticated','public.hapn_cleanup_expired_chat()','EXECUTE')
+     or has_function_privilege('anon','public.set_updated_at()','EXECUTE')
+     or has_function_privilege('authenticated','public.set_updated_at()','EXECUTE') then
     raise exception 'FAIL: browser roles retained internal function EXECUTE';
   end if;
   if not has_function_privilege('anon','public.explicit_public_rpc_fixture()','EXECUTE')
      or not has_function_privilege('authenticated','public.explicit_public_rpc_fixture()','EXECUTE') then
     raise exception 'FAIL: explicit public RPC grant was removed';
   end if;
-  if not has_function_privilege('service_role','public.internal_cleanup_fixture()','EXECUTE') then
+  if not has_function_privilege('service_role','public.hapn_cleanup_expired_chat()','EXECUTE') then
     raise exception 'FAIL: service_role default function grant was changed';
   end if;
   raise notice 'PASS: internal helper grants removed; explicit RPC and service_role grants preserved';
