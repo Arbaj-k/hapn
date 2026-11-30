@@ -80,6 +80,8 @@ assert.match(profile, /college-verification/);
 assert.match(profile, /profile-avatars/);
 assert.match(profile, /college_id/);
 assert.match(header, /student-header-popover/);
+assert.match(header, /__hapnStudentHeaderStarted/);
+assert.match(profile, /finally\{setBusy\('manual-submit',false\);await loadManualStatus\(\);\}/);
 assert.match(header, /sb\.auth\.signOut/);
 assert.match(confirm, /action:'confirm'/);
 assert.match(confirm, /return_path/);
