@@ -173,6 +173,16 @@ html:has(body.community-mode){height:auto;overflow-y:auto!important}body.communi
 </div>
 <div class="notice" id="connectionNotice" hidden>Be respectful. Keep personal details private.</div>
 </div></main>
+<dialog id="blockedUsersDialog" aria-labelledby="blockedUsersTitle" style="width:min(92vw,420px);max-height:80vh;border:1px solid #e5e7eb;border-radius:16px;padding:20px;box-shadow:0 20px 60px #0003">
+<div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><h2 id="blockedUsersTitle" style="margin:0;font-size:1.15rem">Blocked users</h2><button type="button" id="closeBlockedUsers" aria-label="Close blocked users" style="border:0;background:transparent;font-size:1.4rem;cursor:pointer">×</button></div>
+<p id="blockedUsersEmpty" hidden style="color:#64748b">You have not blocked anyone.</p><div id="blockedUsersList" style="display:grid;gap:10px;margin-top:14px"></div>
+</dialog>
+<style>
+#blockedUsersDialog::backdrop{background:rgba(15,23,42,.48)}
+#blockedUsersDialog .blocked-user-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #e5e7eb}
+#blockedUsersDialog .blocked-user-item button{border:1px solid #d1d5db;border-radius:9px;background:#fff;padding:7px 12px;cursor:pointer}
+#blockedUsersDialog .blocked-user-item button:disabled{opacity:.55;cursor:wait}
+</style>
 <footer class="footer"><div class="container footer-inner"><span>© 2026 Hapn · Know What’s Happening</span><nav class="footer-links" aria-label="Privacy and safety"><button class="footer-safety" id="manageBlocks" type="button">Blocked users</button><button class="footer-safety" id="safetyInfo" type="button">Privacy &amp; Safety</button><a href="/terms/">Terms</a><a href="/help/">Help</a></nav></div></footer>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script>
 <script src="/js/config.js"></script>
