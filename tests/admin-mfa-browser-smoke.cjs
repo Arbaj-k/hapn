@@ -20,7 +20,8 @@ const server = http.createServer((req, res) => {
 function mockInit(profileResult, factorStatus = 'verified', initiallySignedIn = true) {
   return `(() => {
     let aal = 'aal1';
-    let signedIn = ${initiallySignedIn};
+    if (${initiallySignedIn}) localStorage.setItem('hapn-browser-test-auth', '1');
+    let signedIn = localStorage.getItem('hapn-browser-test-auth') === '1';
     const user = { id: 'browser-test-user', email: 'admin@example.test' };
     const profileResponse = ${JSON.stringify(profileResult)};
     const factorStatus = ${JSON.stringify(factorStatus)};
@@ -35,10 +36,10 @@ function mockInit(profileResult, factorStatus = 'verified', initiallySignedIn = 
     const client = {
       from: query,
       auth: {
-        getSession: async () => ({data:{session:signedIn ? {user, access_token:'fake'} : null},error:null}),
+        getSession: async () => ({data:{session:localStorage.getItem('hapn-browser-test-auth') === '1' ? {user, access_token:'fake'} : null},error:null}),
         getUser: async () => ({data:{user},error:null}),
-        signOut: async () => { signedIn = false; return {error:null}; },
-        signInWithPassword: async () => { signedIn = true; return {data:{user},error:null}; },
+        signOut: async () => { signedIn = false; localStorage.removeItem('hapn-browser-test-auth'); return {error:null}; },
+        signInWithPassword: async () => { signedIn = true; localStorage.setItem('hapn-browser-test-auth', '1'); return {data:{user},error:null}; },
         mfa: {
           getAuthenticatorAssuranceLevel: async () => ({data:{currentLevel:aal,nextLevel:aal},error:null}),
           listFactors: async () => ({data:{totp:[{id:'factor-1',status:factorStatus}]},error:null}),
