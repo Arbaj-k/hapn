@@ -28,7 +28,7 @@ async function init(){
   }
   const pop=document.createElement('div');pop.className='student-header-popover';pop.setAttribute('aria-label','Student account');
   const email=document.createElement('div');email.className='student-header-email';email.textContent=profile.full_name||user.email||'Hapn student';pop.appendChild(email);
-  const links=[['Profile','/profile/'],['Campus Board','/connect/board/'],['Account Settings','/profile/#account-settings']];
+  const links=[['Profile','/profile/'],['Campus Board','/connect/board/'],['Anonchat','/chat/'],['Account Settings','/profile/#account-settings']];
   for(const [label,href] of links){const a=document.createElement('a');a.href=href;a.textContent=label;pop.appendChild(a);}
   const logout=document.createElement('button');logout.type='button';logout.textContent='Log out';logout.addEventListener('click',async()=>{logout.disabled=true;await sb.auth.signOut();location.replace('/');});pop.appendChild(logout);
   menu.append(trigger,pop);header.appendChild(menu);
