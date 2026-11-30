@@ -24,6 +24,7 @@ jobs:
           node --check js/auth.js
           node --check js/admin.js
           node --check js/admin-clubs.js
+          node --check js/accept-staff-invite.js
           node --check js/events.js
           node --check js/invite-accept.js
           node --check js/send-message.js
@@ -173,6 +174,7 @@ jobs:
           deno check --no-lock supabase/functions/fcm-notifications/index.ts
           deno check --no-lock supabase/functions/submit-hapn-inbox/index.ts
           deno check --no-lock supabase/functions/college-verification/index.ts
+          deno check --no-lock supabase/functions/college-staff/index.ts
 
   admin-mfa-browser-runtime:
     # Playwright 1.58 currently supports Ubuntu 24.04 on GitHub-hosted runners.
