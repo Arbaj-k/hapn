@@ -19,6 +19,9 @@ jobs:
           node-version: 20
       - name: Check frontend JavaScript syntax
         run: |
+          node --check sw.js
+          node --check js/pwa.js
+          node --check js/attendance.js
           node --check js/super-admin.js
           node --check js/super-admin-login.js
           node --check js/auth.js
@@ -93,6 +96,8 @@ jobs:
         run: node tests/phase7-college-staff-clubs.test.cjs
       - name: Run Phase 8 event registration checks
         run: node tests/phase8-event-registration.test.cjs
+      - name: Run Phase 9 QR attendance and PWA security checks
+        run: node tests/phase9-qr-attendance-pwa.test.cjs
       - name: Run Campus Board identity forward-hardening checks
         run: node tests/campus-post-identity-forward-hardening.test.cjs
 
@@ -130,6 +135,8 @@ jobs:
           psql -h 127.0.0.1 -U postgres -d hapn_phase7_runtime -v ON_ERROR_STOP=1 -f tests/phase7-college-staff-clubs-postgres-runtime.sql
           createdb -h 127.0.0.1 -U postgres hapn_phase8_runtime
           psql -h 127.0.0.1 -U postgres -d hapn_phase8_runtime -v ON_ERROR_STOP=1 -f tests/phase8-event-registration-postgres-runtime.sql
+          createdb -h 127.0.0.1 -U postgres hapn_phase9_runtime
+          psql -h 127.0.0.1 -U postgres -d hapn_phase9_runtime -v ON_ERROR_STOP=1 -f tests/phase9-qr-attendance-postgres-runtime.sql
           createdb -h 127.0.0.1 -U postgres hapn_event_submission_runtime
           psql -h 127.0.0.1 -U postgres -d hapn_event_submission_runtime -v ON_ERROR_STOP=1 -f tests/event-submission-rate-limit-postgres-runtime.sql
           createdb -h 127.0.0.1 -U postgres hapn_event_submission_mfa_runtime
@@ -239,5 +246,11 @@ jobs:
         run: node tests/phase7-college-staff-clubs-browser-smoke.cjs
       - name: Exercise Phase 8 student event registration in Chromium
         run: node tests/phase8-event-registration-browser-smoke.cjs
+      - name: Exercise Phase 9 PWA install and update in Chromium
+        run: node tests/phase9-pwa-browser-smoke.cjs
+      - name: Exercise Phase 9 student QR check-in in Chromium
+        run: node tests/phase9-attendance-browser-smoke.cjs
+      - name: Exercise Phase 9 College Admin QR controls in Chromium
+        run: node tests/phase9-admin-attendance-browser-smoke.cjs
       - name: Exercise Anonchat header at desktop, tablet and mobile widths
         run: node tests/anonchat-responsive-browser-smoke.cjs
