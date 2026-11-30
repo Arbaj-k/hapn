@@ -345,6 +345,24 @@ begin
 end
 $function$;
 
+create or replace function public.phase9_close_attendance_on_event_change()
+returns trigger language plpgsql security definer set search_path=''
+as $function$
+begin
+  if new.is_published is not true or new.registration_mode<>'internal'
+     or new.college_id is distinct from old.college_id then
+    update public.event_attendance_sessions s
+      set status='closed',closed_at=pg_catalog.now()
+      where s.event_id=old.id and s.status='open';
+  end if;
+  return new;
+end
+$function$;
+drop trigger if exists events_close_attendance_when_unavailable on public.events;
+create trigger events_close_attendance_when_unavailable
+  before update of is_published,registration_mode,college_id on public.events
+  for each row execute function public.phase9_close_attendance_on_event_change();
+
 create or replace function public.phase9_prevent_cancel_after_checkin()
 returns trigger language plpgsql security definer set search_path=''
 as $function$
@@ -364,6 +382,7 @@ create trigger event_registration_prevent_cancel_after_checkin
 
 revoke all on function public.phase9_is_live_college_admin(uuid) from public,anon,authenticated;
 revoke all on function public.phase9_prevent_cancel_after_checkin() from public,anon,authenticated;
+revoke all on function public.phase9_close_attendance_on_event_change() from public,anon,authenticated;
 revoke all on function public.open_event_attendance(uuid) from public,anon;
 revoke all on function public.close_event_attendance(uuid) from public,anon;
 revoke all on function public.college_event_attendance_session_status(uuid) from public,anon;
