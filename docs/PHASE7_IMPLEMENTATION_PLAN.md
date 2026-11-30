@@ -1,6 +1,6 @@
 # Phase 7 — College Admin, Staff & Clubs
 
-Status: foundation in progress on an isolated branch. Clubs schema and College Admin management UI are implemented as an initial vertical slice. Staff invitation lifecycle, permission administration UI, and broader delegated permissions remain incomplete. No production changes, merge, or deployment.
+Status: implementation in progress on an isolated branch. Clubs schema, College Admin management UI, delegated Clubs staff access, and invitation lifecycle are implemented in the current branch. Latest CI is being re-run after fixing browser-test JavaScript syntax and invalid SHA-256 test fixtures. Student-facing Clubs discovery/join UI, broader delegated permissions, and full end-to-end mail/MFA preview verification remain incomplete. No production migration, Edge Function deployment, Cloudflare change, merge, or production deployment.
 
 ## Goal
 
@@ -72,7 +72,7 @@ Extend Hapn's existing multi-college administration with safely delegated colleg
 - Added database RPCs for college-scoped invitation issuance/listing/revocation and staff status lifecycle. Management RPCs require an active College Admin and a live AAL2 session; invitation issuance is capped at 10 per college per hour.
 - Added a staff invitation acceptance page and MFA route. Delegated Clubs access is granted only after the staff member has an active membership and a live AAL2 session; database policies enforce that check as well as college scope.
 - CI now includes syntax/type checks for the new acceptance client and Edge Function, and static/PostgreSQL/Chromium coverage is being extended for the invitation lifecycle. CI must pass on the final PR head before this phase can be considered merge-ready.
-- Still not implemented: delegated staff access to event review/Campus Board/inbox/Fests, separate permission assignment beyond the initial `clubs_manage` allowlist, student-facing Clubs discovery and public join/request UI, and final end-to-end verification of the complete invitation email + MFA journey. Do not treat Phase 7 as complete.
+- Still not implemented: student-facing approved-Clubs discovery and public join/request UI; delegated staff access to event review/Campus Board/inbox/Fests; separate permission assignment beyond the initial `clubs_manage` allowlist; and final end-to-end verification of the complete invitation email + MFA journey in a deployed preview. Latest CI must be green on the final PR head before merge review. Do not treat Phase 7 as complete.
 
 ## Current phase branch
 
