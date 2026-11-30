@@ -214,7 +214,7 @@ create policy "Super admins read admin audit log"
   using (
     public.is_real_campus_user()
     and public.is_super_admin()
-    and public.require_live_super_admin_aal2() = auth.uid()
+    and public.require_live_super_admin_aal2() is not null
   );
 
 drop policy if exists "Super admins read all feature flags" on public.college_feature_flags;
