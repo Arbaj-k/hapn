@@ -278,7 +278,7 @@ end $$;
 -- with a live Auth session. Its state changes create a privacy-safe audit row.
 select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', false);
 select set_config('request.jwt.claims', '{"sub":"11111111-1111-4111-8111-111111111111","aal":"aal1","session_id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"}', false);
-do $phase6_aal1$do $phase6_feature_flag_aal1$
+do $phase6_feature_flag_aal1$
 begin
   begin
     perform public.set_college_feature_flag('phase6_test_flag',true,null,'test');
@@ -289,7 +289,7 @@ begin
 end
 $phase6_feature_flag_aal1$;
 
-
+do $phase6_aal1$
 begin
   begin
     perform public.set_platform_maintenance_mode(true);
