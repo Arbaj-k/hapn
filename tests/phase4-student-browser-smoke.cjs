@@ -18,20 +18,22 @@ const server = http.createServer((req,res) => {
 });
 const mockSupabase = `(() => {
   const user = {id:'phase4-browser-student',email:'student@example.test',user_metadata:{full_name:'Browser Student'}};
-  let session = null;
-  window.__phase4Calls = [];
+  let session = JSON.parse(localStorage.getItem('phase4-browser-session') || 'null');
+  window.__phase4Calls = JSON.parse(localStorage.getItem('phase4-browser-calls') || '[]');
+  const record = entry => { window.__phase4Calls.push(entry); localStorage.setItem('phase4-browser-calls',JSON.stringify(window.__phase4Calls)); };
+  const saveSession = value => { session=value; if(value)localStorage.setItem('phase4-browser-session',JSON.stringify(value)); else localStorage.removeItem('phase4-browser-session'); };
   const ok = data => ({data,error:null});
   const auth = {
     getSession: async () => ok({session}),
     getUser: async () => ok({user:session?.user || null}),
-    signUp: async args => { window.__phase4Calls.push(['signUp',args.email]); session={user}; return ok({user,session}); },
-    signInWithPassword: async args => { window.__phase4Calls.push(['signInWithPassword',args.email]); session={user}; return ok({user,session}); },
-    signInWithOAuth: async args => { window.__phase4Calls.push(['signInWithOAuth',args.provider]); return ok({url:'https://accounts.google.test'}); },
-    resetPasswordForEmail: async email => { window.__phase4Calls.push(['resetPasswordForEmail',email]); return {error:null}; },
-    exchangeCodeForSession: async code => { window.__phase4Calls.push(['exchangeCodeForSession',code]); session={user}; return {error:null}; },
-    setSession: async tokens => { window.__phase4Calls.push(['setSession']); session={user}; return {error:null}; },
+    signUp: async args => { record(['signUp',args.email]); saveSession({user}); return ok({user,session}); },
+    signInWithPassword: async args => { record(['signInWithPassword',args.email]); saveSession({user}); return ok({user,session}); },
+    signInWithOAuth: async args => { record(['signInWithOAuth',args.provider]); return ok({url:'https://accounts.google.test'}); },
+    resetPasswordForEmail: async email => { record(['resetPasswordForEmail',email]); return {error:null}; },
+    exchangeCodeForSession: async code => { record(['exchangeCodeForSession',code]); saveSession({user}); return {error:null}; },
+    setSession: async tokens => { record(['setSession']); saveSession({user}); return {error:null}; },
     updateUser: async () => ({error:null}),
-    signOut: async () => { session=null; return {error:null}; }
+    signOut: async () => { saveSession(null); return {error:null}; }
   };
   window.supabase = {createClient:() => ({auth})};
 })();`;
@@ -50,7 +52,7 @@ async function run() {
     await page.locator('#password').fill('test-password-123');
     await page.locator('#signup-submit').click();
     await page.waitForURL('**/profile/');
-    assert.equal(await page.evaluate(()=>window.__phase4Calls[0][0]),'signUp');
+    assert.equal(await page.evaluate(()=>window.__phase4Calls.at(-1)[0]),'signUp');
 
     await page.goto(base+'/login/');
     await page.locator('#email').fill('student@example.test');
@@ -69,6 +71,7 @@ async function run() {
     await page.waitForURL('**/profile/');
     assert.equal(await page.evaluate(()=>window.__phase4Calls[0][0]),'exchangeCodeForSession');
 
+    await page.evaluate(()=>{localStorage.removeItem('phase4-browser-session');});
     await page.goto(base+'/profile/');
     await page.waitForURL('**/login/?next=*');
     assert.match(page.url(),/login\/\?next=/);
