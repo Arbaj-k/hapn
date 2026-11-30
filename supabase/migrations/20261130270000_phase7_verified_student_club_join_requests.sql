@@ -12,7 +12,7 @@ create policy "Verified students request club membership"
     and exists (
       select 1
       from public.profiles p
-      join public.clubs c on c.id = club_id
+      join public.clubs c on c.id = public.club_memberships.club_id
       where p.user_id = (select auth.uid())
         and p.role = 'student'
         and p.is_active is true
