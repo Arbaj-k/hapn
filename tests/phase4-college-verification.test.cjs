@@ -5,6 +5,7 @@ const path = require('node:path');
 const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 
 const migration = read('supabase/migrations/20261130190000_phase4_college_verification_student_profiles.sql');
+const verificationFinalization = read('supabase/migrations/20261130200000_phase4_finalize_student_verification.sql');
 const verification = read('supabase/functions/college-verification/index.ts');
 const auth = read('js/student-auth.js');
 const profile = read('js/student-profile.js');
@@ -49,6 +50,10 @@ assert.match(migration, /guard_student_profile_update/);
 assert.match(migration, /new\.college_email_verified is distinct from old\.college_email_verified/);
 assert.match(migration, /profiles_reset_verification_on_college_change/);
 assert.match(migration, /profiles_expire_college_verification_tokens/);
+assert.match(verificationFinalization, /create or replace function public\.finalize_student_college_verification/);
+assert.match(verificationFinalization, /set consumed_at = coalesce\(consumed_at, pg_catalog\.now\(\)\)/);
+assert.match(verificationFinalization, /Successful college verification/);
+assert.match(verificationFinalization, /status = 'pending'/);
 assert.match(migration, /delete from public\.campus_members where user_id = old\.user_id/);
 assert.match(migration, /create or replace view public\.public_profiles/);
 const publicView = migration.slice(migration.indexOf('create or replace view public.public_profiles'), migration.indexOf('revoke all on public.public_profiles'));
