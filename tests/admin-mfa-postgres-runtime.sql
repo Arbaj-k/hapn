@@ -101,7 +101,7 @@ end $$;
 -- Inactive profile plus stale legacy admins row must be denied even at AAL2.
 select set_config('request.jwt.claim.sub', '55555555-5555-4555-8555-555555555555', false);
 select set_config('request.jwt.claims', '{"sub":"55555555-5555-4555-8555-555555555555","aal":"aal2"}', false);
-do $
+do $inactive_guard$
 begin
   begin
     insert into public.events(title) values ('must reject inactive legacy-linked admin');
@@ -109,7 +109,7 @@ begin
   exception when insufficient_privilege then
     raise notice 'PASS: inactive admin with legacy row rejected even at AAL2';
   end;
-end $;
+end $inactive_guard$;
 
 -- Ordinary student and anonymous paths are not MFA-gated by this admin-only trigger.
 select set_config('request.jwt.claim.sub', '44444444-4444-4444-8444-444444444444', false);
