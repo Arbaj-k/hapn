@@ -117,15 +117,21 @@ Deno.serve(async (req: Request) => {
           signal: AbortSignal.timeout(10000),
         });
       } catch (deliveryError) {
-        await client.rpc("revoke_college_staff_invitation", { p_invitation_id: issued.invitation_id });
+        const { data: revoked, error: revokeError } = await client.rpc("revoke_college_staff_invitation", { p_invitation_id: issued.invitation_id });
         console.error("[college-staff] Invitation email transport failed.", deliveryError instanceof Error ? deliveryError.name : "unknown");
-        return json({ error: "The invitation could not be delivered. No active invitation was left behind." }, 502, origin);
+        const cleanupConfirmed = !revokeError && revoked === true;
+        return json({ error: cleanupConfirmed
+          ? "The invitation could not be delivered and was cancelled. You can safely try again."
+          : "Email delivery failed and cancellation could not be confirmed. Check the invitation list before retrying." }, 502, origin);
       }
       const mailResult = await response.json().catch(() => ({}));
       if (!response.ok || !mailResult.id) {
-        await client.rpc("revoke_college_staff_invitation", { p_invitation_id: issued.invitation_id });
+        const { data: revoked, error: revokeError } = await client.rpc("revoke_college_staff_invitation", { p_invitation_id: issued.invitation_id });
         console.error("[college-staff] Invitation email delivery failed.", response.status);
-        return json({ error: "The invitation could not be delivered. No active invitation was left behind." }, 502, origin);
+        const cleanupConfirmed = !revokeError && revoked === true;
+        return json({ error: cleanupConfirmed
+          ? "The invitation could not be delivered and was cancelled. You can safely try again."
+          : "Email delivery failed and cancellation could not be confirmed. Check the invitation list before retrying." }, 502, origin);
       }
       return json({ sent: true, expires_in_days: 7 }, 200, origin);
     }
