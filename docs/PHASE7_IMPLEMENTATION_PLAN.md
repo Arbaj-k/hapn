@@ -1,6 +1,6 @@
 # Phase 7 — College Admin, Staff & Clubs
 
-Status: initial repository audit complete; implementation plan prepared on an isolated branch. No production changes, merge, or deployment.
+Status: foundation in progress on an isolated branch. Clubs schema and College Admin management UI are implemented as an initial vertical slice. Staff invitation lifecycle, permission administration UI, and broader delegated permissions remain incomplete. No production changes, merge, or deployment.
 
 ## Goal
 
@@ -55,6 +55,14 @@ Extend Hapn's existing multi-college administration with safely delegated colleg
 - Existing users, event records, Fests, clubs (if any external data appears during implementation), and historical records must be preserved.
 - No paid resources/services.
 - No production database writes/migrations, Edge Function deployment, Cloudflare changes, secret changes, merge, or deployment without explicit approval.
+
+## Implementation progress
+
+- Added college-scoped staff and invitation tables with a strict initial permission allowlist (`clubs_manage`). These tables are not directly writable from browser roles; a secure invite/accept/revoke workflow and management UI still need implementation.
+- Added Clubs and club membership schema with college-scoped RLS, public reads restricted to approved clubs, self-service pending membership requests, and audit logging for club lifecycle changes.
+- Added the first College Admin Clubs page and dashboard entry. It supports create, edit, status changes, and deletion using existing authenticated Supabase client; database RLS remains the authority for access.
+- Added static security smoke checks and wired them into the multi-college CI workflow.
+- Not yet implemented: staff invite delivery/acceptance, staff suspend/reactivate/revoke UI, permission assignment UI, delegated staff access to event review/Campus Board/inbox/Fests, student-facing Clubs discovery, and full PostgreSQL/browser runtime coverage. Do not treat Phase 7 as complete.
 
 ## Current phase branch
 
