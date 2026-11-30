@@ -376,18 +376,9 @@ create index if not exists college_verification_college_queue
   on public.college_verification_requests(college_id,status,created_at desc);
 
 alter table public.college_verification_requests enable row level security;
+-- No direct Data API access is granted to this queue. All reads and writes
+-- go through the narrowly scoped SECURITY DEFINER RPCs below.
 revoke all on public.college_verification_requests from public, anon, authenticated;
-grant select on public.college_verification_requests to authenticated;
-
-drop policy if exists "Students and assigned admins read verification requests" on public.college_verification_requests;
-create policy "Students and assigned admins read verification requests"
-  on public.college_verification_requests for select to authenticated
-  using (
-    user_id=(select auth.uid())
-    or (public.is_real_campus_user() and public.is_super_admin())
-    or (public.is_real_campus_user() and public.is_college_admin()
-        and college_id=public.current_college_id())
-  );
 
 create or replace function public.close_stale_college_verification_requests()
 returns trigger
