@@ -1,6 +1,6 @@
 # Phase 10 — Final Security Audit & Deployment Readiness
 
-Status: audit automation and two release-blocking configuration fixes are implemented on the current mainline candidate. Production activation remains blocked pending the explicit gates below.
+Status: Phase 10 is merged in `main` via PR #194; all five CI jobs passed and the Pages deployment completed. Production activation remains blocked pending the explicit gates below.
 
 ## Branching and approval boundary
 
@@ -106,3 +106,13 @@ Use dedicated test accounts and synthetic records. Do not use real student priva
 ## CI validation
 
 Latest CI for the Phase 9 base was green before this audit branch was created. Phase 10 must pass the new final-audit check plus all existing static, PostgreSQL, browser, Edge Function and Auth MFA regression jobs before its PR can be considered review-ready.
+
+
+## 2026-12-01 merge and activation status
+
+- Phase 10 PR #194 merged as `adba98170af9726d80ef80dbb32e908ae8130f88`.
+- Multi-college CI run `46499220169` completed successfully across all five jobs.
+- GitHub Pages deployment run `46499830225` completed successfully with the narrowed static artifact.
+- Cloudflare Security Worker workflow run `46499830092` passed its source smoke tests; its `deploy` job was **skipped** because no explicit production confirmation was supplied.
+- Therefore the QR camera policy is corrected in repository/Pages configuration, but the live Cloudflare Worker has not been changed.
+- No production Supabase migration, data write, Edge Function deployment, secret change or Cloudflare Worker deployment was performed.
