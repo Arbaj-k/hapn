@@ -41,6 +41,7 @@ assert.match(migration, /create policy "Students update own profile"/);
 assert.match(migration, /guard_student_profile_update/);
 assert.match(migration, /new\.college_email_verified is distinct from old\.college_email_verified/);
 assert.match(migration, /profiles_reset_verification_on_college_change/);
+assert.match(migration, /profiles_expire_college_verification_tokens/);
 assert.match(migration, /delete from public\.campus_members where user_id = old\.user_id/);
 assert.match(migration, /create or replace view public\.public_profiles/);
 const publicView = migration.slice(migration.indexOf('create or replace view public.public_profiles'), migration.indexOf('revoke all on public.public_profiles'));
