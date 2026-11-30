@@ -193,7 +193,7 @@ begin
     join public.events e on e.id=s.event_id
     where c.token_digest=extensions.digest(convert_to(p_qr_token,'UTF8'),'sha256')
       and c.expires_at>pg_catalog.now()
-    for share of s;
+    for share of s,e;
   if not found or v_challenge.session_status<>'open' or v_challenge.is_published is not true
      or v_challenge.registration_mode<>'internal' then
     raise exception 'This QR code has expired or attendance is closed. Scan the latest code.' using errcode='22023';
