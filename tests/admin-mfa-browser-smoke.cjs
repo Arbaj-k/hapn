@@ -125,6 +125,32 @@ async function run() {
     assert.match(delegatedStaff.url(), /\/admin\/clubs\.html$/);
     await delegatedStaff.close();
 
+    // Super Admin MFA must default to the platform control centre and
+    // reject a College Admin dashboard as a post-verification destination.
+    const superAdminMfa = await browser.newPage();
+    await superAdminMfa.route('https://cdn.jsdelivr.net/**', route => route.fulfill({
+      status: 200, contentType: 'application/javascript',
+      body: mockInit({data:{role:'super_admin',is_active:true},error:null})
+    }));
+    await superAdminMfa.goto(base + '/admin/mfa.html');
+    await superAdminMfa.locator('#mfa-code').fill('123456');
+    await superAdminMfa.locator('#mfa-form button[type=submit]').click();
+    await superAdminMfa.waitForURL('**/admin/super-admin.html');
+    assert.match(superAdminMfa.url(), /\\/admin\\/super-admin\\.html$/);
+    await superAdminMfa.close();
+
+    const superAdminWrongNext = await browser.newPage();
+    await superAdminWrongNext.route('https://cdn.jsdelivr.net/**', route => route.fulfill({
+      status: 200, contentType: 'application/javascript',
+      body: mockInit({data:{role:'super_admin',is_active:true},error:null})
+    }));
+    await superAdminWrongNext.goto(base + '/admin/mfa.html?next=%2Fadmin%2Fdashboard.html');
+    await superAdminWrongNext.locator('#mfa-code').fill('123456');
+    await superAdminWrongNext.locator('#mfa-form button[type=submit]').click();
+    await superAdminWrongNext.waitForURL('**/admin/super-admin.html');
+    assert.match(superAdminWrongNext.url(), /\\/admin\\/super-admin\\.html$/);
+    await superAdminWrongNext.close();
+
     // A profile query error must not silently turn into legacy-admin access.
     const denied = await browser.newPage();
     await denied.route('https://cdn.jsdelivr.net/**', route => route.fulfill({ status: 200, contentType: 'application/javascript', body: mockInit({data:null,error:{code:'42501',message:'permission denied'}}) }));
