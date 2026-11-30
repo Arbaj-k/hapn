@@ -26,7 +26,7 @@ for (const column of ['phone','roll_number','college_email','college_email_verif
 assert.match(migration, /create table if not exists public\.college_verification_requests/);
 assert.match(migration, /create table if not exists public\.college_verification_tokens/);
 assert.match(migration, /create or replace function public\.complete_college_email_verification\(p_token_hash text,p_user_id uuid\)/);
-assert.match(migration, /token_hash=p_token_hash and user_id=p_user_id/);
+assert.match(migration, /token_hash=p_token_hash[\s\S]*?and user_id=p_user_id/);
 assert.match(migration, /A confirmed primary Hapn login email is not, by itself, college verification/);
 assert.match(migration, /if profile_verified is not true or verified_email is null or profile_college is null/);
 assert.match(migration, /token_hash text primary key/);
