@@ -260,12 +260,9 @@ begin
      or not coalesce(public.is_super_admin(),false) then
     raise exception 'Super Admin access required' using errcode = '42501';
   end if;
-  if p_feature_key !~ '^[a-z][a-z0-9_]{1,63}
-    raise exception 'Invalid feature key';
-  end if;
-  if p_college_id is not null and not exists (
-    select 1 from public.colleges c where c.id = p_college_id
-  ) then
+  if length(p_feature_key) not between 2 and 64
+     or p_feature_key !~ '^[a-z]'
+     or p_feature_key ~ '[^a-z0-9_]' then
     raise exception 'College not found';
   end if;
   insert into public.college_feature_flags(
