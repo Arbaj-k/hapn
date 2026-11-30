@@ -111,7 +111,7 @@ async function run() {
     await collegeAdminSpoof.locator('#mfa-code').fill('123456');
     await collegeAdminSpoof.locator('#mfa-form button[type=submit]').click();
     await collegeAdminSpoof.waitForURL('**/admin/dashboard.html');
-    assert.match(collegeAdminSpoof.url(), /\\/admin\\/dashboard\\.html$/);
+    assert.equal(new URL(collegeAdminSpoof.url()).pathname, '/admin/dashboard.html');
     await collegeAdminSpoof.close();
 
     // A Super Admin who opens MFA directly without a next parameter must
@@ -125,7 +125,7 @@ async function run() {
     await superAdminDirectMfa.locator('#mfa-code').fill('123456');
     await superAdminDirectMfa.locator('#mfa-form button[type=submit]').click();
     await superAdminDirectMfa.waitForURL('**/admin/super-admin.html');
-    assert.match(superAdminDirectMfa.url(), /\\/admin\\/super-admin\\.html$/);
+    assert.equal(new URL(superAdminDirectMfa.url()).pathname, '/admin/super-admin.html');
     await superAdminDirectMfa.close();
 
     // Dot-segment traversal in the post-MFA next parameter must not escape
