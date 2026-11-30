@@ -1,6 +1,6 @@
 # Phase 7 — College Admin, Staff & Clubs
 
-Status: implementation in progress on an isolated branch. Clubs schema, College Admin management UI, delegated Clubs staff access, and invitation lifecycle are implemented in the current branch. Latest CI is being re-run after fixing browser-test JavaScript syntax and invalid SHA-256 test fixtures. Student-facing Clubs discovery/join UI, broader delegated permissions, and full end-to-end mail/MFA preview verification remain incomplete. No production migration, Edge Function deployment, Cloudflare change, merge, or production deployment.
+Status: implementation in progress on an isolated branch. Clubs schema, College Admin management UI, delegated Clubs staff access, invitation lifecycle, and student-facing Clubs discovery/join UI are implemented in the current branch. The latest completed CI run passed static smoke, PostgreSQL runtime, Edge Function typecheck, and Supabase Auth MFA runtime; its Chromium job exposed a test-fixture issue that has since been corrected. The corrected browser run on the latest head is pending. Broader delegated permissions and full end-to-end mail/MFA preview verification remain incomplete. No production migration, Edge Function deployment, Cloudflare change, merge, or production deployment.
 
 ## Goal
 
@@ -20,7 +20,7 @@ Extend Hapn's existing multi-college administration with safely delegated colleg
 ### 7.1 Delegated College Staff access
 - Add a distinct college-staff membership model rather than adding `college_staff` to `profiles.role`. This keeps `CE.auth.requireAdmin()` and Super Admin / College Admin authentication boundaries intact.
 - Support college-scoped staff invitations, activation, suspension, and revocation with expiry and one-time token verification.
-- Use an explicit permission allowlist (initial candidates: event submissions review, Campus Board moderation, inbox response, fest management, club management). Grant only the permissions approved for each staff account.
+- Use an explicit permission allowlist. The only currently approved delegated permission is `clubs_manage`; event review, Campus Board moderation, inbox response, and Fests remain unavailable to delegated staff until separately approved and implemented.
 - Staff can never manage College Admin accounts, invite other staff, change college ownership, access other colleges, use Super Admin controls, or change role/permission grants unless a narrowly defined permission is explicitly approved.
 - Every staff operation is authorized by database RLS/RPC or a protected Edge Function. Hiding buttons is not authorization.
 - Keep MFA/live-session requirements for privileged staff actions consistent with existing admin security controls; do not silently weaken the current AAL2 gate.
@@ -68,11 +68,13 @@ Extend Hapn's existing multi-college administration with safely delegated colleg
 - Added an isolated PostgreSQL runtime fixture for approved-only public discovery, tenant isolation, creator/college immutability, same-college join requests, membership approval/roles, staff-table privilege boundaries, ordinary-student privilege denial, delegated staff permission checks, and audit evidence. CI runs it in a separate disposable database.
 - Added a Chromium smoke test for College Admin club creation and membership approval; wired it into the existing browser CI job.
 - Added a College Admin staff-access panel to the existing Clubs page: email invitation, recent invitation list, cancel invitation, suspend/reactivate, and permanent revoke controls. Staff management remains separate from `profiles.role`.
+- Added `/clubs/` for student-facing discovery of approved clubs at the selected/assigned college, with search/category filters and authenticated pending membership requests. Join controls are limited to active student profiles and the assigned college; the database RLS policy remains authoritative. Added Clubs navigation links on the homepage and Events footer.
+- Added a Chromium browser flow for student Clubs discovery and join requests, and included `js/clubs.js` in CI syntax checks.
 - Added a protected `college-staff` Edge Function. It validates the authenticated user, requires AAL2 for invitation issuance, generates 256-bit one-time tokens, stores only SHA-256 digests through database RPCs, sends a 7-day Resend invitation, and revokes the pending invitation if delivery fails. Acceptance is bound to the signed-in verified Auth email and is consumed atomically with membership activation.
 - Added database RPCs for college-scoped invitation issuance/listing/revocation and staff status lifecycle. Management RPCs require an active College Admin and a live AAL2 session; invitation issuance is capped at 10 per college per hour.
 - Added a staff invitation acceptance page and MFA route. Delegated Clubs access is granted only after the staff member has an active membership and a live AAL2 session; database policies enforce that check as well as college scope.
 - CI now includes syntax/type checks for the new acceptance client and Edge Function, and static/PostgreSQL/Chromium coverage is being extended for the invitation lifecycle. CI must pass on the final PR head before this phase can be considered merge-ready.
-- Still not implemented: student-facing approved-Clubs discovery and public join/request UI; delegated staff access to event review/Campus Board/inbox/Fests; separate permission assignment beyond the initial `clubs_manage` allowlist; and final end-to-end verification of the complete invitation email + MFA journey in a deployed preview. Latest CI must be green on the final PR head before merge review. Do not treat Phase 7 as complete.
+- Still not implemented: delegated staff access to event review/Campus Board/inbox/Fests; broader permission assignment beyond the initial `clubs_manage` allowlist (not yet approved); and final end-to-end verification of the complete invitation email + MFA journey in a deployed preview. The latest corrected Chromium test and all CI jobs must pass on the final PR head before merge review. Do not treat Phase 7 as complete.
 
 ## Current phase branch
 
