@@ -27,6 +27,12 @@ begin
 end
 $function$;
 
+revoke all on function public.close_stale_college_verification_requests() from public, anon, authenticated;
+drop trigger if exists profiles_close_stale_college_verification_requests on public.profiles;
+create trigger profiles_close_stale_college_verification_requests
+  after update of college_id on public.profiles
+  for each row execute function public.close_stale_college_verification_requests();
+
 create or replace function public.finalize_student_college_verification()
 returns trigger
 language plpgsql
