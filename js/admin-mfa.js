@@ -29,23 +29,27 @@
     message.textContent = text;
   }
   function safeNext() {
-    const requested = new URLSearchParams(location.search).get('next') || '/admin/dashboard.html';
-    let safe = '/admin/dashboard.html';
+    const requested = new URLSearchParams(location.search).get('next') ||
+      (isStaffAccount ? '/admin/clubs.html' : '/admin/dashboard.html');
+    let safe = isStaffAccount ? '/admin/clubs.html' : '/admin/dashboard.html';
     try {
       const target = new URL(requested, location.origin);
       // URL parsing normalizes dot segments before this check, preventing
-      // /admin/../../... paths from escaping the admin route namespace.
+      // /admin/../../... paths from escaping the protected route namespace.
+      const allowedPath = isStaffAccount
+        ? target.pathname === '/admin/clubs.html'
+        : target.pathname.startsWith('/admin/');
       if (target.origin === location.origin &&
-          target.pathname.startsWith('/admin/') &&
+          allowedPath &&
           !target.pathname.includes(String.fromCharCode(92)) &&
           !/[\r\n]/.test(requested)) {
         safe = target.pathname + target.search + target.hash;
       }
     } catch (_) {
-      // Invalid or cross-origin destinations fall back to the admin dashboard.
+      // Invalid or cross-origin destinations fall back to the role's safe page.
     }
-    $('mfa-back').href = safe.includes('/admin/super-admin')
-      ? '/admin/super-admin-login.html' : '/admin/login.html';
+    $('mfa-back').href = isStaffAccount ? '/' :
+      (safe.includes('/admin/super-admin') ? '/admin/super-admin-login.html' : '/admin/login.html');
     return safe;
   }
   function goNext() { location.replace(safeNext()); }
