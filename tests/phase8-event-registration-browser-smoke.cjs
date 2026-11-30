@@ -33,10 +33,12 @@ const server=http.createServer((req,res)=>{
     await page.route('**/js/common.js',route=>route.fulfill({status:200,contentType:'text/javascript',body:'window.CE=window.CE||{};'}));
     await page.route('**/supabase-js@*',route=>route.fulfill({status:200,contentType:'text/javascript',body:''}));
     page.on('dialog',dialog=>dialog.accept());
-    const errors=[];page.on('pageerror',error=>errors.push(error.message));
+    const errors=[];const consoleMessages=[];const failedRequests=[];page.on('pageerror',error=>errors.push(error.message));page.on('console',message=>consoleMessages.push(message.type()+': '+message.text()));page.on('requestfailed',request=>failedRequests.push(request.url()+': '+request.failure()?.errorText));
     await page.goto('http://127.0.0.1:'+server.address().port+'/my-registrations/',{waitUntil:'networkidle'});
     await page.getByRole('heading',{name:'My Registrations'}).waitFor();
-    await page.getByRole('heading',{name:'Hapn Campus Hackathon'}).waitFor();
+    await page.waitForTimeout(500);
+    const initialText=await page.locator('#registrations-list').innerText();
+    if(!initialText.includes('Hapn Campus Hackathon')) throw new Error('Registration did not render. Text: '+initialText+' Page errors: '+errors.join(' | ')+' Console: '+consoleMessages.join(' | ')+' Failed requests: '+failedRequests.join(' | '));
     await page.getByRole('button',{name:'Cancel registration'}).click();
     await page.getByText('Cancelled',{exact:true}).waitFor();
     assert.equal(await page.getByRole('button',{name:'Cancel registration'}).count(),0);
