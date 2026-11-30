@@ -44,7 +44,11 @@ function mockClient(){
         mfa:{getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:'aal2',nextLevel:'aal2'},error:null})}
       },
       functions:{invoke:async(name,args)=>({data:{ok:true,checks:{api:'ok',database:'ok',session:'ok',events:'ok',audit:'ok'}},error:null})},
-      rpc:async(name,args)=>({data:name==='get_platform_maintenance_mode'?false:args?.p_enabled,error:null})
+      rpc:async(name,args)=>{
+        if(name==='super_admin_attendance_analytics')return {data:[{registered_count:3,checked_in_count:2,pending_count:1,attendance_rate:66.7,events_with_attendance:2}],error:null};
+        if(name==='super_admin_attendance_by_college')return {data:[{college_id:'college-1',college_name:'Test College',events_with_registrations:2,registered_count:3,checked_in_count:2,pending_count:1,attendance_rate:66.7}],error:null};
+        return {data:name==='get_platform_maintenance_mode'?false:args?.p_enabled,error:null};
+      }
     };
     window.supabase={createClient:()=>client};
     window.CE_CONFIG={SUPABASE_URL:'http://127.0.0.1:54321',SUPABASE_ANON_KEY:'browser-test-key'};
@@ -61,6 +65,8 @@ async function run(){
     await page.goto(base+'/admin/super-admin.html');
     await page.waitForFunction(()=>document.querySelector('#app')?.hidden===false);
     await page.waitForFunction(()=>document.querySelector('#a-students-active')?.textContent==='1');
+    assert.equal(await page.locator('#a-attendance-registered').innerText(),'3');
+    assert.match(await page.locator('#college-attendance-analytics').innerText(),/Test College[\\s\\S]*66\\.7%/);
     assert.equal(await page.locator('#a-events-7d').innerText(),'0');
     assert.equal(await page.locator('#a-events-30d').innerText(),'0');
     await page.locator('[data-view="audit"]').click();
