@@ -11,6 +11,9 @@ async function checkAccess(){
  const {data:u,error:ue}=await sb.auth.getUser();if(ue||!u.user){await sb.auth.signOut();location.replace('/admin/super-admin-login.html');return false;}
  const {data:p,error}=await sb.from('profiles').select('role,is_active').eq('user_id',u.user.id).maybeSingle();
  if(error||p?.role!=='super_admin'||p.is_active!==true){$('gate').textContent='Access denied. This page is restricted to approved Super Admin accounts.';await sb.auth.signOut();return false;}
+ const {data:assurance, error:assuranceError}=await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+ if(assuranceError){$('gate').textContent='Could not verify your security level. Please reload and try again.';return false;}
+ if(assurance.currentLevel!=='aal2'){location.replace('/admin/mfa.html?next='+encodeURIComponent('/admin/super-admin.html'));return false;}
  user=u.user;$('user-email').textContent=user.email||'';$('gate').hidden=true;$('app').hidden=false;return true;
 }
 function go(view){currentView=view;document.querySelectorAll('.view').forEach(x=>x.classList.toggle('active',x.id==='view-'+view));document.querySelectorAll('.nav-item').forEach(x=>x.classList.toggle('active',x.dataset.view===view));$('page-title').textContent=titles[view];$('sidebar').classList.remove('open');if(view==='colleges')renderColleges();if(view==='admins')loadAdmins();if(view==='events')renderEvents();if(view==='analytics')renderAnalytics();}
