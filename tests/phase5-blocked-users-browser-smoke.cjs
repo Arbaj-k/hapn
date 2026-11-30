@@ -48,7 +48,7 @@ async function run(){
   const page=await browser.newPage();
   await page.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0',route=>route.fulfill({status:200,contentType:'application/javascript',body:mock}));
   await page.goto('http://127.0.0.1:'+server.address().port+'/chat/room/?room=campus');
-  await page.waitForFunction(()=>document.querySelector('.status')?.textContent==='Ready to match',{timeout:10000});
+  await page.waitForFunction(()=>document.querySelector('.status')?.textContent==='Ready to match',null,{timeout:10000});
   await page.locator('#manageBlocks').click();
   await page.locator('#blockedUsersDialog[open]').waitFor();
   assert.equal(await page.locator('#blockedUsersList').innerText(),'QuietPandaUnblock');
