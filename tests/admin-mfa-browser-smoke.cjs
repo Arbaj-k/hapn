@@ -37,6 +37,7 @@ function mockInit(profileResult, factorStatus = 'verified', initiallySignedIn = 
     };
     const client = {
       from: query,
+      rpc: async () => ({data:null,error:null}),
       auth: {
         getSession: async () => ({data:{session:localStorage.getItem('hapn-browser-test-auth') === '1' ? {user, access_token:'fake'} : null},error:null}),
         getUser: async () => ({data:{user},error:null}),
