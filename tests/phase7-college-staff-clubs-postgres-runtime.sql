@@ -74,6 +74,14 @@ create table public.admin_audit_log (
 
 insert into public.college_staff(user_id,college_id,status,permissions,invited_by)
 values ('33333333-3333-4333-8333-333333333333','aaaaaaaa-1111-4111-8111-111111111111','active',array['clubs_manage'],'11111111-1111-4111-8111-111111111111');
+do $single_college_staff$ begin
+ begin
+  insert into public.college_staff(user_id,college_id,status,permissions,invited_by)
+  values ('33333333-3333-4333-8333-333333333333','bbbbbbbb-2222-4222-8222-222222222222','active',array['clubs_manage'],'22222222-2222-4222-8222-222222222222');
+  raise exception 'FAIL: one staff account was allowed to span multiple colleges';
+ exception when unique_violation then null;
+ end;
+end $single_college_staff$;
 
 -- Seed fixtures through the identity guard as each college's own admin.
 select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
