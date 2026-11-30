@@ -179,7 +179,7 @@ Deno.serve(async (req: Request) => {
     if (liveSessionError) throw new Error("admin_session_validation_failed");
     if (liveSession !== true) return respond({ error: "Administrator session is no longer active. Sign in again." }, 401);
 
-    const { data: profile, error: profileError }
+    const { data: profile, error: profileError } = await adminClient.from("profiles")
       .select("role,is_active,college_id").eq("user_id", userId).maybeSingle();
     if (profileError) throw new Error("admin_lookup_failed");
     const { data: legacyAdmin, error: legacyError } = profile
