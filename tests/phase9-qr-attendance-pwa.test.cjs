@@ -15,6 +15,8 @@ assert.match(migration,/interval '45 seconds'/);
 assert.match(migration,/expires_at>pg_catalog\.now\(\)/);
 assert.match(migration,/coalesce\(\(select auth\.jwt\(\)\)->>'aal'/);
 assert.match(migration,/auth\.sessions/);
+assert.match(migration,/is_anonymous/);
+assert.match(migration,/event_college_id is distinct from v_challenge\.college_id/);
 assert.match(migration,/unique\(registration_id\)/);
 assert.match(migration,/event_id uuid not null references public\.events\(id\) on delete restrict/);
 assert.match(migration,/Students read own event attendance/);
