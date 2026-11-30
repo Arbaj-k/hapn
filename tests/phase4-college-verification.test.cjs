@@ -14,6 +14,7 @@ const connect = read('connect/index.html');
 const profilePage = read('profile/index.html');
 const adminPage = read('admin/college-verifications.html');
 const adminJs = read('js/admin-college-verifications.js');
+const postgresRuntime = read('tests/phase4-college-verification-postgres-runtime.sql');
 const common = read('js/common.js');
 
 assert.match(migration, /check \(role in \('super_admin','college_admin','student'\)\)/);
@@ -77,6 +78,11 @@ assert.match(adminPage, /College verification/);
 assert.match(adminJs, /get_college_verification_queue/);
 assert.match(adminJs, /review_college_verification_request/);
 assert.match(adminJs, /getAuthenticatorAssuranceLevel/);
+assert.match(postgresRuntime, /Existing campus member was not backfilled/);
+assert.match(postgresRuntime, /Normal account with unapproved email domain was not created/);
+assert.match(postgresRuntime, /College Admin did not receive the college-scoped verification queue/);
+assert.match(postgresRuntime, /College switch did not reset verification/);
+assert.match(postgresRuntime, /College email token was not consumed/);
 assert.match(common, /student-header\.js/);
 
 console.log('Phase 4 college verification and student profile smoke checks passed.');
