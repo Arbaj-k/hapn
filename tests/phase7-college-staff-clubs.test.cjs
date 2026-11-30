@@ -42,6 +42,7 @@ assert.match(runtime, /ordinary student could manage a college club/);
 assert.doesNotMatch(migration, /grant .* on public\.(college_staff|college_staff_invitations) to anon/);
 assert.match(plan, /No production database writes\/migrations/);
 assert.match(staffMigration, /issue_college_staff_invitation/);
+assert.match(staffMigration, /college_staff_one_active_college_per_user_idx/);
 assert.match(staffMigration, /revoke_college_staff_invitation/);
 assert.match(staffMigration, /set_college_staff_status/);
 assert.match(staffMigration, /list_college_staff_management/);
