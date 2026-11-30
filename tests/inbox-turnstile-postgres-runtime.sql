@@ -135,7 +135,7 @@ select public.submit_hapn_inbox(
 
 reset role;
 
-do $
+do $block$
 begin
   if not exists (
     select 1 from public.hapn_inbox
