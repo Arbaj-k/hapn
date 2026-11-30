@@ -23,7 +23,7 @@
       // /admin/../../... paths from escaping the admin route namespace.
       if (target.origin === location.origin &&
           target.pathname.startsWith('/admin/') &&
-          !target.pathname.includes('\\\\') &&
+          !target.pathname.includes(String.fromCharCode(92)) &&
           !/[\r\n]/.test(requested)) {
         safe = target.pathname + target.search + target.hash;
       }
