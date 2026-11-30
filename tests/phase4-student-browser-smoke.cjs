@@ -82,17 +82,17 @@ async function run() {
     await page.locator('#password').fill('test-password-123');
     await page.locator('#login-submit').click();
     await page.waitForURL('**/profile/');
-    assert.equal(await page.evaluate(()=>window.__phase4Calls[0][0]),'signInWithPassword');
+    assert.equal(await page.evaluate(()=>window.__phase4Calls.at(-1)[0]),'signInWithPassword');
 
     await page.goto(base+'/forgot-password/');
     await page.locator('#email').fill('student@example.test');
     await page.locator('#reset-request-submit').click();
     await page.waitForFunction(()=>document.querySelector('#account-notice')?.textContent.includes('recovery'));
-    assert.equal(await page.evaluate(()=>window.__phase4Calls[0][0]),'resetPasswordForEmail');
+    assert.equal(await page.evaluate(()=>window.__phase4Calls.at(-1)[0]),'resetPasswordForEmail');
 
     await page.goto(base+'/auth/callback/?code=mock-code&next=%2Fprofile%2F');
     await page.waitForURL('**/profile/');
-    assert.equal(await page.evaluate(()=>window.__phase4Calls[0][0]),'exchangeCodeForSession');
+    assert.equal(await page.evaluate(()=>window.__phase4Calls.at(-1)[0]),'exchangeCodeForSession');
 
     await page.evaluate(()=>{localStorage.removeItem('phase4-browser-session');});
     await page.goto(base+'/profile/');
