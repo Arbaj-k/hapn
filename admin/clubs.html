@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; form-action 'self'; frame-ancestors 'none'">
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <link rel="icon" href="../assets/images/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../css/style.css"><link rel="stylesheet" href="../css/admin.css">
+  <title>Clubs – Hapn Admin</title>
+</head>
+<body class="admin-body" data-root="../">
+  <header class="admin-header"><div class="container admin-header-inner">
+    <a class="brand" href="dashboard.html"><img src="../assets/images/logo.svg" alt="" width="34" height="34"><span>Hapn</span> <span class="admin-tag">Admin</span></a>
+    <div class="admin-actions"><span class="admin-email" id="admin-email"></span><a class="btn btn-sm btn-ghost-light" href="dashboard.html">Dashboard</a><button class="btn btn-sm btn-ghost-light" id="logout-btn" type="button">Log out</button></div>
+  </div></header>
+  <div class="gate" id="gate"><p>Checking permissions…</p></div>
+  <main class="container admin-main narrow" id="admin-content" hidden>
+    <a class="back-link" href="dashboard.html">← Back to dashboard</a>
+    <div class="page-title-row"><div><h1>Clubs</h1><p class="hint">Create and manage clubs for your assigned college.</p></div></div>
+    <div id="clubs-notice" role="status" aria-live="polite" hidden></div>
+    <section class="card section" aria-labelledby="club-form-title">
+      <h2 id="club-form-title">Add a club</h2>
+      <form id="club-form">
+        <input type="hidden" id="club-id">
+        <div class="form-grid">
+          <div class="field"><label for="club-name">Club name *</label><input id="club-name" maxlength="100" required></div>
+          <div class="field"><label for="club-slug">URL slug *</label><input id="club-slug" maxlength="110" pattern="[a-z0-9]+(-[a-z0-9]+)*" required><span class="hint">Lowercase letters, numbers and hyphens.</span></div>
+          <div class="field"><label for="club-category">Category</label><input id="club-category" maxlength="60" value="General" required></div>
+          <div class="field"><label for="club-logo">Logo URL</label><input id="club-logo" type="url" maxlength="1000" placeholder="https://…"></div>
+          <div class="field full"><label for="club-description">Description</label><textarea id="club-description" maxlength="3000" rows="4"></textarea></div>
+          <div class="field"><label for="club-status">Status</label><select id="club-status"><option value="pending">Pending review</option><option value="approved">Approved / public</option><option value="suspended">Suspended</option><option value="rejected">Rejected</option></select></div>
+        </div>
+        <div class="form-actions"><button class="btn btn-primary" id="club-save" type="submit">Save club</button><button class="btn btn-outline" id="club-reset" type="button">Clear</button></div>
+      </form>
+    </section>
+    <section class="section"><h2>College clubs</h2><div id="clubs-list" class="activity-manager-list"><p class="muted">Loading clubs…</p></div></section>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script>
+  <script src="../js/config.js"></script><script src="../js/supabase.js?v=20261022sessionfix2"></script>
+  <script src="../js/common.js"></script><script src="../js/auth.js"></script><script src="../js/admin-clubs.js"></script>
+</body></html>
