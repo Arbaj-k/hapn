@@ -1,6 +1,12 @@
 \set ON_ERROR_STOP on
 
 -- Minimal Supabase-compatible PostgreSQL fixture for Phase 3 MFA trigger runtime tests.
+do $ begin
+  if not exists (select 1 from pg_roles where rolname = 'anon') then create role anon nologin; end if;
+  if not exists (select 1 from pg_roles where rolname = 'authenticated') then create role authenticated nologin; end if;
+  if not exists (select 1 from pg_roles where rolname = 'service_role') then create role service_role nologin bypassrls; end if;
+end $;
+
 create schema auth;
 create schema storage;
 
@@ -38,7 +44,7 @@ create table storage.objects (
 
 insert into public.profiles(user_id, role, is_active)
 values ('11111111-1111-4111-8111-111111111111', 'super_admin', true),
-       ('22222222-2222-4222-8222-222222222222', 'college_admin', false);
+       ('22222222-2222-4222-8222-222222222222', 'college_admin', true);
 insert into public.admins(user_id, role)
 values ('33333333-3333-4333-8333-333333333333', 'admin');
 
