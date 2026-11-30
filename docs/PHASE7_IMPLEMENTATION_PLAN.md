@@ -1,6 +1,6 @@
 # Phase 7 — College Admin, Staff & Clubs
 
-Status: implementation in progress on an isolated branch. Clubs schema, College Admin management UI, delegated Clubs staff access, invitation lifecycle, and student-facing Clubs discovery/join UI are implemented in the current branch. The latest completed CI run passed static smoke, PostgreSQL runtime, Edge Function typecheck, and Supabase Auth MFA runtime; its Chromium job exposed a test-fixture issue that has since been corrected. The corrected browser run on the latest head is pending. Broader delegated permissions and full end-to-end mail/MFA preview verification remain incomplete. No production migration, Edge Function deployment, Cloudflare change, merge, or production deployment.
+Status: Phase 7 is merged into `main` via PR #186 after all required CI checks passed. The four Phase 7 migrations and `college-staff` Edge Function are in the repository; none has been activated in hosted production. Real Resend delivery and deployed-preview invitation acceptance/MFA/staff Clubs verification remain activation gates. The only approved delegated permission remains `clubs_manage`.
 
 ## Goal
 
