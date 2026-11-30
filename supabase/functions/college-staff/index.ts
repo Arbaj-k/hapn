@@ -71,7 +71,7 @@ Deno.serve(async (req: Request) => {
       body = parsed as Record<string, unknown>;
     } catch { return json({ error: "Invalid request." }, 400, origin); }
 
-    const bearer = (req.headers.get("Authorization") || "").replace(/^Bearer\\s+/i, "").trim();
+    const bearer = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
     if (!bearer || bearer === anonKey) return json({ error: "Sign in to continue." }, 401, origin);
     const client = createClient(url, anonKey, {
       auth: { persistSession: false, autoRefreshToken: false },
@@ -85,10 +85,10 @@ Deno.serve(async (req: Request) => {
       const { data: claimsData, error: claimsError } = await client.auth.getClaims(bearer);
       if (claimsError || claimsData?.claims?.aal !== "aal2") return json({ error: "Two-step verification is required." }, 403, origin);
       const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
-      if (email.length > 254 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) return json({ error: "Enter a valid email address." }, 400, origin);
+      if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: "Enter a valid email address." }, 400, origin);
       const resendKey = Deno.env.get("RESEND_API_KEY");
       const from = Deno.env.get("RESEND_FROM_EMAIL");
-      const siteUrl = (Deno.env.get("HAPN_SITE_URL") || "https://hapn.info").replace(/\\/$/, "");
+      const siteUrl = (Deno.env.get("HAPN_SITE_URL") || "https://hapn.info").replace(/\/$/, "");
       if (!resendKey || !from || !ALLOWED_ORIGINS.has(siteUrl)) return json({ error: "Staff invitation email is not configured yet." }, 503, origin);
 
       const rawToken = hex(crypto.getRandomValues(new Uint8Array(32)));
