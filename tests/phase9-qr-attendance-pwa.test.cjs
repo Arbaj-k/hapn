@@ -33,6 +33,8 @@ assert.doesNotMatch(migration,/qr_token\s+text\s+not null/i,'raw QR token must n
 assert.match(worker,/hapn-shell-v5/);
 assert.match(worker,/PUBLIC_NAVIGATION/);
 assert.match(worker,/PRIVATE_PATH/);
+assert.match(worker,/searchParams\.get\('source'\) === 'pwa'/);
+assert.match(manifest.start_url,/source=pwa/);
 assert.match(worker,/my-registrations/);
 assert.match(worker,/attendance/);
 assert.match(worker,/request\.headers\.has\('authorization'\)/);
