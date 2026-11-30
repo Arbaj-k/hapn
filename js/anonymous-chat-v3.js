@@ -29,22 +29,41 @@ document.getElementById('backToRooms').addEventListener('click',()=>{window.loca
 
 document.getElementById('safetyInfo').addEventListener('click',()=>alert('Your nickname is generated automatically. Your student account and profile are not linked to this anonymous chat identity. Never share personal details. Report or block users who behave badly.'));
 const manageBlocks=document.getElementById('manageBlocks');
-if(manageBlocks)manageBlocks.addEventListener('click',async()=>{
+const blockedUsersDialog=document.getElementById('blockedUsersDialog');
+const blockedUsersList=document.getElementById('blockedUsersList');
+const blockedUsersEmpty=document.getElementById('blockedUsersEmpty');
+const closeBlockedUsers=document.getElementById('closeBlockedUsers');
+async function renderBlockedUsers(){
  if(!currentUser){showNotice('Chat is still connecting. Please try again.');return;}
+ blockedUsersList.replaceChildren();
+ blockedUsersEmpty.hidden=true;
  const {data,error}=await supabase.from('chat_user_blocks').select('blocked_id,blocked_nickname').eq('blocker_id',currentUser.id).order('created_at',{ascending:true});
  if(error){showNotice('Your blocked list could not be loaded.');return;}
- if(!data?.length){showNotice('You have not blocked anyone.');return;}
- const choice=window.prompt('Blocked users:\n'+data.map((row,index)=>(index+1)+'. '+row.blocked_nickname).join('\n')+'\n\nEnter the number to unblock:');
- if(choice===null)return;
- const index=Number(choice)-1;
- if(!Number.isInteger(index)||index<0||index>=data.length){showNotice('Choose a valid blocked-user number.');return;}
- const target=data[index];
- const result=await supabase.from('chat_user_blocks').delete().eq('blocker_id',currentUser.id).eq('blocked_id',target.blocked_id);
- if(result.error){showNotice('Could not unblock this user. Please try again.');return;}
- blockedUsers.delete(target.blocked_id);
- showNotice(target.blocked_nickname+' was unblocked.');
- if(currentRoom==='help')await loadCommunity();else if(currentRoom==='campus'&&privateConversation)await joinPrivate();else if(currentRoom!=='campus')await joinRoom();
+ if(!data?.length){blockedUsersEmpty.hidden=false;blockedUsersEmpty.textContent='You have not blocked anyone.';return;}
+ for(const row of data){
+  const item=document.createElement('div');item.className='blocked-user-item';
+  const name=document.createElement('span');name.textContent=row.blocked_nickname||'Blocked user';
+  const unblock=document.createElement('button');unblock.type='button';unblock.textContent='Unblock';unblock.setAttribute('aria-label','Unblock '+(row.blocked_nickname||'user'));
+  unblock.addEventListener('click',async()=>{
+   unblock.disabled=true;
+   const result=await supabase.from('chat_user_blocks').delete().eq('blocker_id',currentUser.id).eq('blocked_id',row.blocked_id);
+   if(result.error){unblock.disabled=false;showNotice('Could not unblock this user. Please try again.');return;}
+   blockedUsers.delete(row.blocked_id);
+   showNotice((row.blocked_nickname||'User')+' was unblocked.');
+   await renderBlockedUsers();
+   if(currentRoom==='help')await loadCommunity();else if(currentRoom==='campus'&&privateConversation)await joinPrivate();else if(currentRoom!=='campus')await joinRoom();
+  });
+  item.append(name,unblock);blockedUsersList.append(item);
+ }
+}
+if(manageBlocks)manageBlocks.addEventListener('click',async()=>{
+ if(!currentUser){showNotice('Chat is still connecting. Please try again.');return;}
+ if(!blockedUsersDialog){showNotice('Blocked users controls are unavailable. Please reload.');return;}
+ await renderBlockedUsers();
+ if(typeof blockedUsersDialog.showModal==='function')blockedUsersDialog.showModal();
+ else blockedUsersDialog.setAttribute('open','');
 });
+if(closeBlockedUsers)closeBlockedUsers.addEventListener('click',()=>blockedUsersDialog?.close?.());
 const form=document.querySelector('.compose'), input=document.getElementById('message'), sendButton=document.getElementById('sendButton'), status=document.querySelector('.status');
 input.disabled=true;sendButton.disabled=true;input.placeholder='Connecting to anonymous chat…';
 let noticeTimer=null;
