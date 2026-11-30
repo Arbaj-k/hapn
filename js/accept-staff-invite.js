@@ -10,6 +10,7 @@
     node.textContent = message;
   }
   button.addEventListener('click', async () => {
+    if (button.dataset.accepted === 'true') { location.replace('/admin/mfa.html?next=' + encodeURIComponent('/admin/clubs.html')); return; }
     button.disabled = true;
     button.textContent = 'Checking…';
     try {
@@ -18,6 +19,7 @@
       if (sessionError || !sessionData.session) {
         $('invite-email-help').hidden = false;
         show('Please sign in to Hapn with the exact verified email address that received this invitation, then return and try again.', 'warn');
+        button.disabled = false; button.textContent = 'Check sign-in and accept';
         return;
       }
       const { data: userData, error: userError } = await sb.auth.getUser();
@@ -26,9 +28,9 @@
       if (error || !data || data.accepted !== true) throw new Error(data && data.error ? data.error : 'This invitation could not be accepted.');
       show('Invitation accepted. Your Clubs management access is now active for the invited college.', 'success');
       $('invite-description').textContent = 'One more security step is required before you can manage Clubs.';
+      button.dataset.accepted = 'true';
       button.textContent = 'Continue to two-step verification';
       button.disabled = false;
-      button.onclick = () => location.replace('/admin/mfa.html?next=' + encodeURIComponent('/admin/clubs.html'));
     } catch (error) {
       show(error && error.message ? error.message : 'Could not accept this invitation. Please try again.', 'warn');
       button.disabled = false;
