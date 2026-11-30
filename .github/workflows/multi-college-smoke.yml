@@ -23,6 +23,7 @@ jobs:
           node --check js/super-admin-login.js
           node --check js/auth.js
           node --check js/admin.js
+          node --check js/admin-clubs.js
           node --check js/events.js
           node --check js/invite-accept.js
           node --check js/send-message.js
