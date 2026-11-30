@@ -27,6 +27,7 @@ assert.match(worker,/hapn-shell-v5/);
 assert.match(worker,/PUBLIC_NAVIGATION/);
 assert.match(worker,/PRIVATE_PATH/);
 assert.match(worker,/my-registrations/);
+assert.match(worker,/attendance/);
 assert.match(worker,/request\.headers\.has\('authorization'\)/);
 assert.match(worker,/key\.startsWith\(CACHE_PREFIX\)/,'activation may only delete Hapn-owned caches');
 assert.match(worker,/HAPN_SKIP_WAITING/);
