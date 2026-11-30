@@ -52,13 +52,15 @@
   }
 
   if ('serviceWorker' in navigator) {
-    window.addEventListener('load', function () {
+    function registerServiceWorker() {
       navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' })
         .then(watchRegistration)
         .catch(function (error) {
           console.warn('Hapn offline support could not be registered:', error && (error.name || error.code) || 'unknown');
         });
-    }, { once: true });
+    }
+    if (document.readyState === 'complete') registerServiceWorker();
+    else window.addEventListener('load', registerServiceWorker, { once: true });
 
     navigator.serviceWorker.addEventListener('controllerchange', function () {
       if (!reloadOnControllerChange) return;
