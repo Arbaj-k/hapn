@@ -81,7 +81,7 @@ jobs:
           --health-retries 5
     steps:
       - uses: actions/checkout@v4
-      - name: Apply Phase 3 migration and test AAL1/AAL2 role behavior
+      - name: Apply security and Phase 4 PostgreSQL runtime fixtures
         env:
           PGPASSWORD: postgres
         run: |
