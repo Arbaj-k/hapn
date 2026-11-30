@@ -6,7 +6,7 @@ begin;
 
 create table if not exists public.admin_audit_log (
   id bigint generated always as identity primary key,
-  actor_user_id uuid null references auth.users(id) on delete set null,
+  actor_user_id uuid null,
   action text not null,
   target_table text not null,
   target_id text,
@@ -25,7 +25,7 @@ create index if not exists admin_audit_log_target_idx
   on public.admin_audit_log (target_table, target_id, created_at desc);
 
 alter table public.admin_audit_log enable row level security;
-revoke all on public.admin_audit_log from public, anon, authenticated;
+revoke all on public.admin_audit_log from public, anon, authenticated, service_role;
 grant select on public.admin_audit_log to authenticated, service_role;
 grant insert on public.admin_audit_log to service_role;
 drop policy if exists "Super admins read admin audit log" on public.admin_audit_log;
@@ -144,7 +144,7 @@ create index if not exists college_feature_flags_college_idx
 alter table public.college_feature_flags enable row level security;
 revoke all on public.college_feature_flags from public, anon, authenticated;
 grant select on public.college_feature_flags to anon, authenticated;
-grant insert, update, delete on public.college_feature_flags to authenticated;
+-- All writes go through the SECURITY DEFINER setter below; no browser table writes.
 
 drop policy if exists "Public read enabled feature flags" on public.college_feature_flags;
 create policy "Public read enabled feature flags"
