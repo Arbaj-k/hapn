@@ -16,7 +16,7 @@ Deno.serve(async (req: Request) => {
   };
   if (ALLOWED_ORIGINS.has(origin)) {
     headers["Access-Control-Allow-Origin"] = origin;
-    headers["Access-Control-Allow-Headers"] = "authorization, apikey, content-type, x-client-info";
+    headers["Access-Control-Allow-Headers"] = "authorization, apikey, content-type, x-client-info, x-supabase-api-version";
     headers["Access-Control-Allow-Methods"] = "POST, OPTIONS";
   }
   const json = (body: Record<string, unknown>, status = 200) =>
