@@ -93,7 +93,10 @@
         const approve = document.createElement('button');
         approve.type = 'button'; approve.className = 'btn btn-primary'; approve.textContent = 'Approve';
         approve.addEventListener('click', () => updateMembership(membership, { status: 'active' }));
-        actions.append(approve);
+        const reject = document.createElement('button');
+        reject.type = 'button'; reject.className = 'btn btn-outline'; reject.textContent = 'Reject';
+        reject.addEventListener('click', () => updateMembership(membership, { status: 'rejected' }));
+        actions.append(approve, reject);
       }
       if (membership.status === 'active') {
         const role = document.createElement('select');
