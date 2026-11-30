@@ -197,8 +197,6 @@ security definer
 set search_path = ''
 as $function$
 declare
-  email_domain text;
-  mapped_college uuid;
   display_name text;
 begin
   if coalesce(new.is_anonymous,false) or new.email is null then
@@ -221,34 +219,12 @@ begin
   values (new.id,lower(new.email),display_name,'student',true)
   on conflict (user_id) do nothing;
 
-  if new.email_confirmed_at is not null then
-    email_domain := lower(split_part(new.email,'@',2));
-    select d.college_id into mapped_college
-    from public.college_email_domains d
-    join public.colleges c on c.id=d.college_id and c.is_active=true
-    where d.domain=email_domain and d.is_active=true
-    limit 1;
-
-    if mapped_college is not null then
-      update public.profiles
-        set college_id=mapped_college,
-            college_email=lower(new.email),
-            college_email_verified=true,
-            verified_campus_badge=true,
-            campus_verified_at=pg_catalog.now(),
-            verification_method='email_domain'
-      where user_id=new.id and role='student';
-
-      insert into public.campus_members(user_id,email,college_id,full_name)
-      values (new.id,lower(new.email),mapped_college,display_name)
-      on conflict (user_id) do update
-        set email=excluded.email,college_id=excluded.college_id,full_name=coalesce(excluded.full_name,campus_members.full_name),updated_at=pg_catalog.now();
-    end if;
-  end if;
+  -- A confirmed primary Hapn login email is not, by itself, college verification.
+  -- Students must verify the separately supplied college email or be approved
+  -- through the assigned College Admin's manual review flow.
   return new;
 end
 $function$;
-
 revoke all on function public.handle_campus_member_signup() from public, anon, authenticated;
 drop trigger if exists on_auth_user_created_campus_member on auth.users;
 create trigger on_auth_user_created_campus_member
@@ -290,47 +266,23 @@ begin
   from public.profiles p
   where p.user_id=auth.uid();
 
-  if profile_role is not null and (profile_role <> 'student' or profile_active is not true) then
+  if profile_role is null or profile_role <> 'student' or profile_active is not true then
     raise exception 'Active student account required' using errcode = '42501';
   end if;
 
-  if profile_role='student' and profile_verified is true
-     and verified_email is not null and profile_college is not null then
-    -- This covers both approved-domain email verification and manual admin
-    -- verification. The verified college email is never inferred from login email.
-    current_email := verified_email;
-    mapped_college := profile_college;
-  else
-    select lower(u.email) into current_email
-    from auth.users u
-    where u.id=auth.uid() and u.email_confirmed_at is not null;
-
-    if current_email is null then
-      raise exception 'Verify your Hapn account email before entering Campus Board';
-    end if;
-
-    select d.college_id into mapped_college
-    from public.college_email_domains d
-    join public.colleges c on c.id=d.college_id and c.is_active=true
-    where d.domain=lower(split_part(current_email,'@',2)) and d.is_active=true
-    limit 1;
-
-    if mapped_college is null then
-      raise exception 'Verify your college email from your Hapn profile before entering Campus Board';
-    end if;
-
-    update public.profiles
-      set college_id=mapped_college
-      where user_id=auth.uid() and role='student' and college_id is distinct from mapped_college;
-
-    update public.profiles
-      set college_email=current_email,
-          college_email_verified=true,
-          verified_campus_badge=true,
-          campus_verified_at=coalesce(campus_verified_at,pg_catalog.now()),
-          verification_method='email_domain'
-      where user_id=auth.uid() and role='student';
+  if profile_verified is not true or verified_email is null or profile_college is null then
+    raise exception 'Verify your college email from your Hapn profile before entering Campus Board';
   end if;
+
+  if not exists (
+    select 1 from public.colleges c
+    where c.id=profile_college and c.is_active=true
+  ) then
+    raise exception 'Your verified college is not currently active on Hapn';
+  end if;
+
+  current_email := verified_email;
+  mapped_college := profile_college;
 
   insert into public.campus_members(user_id,email,college_id,full_name)
   values (auth.uid(),current_email,mapped_college,display_name)
