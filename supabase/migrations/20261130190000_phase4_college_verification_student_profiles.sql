@@ -492,7 +492,20 @@ as $function$
   select
     (select auth.uid()) is not null
     and (select auth.jwt())->>'aal' = 'aal2'
-    and (select auth.jwt())->>'session_id' ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}  p_request_id uuid,
+    and exists (
+      select 1
+      from auth.sessions s
+      where s.id::text = (select auth.jwt())->>'session_id'
+        and s.user_id = (select auth.uid())
+        and s.aal::text = 'aal2'
+        and (s.not_after is null or s.not_after > pg_catalog.now())
+    );
+$function$;
+revoke all on function public.is_live_aal2_admin() from public, anon;
+grant execute on function public.is_live_aal2_admin() to authenticated;
+
+create or replace function public.review_college_verification_request(
+  p_request_id uuid,
   p_approve boolean,
   p_admin_note text default null
 )
