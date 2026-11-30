@@ -2,7 +2,7 @@
 'use strict';
 const $=id=>document.getElementById(id),form=$('inbox-form'),status=$('inbox-status'),button=$('send-button');
 const params=new URLSearchParams(location.search),sourceType=['event_report','campus_post_report'].includes(params.get('source'))?params.get('source'):'message',sourceId=params.get('id')||null,sourceLabel=params.get('label')||'',esc=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let turnstileWidget=null,turnstileToken='';
+const TURNSTILE_SITEKEY=''; // Populate only after the Hapn widget is created and its domains are confirmed.\nlet turnstileWidget=null,turnstileToken='';
 function note(text,error){status.hidden=false;status.className='inbox-status'+(error?' error':'');status.textContent=text;}
 function resetChallenge(){turnstileToken='';button.disabled=true;if(turnstileWidget!==null&&window.turnstile)window.turnstile.reset(turnstileWidget);}
 function mountTurnstile(){
@@ -10,7 +10,7 @@ function mountTurnstile(){
  const target=$('turnstile-widget');if(!target)return;
  try{
   turnstileWidget=window.turnstile.render(target,{
-   sitekey:'0x4AAAAAAGZcszvUjRbQM44Q',action:'hapn_contact',theme:'auto',
+   sitekey:TURNSTILE_SITEKEY,action:'hapn_contact',theme:'auto',
    callback(token){turnstileToken=token;button.disabled=false;},
    'expired-callback'(){resetChallenge();note('Security check expired. Please complete it again.',true);},
    'error-callback'(){resetChallenge();note('Security check could not load. Please refresh and try again.',true);}
