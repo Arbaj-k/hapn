@@ -31,7 +31,7 @@ const supabaseMock = [
   'else if(operation==="delete"){const matched=list.filter(row=>filters.every(test=>test(row)));rows[table]=list.filter(row=>!filters.every(test=>test(row)));result={data:matched,error:null};}',
   'else{const matched=list.filter(row=>filters.every(test=>test(row))).map(row=>table==="club_memberships"?{...row,clubs:{name:"Robotics Club"}}:{...row});result={data:matched,error:null};}',
   'return Promise.resolve(result).then(resolve,reject);}catch(error){return Promise.reject(error).then(resolve,reject);}}};return q;}',
-  'window.sb={from:query,auth:{getUser:async()=>({data:{user:{id:'admin-1',email:'admin@example.test'}},error:null}),mfa:{getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:'aal2'},error:null})}},rpc:async(name)=>({data:name==='current_college_id'?'college-1':name==='list_college_staff_management'?{staff:[],invitations:[]}:name==='current_college_staff_clubs_context'?{college_id:'college-1',permission:'clubs_manage'}:null,error:null}),functions:{invoke:async()=>({data:{sent:true},error:null})}};',
+  "window.sb={from:query,auth:{getUser:async()=>({data:{user:{id:'admin-1',email:'admin@example.test'}},error:null}),mfa:{getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:'aal2'},error:null})}},rpc:async(name)=>({data:name==='current_college_id'?'college-1':name==='list_college_staff_management'?{staff:[],invitations:[]}:name==='current_college_staff_clubs_context'?{college_id:'college-1',permission:'clubs_manage'}:null,error:null}),functions:{invoke:async()=>({data:{sent:true},error:null})}};",
   '})();'
 ].join('\n');
 const commonStub = 'window.CE = window.CE || {};';
