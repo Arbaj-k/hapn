@@ -28,6 +28,7 @@ assert.match(migration, /create table if not exists public\.college_verification
 assert.match(migration, /create or replace function public\.complete_college_email_verification\(p_token_hash text,p_user_id uuid\)/);
 assert.match(migration, /token_hash=p_token_hash[\s\S]*?and user_id=p_user_id/);
 assert.match(migration, /A confirmed primary Hapn login email is not, by itself, college verification/);
+assert.match(migration, /lower\(coalesce\(u\.email,m\.email\)\)[\s\S]*?lower\(m\.email\), true, true/);
 assert.match(migration, /if profile_verified is not true or verified_email is null or profile_college is null/);
 assert.match(migration, /token_hash text primary key/);
 assert.match(migration, /grant execute on function public\.complete_college_email_verification\(text,uuid\) to service_role/);
