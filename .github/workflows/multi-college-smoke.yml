@@ -90,6 +90,8 @@ jobs:
         run: node tests/phase5-chat-block-controls.test.cjs
       - name: Run Phase 5 chat retention and privilege checks
         run: node tests/phase5-chat-retention-hardening.test.cjs
+      - name: Run chat community abuse and private report guard checks
+        run: node tests/chat-community-abuse-and-private-report-guard.test.cjs
       - name: Run Phase 6 Super Admin dashboard checks
         run: node tests/phase6-super-admin-dashboard.test.cjs
       - name: Run Phase 7 college staff and Clubs checks
@@ -133,6 +135,8 @@ jobs:
           psql -h 127.0.0.1 -U postgres -d hapn_phase4_runtime -v ON_ERROR_STOP=1 -f tests/phase4-college-verification-postgres-runtime.sql
           createdb -h 127.0.0.1 -U postgres hapn_phase5_runtime
           psql -h 127.0.0.1 -U postgres -d hapn_phase5_runtime -v ON_ERROR_STOP=1 -f tests/phase5-chat-block-controls-postgres-runtime.sql
+          createdb -h 127.0.0.1 -U postgres hapn_chat_abuse_runtime
+          psql -h 127.0.0.1 -U postgres -d hapn_chat_abuse_runtime -v ON_ERROR_STOP=1 -f tests/chat-community-abuse-and-private-report-guard-postgres-runtime.sql
           createdb -h 127.0.0.1 -U postgres hapn_phase7_runtime
           psql -h 127.0.0.1 -U postgres -d hapn_phase7_runtime -v ON_ERROR_STOP=1 -f tests/phase7-college-staff-clubs-postgres-runtime.sql
           createdb -h 127.0.0.1 -U postgres hapn_phase8_runtime

@@ -1,0 +1,18 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const migration = fs.readFileSync('supabase/migrations/20261201160000_chat_community_abuse_and_private_report_guard.sql', 'utf8');
+assert.match(migration,/pg_advisory_xact_lock[\s\S]*chat-message:/);
+assert.match(migration,/new\.created_at := pg_catalog\.clock_timestamp\(\)/);
+assert.match(migration,/chat_community_posts_rate_limit/);
+assert.match(migration,/chat_community_comments_rate_limit/);
+assert.match(migration,/interval '30 seconds'/);
+assert.match(migration,/interval '2 seconds'[\s\S]*>= v_recent_count|v_recent_count >= 40/);
+assert.match(migration,/interval '1 hour'/);
+assert.match(migration,/hapn_guard_private_chat_report_insert/);
+assert.match(migration,/for update of c/i);
+assert.match(migration,/auth\.jwt\(\)[\s\S]*is_anonymous/);
+assert.match(migration,/set search_path = ''/);
+assert.match(migration,/revoke all on function public\.hapn_guard_private_chat_report_insert\(\)/);
+assert.doesNotMatch(migration,/hapn_cleanup_expired_chat|pg_cron/i,'Do not duplicate the existing scheduled chat expiry job');
+console.log('Chat community abuse and private report guard static checks passed.');
