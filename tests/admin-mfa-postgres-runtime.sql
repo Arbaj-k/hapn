@@ -64,6 +64,7 @@ values ('33333333-3333-4333-8333-333333333333', 'admin'),
 
 \i supabase/migrations/20261130000200_phase3_admin_mfa_enforcement.sql
 \i supabase/migrations/20261130000300_phase3_inactive_admin_mfa_guard.sql
+\i supabase/migrations/20261130000400_phase3_admin_session_revocation.sql
 
 -- Active Super Admin: AAL1 must be rejected.
 select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', false);
