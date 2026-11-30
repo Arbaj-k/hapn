@@ -104,6 +104,8 @@ assert.ok(campusAdminRbac.includes('Super admins update all campus posts'));
 assert.ok(campusAdminRbac.includes('Super admins delete all campus posts'));
 assert.ok(campusAdminRbac.includes('Super admins review all campus reports'));
 assert.ok(campusReportRouting.includes('p.college_id = campus_post_reports.college_id'), 'Reports must be associated with the reported post owner college');
+assert.ok(campusBoard.includes('collegeId:r.college_id'), 'Campus Board post model must retain the owning college ID');
+assert.ok(campusBoard.includes('college_id:post.collegeId||S.collegeId'), 'Reports must submit the reported post owner college, not blindly use the reporter college');
 assert.ok(campusReportRouting.includes('public.current_campus_college_id() is not null'), 'Only active campus-scoped accounts may report posts');
 assert.ok(campusReportRouting.includes('into v_post_college, v_body'), 'Report routing must load the reported post college');
 assert.ok(campusReportRouting.includes('v_post_college, new.reporter_id'), 'Moderation inbox must route to the reported post college while preserving reporter identity');
