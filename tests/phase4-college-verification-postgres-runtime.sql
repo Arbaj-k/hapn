@@ -140,6 +140,7 @@ insert into public.campus_members(user_id,email,college_id,full_name)
 values ('20000000-0000-4000-8000-000000000002','existing@college.edu','10000000-0000-4000-8000-000000000001','Existing Member');
 
 \ir ../supabase/migrations/20261130190000_phase4_college_verification_student_profiles.sql
+\ir ../supabase/migrations/20261130200000_phase4_finalize_student_verification.sql
 
 do $test$
 begin
@@ -348,6 +349,10 @@ end
 $test$;
 
 -- A valid single-use email token completes only for the college/domain it was issued for.
+-- A successful email verification must also invalidate old links and close a pending manual request.
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000003',false);
+select set_config('request.jwt.claims','{"aal":"aal1","is_anonymous":false}',false);
+select public.request_manual_college_verification('verify-manual@college.edu','Must close after email verification');
 insert into public.college_verification_tokens(token_hash,user_id,college_id,college_email,return_path,expires_at)
 values (
   repeat('a',64),'20000000-0000-4000-8000-000000000003',
@@ -378,6 +383,9 @@ begin
   end if;
   if exists(select 1 from public.college_verification_tokens where token_hash=repeat('a',64) and consumed_at is null) then
     raise exception 'College email token was not consumed';
+  end if;
+  if exists(select 1 from public.college_verification_requests where user_id='20000000-0000-4000-8000-000000000003' and status='pending') then
+    raise exception 'Successful email verification left a competing manual request pending';
   end if;
 end
 $test$;
