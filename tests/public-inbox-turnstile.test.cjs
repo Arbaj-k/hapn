@@ -1,0 +1,40 @@
+const fs = require('node:fs');
+const assert = require('node:assert/strict');
+
+const html = fs.readFileSync('send-message/index.html', 'utf8');
+const client = fs.readFileSync('js/send-message.js', 'utf8');
+const edge = fs.readFileSync('supabase/functions/submit-hapn-inbox/index.ts', 'utf8');
+const migration = fs.readFileSync('supabase/migrations/20261130180000_inbox_turnstile_server_verification.sql', 'utf8');
+const worker = fs.readFileSync('cloudflare/production-headers-worker.js', 'utf8');
+
+assert.match(html, /challenges\.cloudflare\.com\/turnstile\/v0\/api\.js/);
+assert.match(html, /id="turnstile-widget"/);
+assert.ok(html.indexOf('id="turnstile-api"') < html.indexOf("/js/send-message.js"), "Turnstile script element must exist before the client registers its load listener");
+assert.doesNotMatch(html, /onload=/i, "Inline event handlers are blocked by the production CSP");
+assert.match(client, /turnstile\.render/);
+assert.match(client, /addEventListener/);
+assert.match(client, /action:\s*["']hapn_contact["']/);
+assert.match(client, /functions\.invoke\(["']submit-hapn-inbox["']/);
+assert.doesNotMatch(client, /rpc\(["']submit_hapn_inbox["']/,
+  'Browser must not call the privileged inbox RPC directly');
+assert.match(edge, /Access-Control-Allow-Headers.*authorization, apikey, content-type, x-client-info, x-supabase-api-version/,
+  'Supabase Edge Function preflight must allow the SDK request headers');
+assert.match(edge, /Deno\.env\.get\(["']TURNSTILE_SECRET_KEY["']/);
+assert.match(edge, /challenges\.cloudflare\.com\/turnstile\/v0\/siteverify/);
+assert.match(edge, /maxBodyBytes = 16000/);
+assert.match(edge, /req\.body\?\.getReader\(\)/,
+  'Request body size must be enforced from the stream, even when Content-Length is absent');
+assert.doesNotMatch(edge, /Number\(req\.headers\.get\(["']content-length["']\)/,
+  'Content-Length must not be the sole request-size enforcement');
+assert.match(edge, /new TextDecoder\(["']utf-8["'], \{ fatal: true \}\)/);
+assert.match(edge, /verification\.success !== true/);
+assert.match(edge, /verification\.hostname/);
+assert.match(edge, /verification\.action !== "hapn_contact"/);
+assert.match(edge, /adminClient\.rpc\(["']submit_hapn_inbox["']/);
+assert.match(migration, /grant execute[\s\S]*to service_role/i);
+assert.match(migration, /revoke all[\s\S]*from public, anon, authenticated/i);
+assert.match(migration, /pg_advisory_xact_lock/);
+assert.match(migration, /v_email_day >= 8/);
+assert.match(migration, /v_user_day >= 12/);
+assert.match(worker, /https:\/\/challenges\.cloudflare\.com/);
+console.log('Public inbox Turnstile server-verification checks passed.');
