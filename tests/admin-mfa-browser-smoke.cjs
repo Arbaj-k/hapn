@@ -100,6 +100,34 @@ async function run() {
     await multiFactor.waitForURL('**/admin/dashboard.html');
     await multiFactor.close();
 
+    // A College Admin cannot use a crafted next parameter to enter the
+    // Super Admin control centre; role-bound routing falls back to the admin dashboard.
+    const collegeAdminSpoof = await browser.newPage();
+    await collegeAdminSpoof.route('https://cdn.jsdelivr.net/**', route => route.fulfill({
+      status: 200, contentType: 'application/javascript',
+      body: mockInit({data:{role:'college_admin',is_active:true,college_id:'college-1'},error:null})
+    }));
+    await collegeAdminSpoof.goto(base + '/admin/mfa.html?next=%2Fadmin%2Fsuper-admin.html');
+    await collegeAdminSpoof.locator('#mfa-code').fill('123456');
+    await collegeAdminSpoof.locator('#mfa-form button[type=submit]').click();
+    await collegeAdminSpoof.waitForURL('**/admin/dashboard.html');
+    assert.match(collegeAdminSpoof.url(), /\\/admin\\/dashboard\\.html$/);
+    await collegeAdminSpoof.close();
+
+    // A Super Admin who opens MFA directly without a next parameter must
+    // return to the Super Admin control centre, never the College Admin dashboard.
+    const superAdminDirectMfa = await browser.newPage();
+    await superAdminDirectMfa.route('https://cdn.jsdelivr.net/**', route => route.fulfill({
+      status: 200, contentType: 'application/javascript',
+      body: mockInit({data:{role:'super_admin',is_active:true},error:null})
+    }));
+    await superAdminDirectMfa.goto(base + '/admin/mfa.html');
+    await superAdminDirectMfa.locator('#mfa-code').fill('123456');
+    await superAdminDirectMfa.locator('#mfa-form button[type=submit]').click();
+    await superAdminDirectMfa.waitForURL('**/admin/super-admin.html');
+    assert.match(superAdminDirectMfa.url(), /\\/admin\\/super-admin\\.html$/);
+    await superAdminDirectMfa.close();
+
     // Dot-segment traversal in the post-MFA next parameter must not escape
     // the /admin/ namespace; it falls back to the admin dashboard.
     const traversal = await browser.newPage();
