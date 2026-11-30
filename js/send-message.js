@@ -17,7 +17,8 @@ function mountTurnstile(){
   });
  }catch(_){note('Security check could not load. Please refresh and try again.',true);}
 }
-const turnstileScript=document.getElementById('turnstile-api');\nif(turnstileScript)turnstileScript.addEventListener('load',mountTurnstile);
+const turnstileScript=document.getElementById('turnstile-api');
+if(turnstileScript)turnstileScript.addEventListener('load',mountTurnstile);
 if(sourceType==='event_report')$('form-lead').textContent='Report an incorrect, outdated or concerning detail about this Hapn event. Your report will be sent to the relevant college administrator.';
 if(sourceType==='campus_post_report')$('form-lead').textContent='Report a concern about this Campus Board post. Your report will be sent to the post owner’s college administrator.';
 async function init(){
