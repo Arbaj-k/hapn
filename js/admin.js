@@ -195,7 +195,7 @@
       registration_link: v('registration_link') ? CE.httpsUrl(v('registration_link')) : null,
       registration_mode: $('registration_mode').value === 'internal' ? 'internal' : 'external',
       registration_capacity: v('registration_capacity') ? Number(v('registration_capacity')) : null,
-      internal_registration_deadline: v('internal_registration_deadline') ? new Date(v('internal_registration_deadline')).toISOString() : null,
+      internal_registration_deadline: v('internal_registration_deadline') ? new Date(v('internal_registration_deadline') + ':00+05:30').toISOString() : null,
       is_published: $('is_published').checked
     };
   }
@@ -231,8 +231,7 @@
     $('registration_mode').value = ev.registration_mode === 'internal' ? 'internal' : 'external';
     $('registration_capacity').value = ev.registration_capacity == null ? '' : String(ev.registration_capacity);
     if (ev.internal_registration_deadline) {
-      const deadline = new Date(ev.internal_registration_deadline);
-      const local = new Date(deadline.getTime() - deadline.getTimezoneOffset() * 60000);
+      const deadline = new Date(new Date(ev.internal_registration_deadline).getTime() + 330 * 60000);
       $('internal_registration_deadline').value = local.toISOString().slice(0, 16);
     } else $('internal_registration_deadline').value = '';
     const categories = String(ev.category || '').split(',').map((c) => c.trim()).filter(Boolean);
