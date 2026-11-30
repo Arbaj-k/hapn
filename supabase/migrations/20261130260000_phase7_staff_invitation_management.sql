@@ -139,8 +139,6 @@ grant execute on function public.revoke_college_staff_invitation(uuid) to authen
 grant execute on function public.set_college_staff_status(uuid,text) to authenticated;
 grant execute on function public.list_college_staff_management() to authenticated;
 
-commit;
-
 
 -- Staff may manage Clubs only from a live AAL2 session, never from a stale token.
 create or replace function public.current_college_staff_has_permission_for_college(
@@ -208,3 +206,5 @@ as $staff_clubs_context$
 $staff_clubs_context$;
 revoke all on function public.current_college_staff_clubs_context() from public,anon;
 grant execute on function public.current_college_staff_clubs_context() to authenticated;
+
+commit;
