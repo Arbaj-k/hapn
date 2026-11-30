@@ -7,6 +7,11 @@ create unique index if not exists college_staff_one_active_college_per_user_idx
   on public.college_staff(user_id)
   where status in ('active','suspended');
 
+drop index if exists public.college_staff_one_pending_invite_email_idx;
+create unique index if not exists college_staff_one_pending_invite_email_global_idx
+  on public.college_staff_invitations(lower(email))
+  where status='pending';
+
 create or replace function public.issue_college_staff_invitation(
   p_email text,
   p_token_hash text
