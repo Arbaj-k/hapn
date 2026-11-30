@@ -1,0 +1,23 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const root = path.join(__dirname, '..');
+const migration = fs.readFileSync(path.join(root, 'supabase/migrations/20261130250000_phase7_college_staff_and_clubs.sql'), 'utf8');
+const plan = fs.readFileSync(path.join(root, 'docs/PHASE7_IMPLEMENTATION_PLAN.md'), 'utf8');
+
+for (const table of ['college_staff','college_staff_invitations','clubs','club_memberships']) {
+  assert.match(migration, new RegExp('create table if not exists public\\.' + table + '\\b'));
+  assert.match(migration, new RegExp('alter table public\\.' + table + ' enable row level security'));
+}
+assert.match(migration, /permissions <@ array\['clubs_manage'\]::text\[\]/);
+assert.match(migration, /current_college_staff_has_permission/);
+assert.match(migration, /require_live_college_admin_aal2/);
+assert.match(migration, /status = 'approved'/);
+assert.match(migration, /user_id = \(select auth\.uid\(\)\)/);
+assert.match(migration, /unique \(college_id, slug\)/);
+assert.match(migration, /unique \(club_id, user_id\)/);
+assert.match(migration, /admin_audit_log/);
+assert.doesNotMatch(migration, /grant .* on public\.(college_staff|college_staff_invitations) to anon/);
+assert.match(plan, /No production database writes\/migrations/);
+console.log('Phase 7 staff and Clubs schema security smoke checks passed.');
