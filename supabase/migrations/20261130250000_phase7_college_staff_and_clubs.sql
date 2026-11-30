@@ -375,6 +375,14 @@ begin
   ) then
     raise exception 'College is not active' using errcode = '42501';
   end if;
+  if not exists (
+    select 1 from public.profiles p
+    where p.user_id=v_invite.invited_by
+      and p.college_id=v_invite.college_id
+      and p.role='college_admin' and p.is_active=true
+  ) then
+    raise exception 'The inviting College Admin is no longer active' using errcode = '42501';
+  end if;
   if not (v_invite.permissions <@ array['clubs_manage']::text[]) then
     raise exception 'Invitation contains unsupported permissions' using errcode = '42501';
   end if;
