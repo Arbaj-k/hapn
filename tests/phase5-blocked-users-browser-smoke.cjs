@@ -51,7 +51,7 @@ async function run(){
   await page.waitForFunction(()=>document.querySelector('.status')?.textContent==='Ready to match',null,{timeout:10000});
   await page.locator('#manageBlocks').click();
   await page.locator('#blockedUsersDialog[open]').waitFor();
-  assert.equal(await page.locator('#blockedUsersList').innerText(),'QuietPanda\\nUnblock');
+  assert.equal(await page.locator('#blockedUsersList').innerText(),'QuietPanda\nUnblock');
   await page.getByRole('button',{name:'Unblock QuietPanda'}).click();
   await page.waitForFunction(()=>document.querySelector('#blockedUsersEmpty')?.hidden===false);
   assert.deepEqual(await page.evaluate(()=>window.__blockCalls),['delete']);
