@@ -269,7 +269,7 @@ select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222'
 select set_config('request.jwt.claims','{"sub":"22222222-2222-4222-8222-222222222222","aal":"aal2","session_id":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","email":"admin-b@college.test","email_confirmed_at":"2026-11-30T10:00:00Z"}',false);
 insert into public.college_staff_invitations(email,college_id,permissions,token_hash,invited_by)
 values('student-b@college.test','bbbbbbbb-2222-4222-8222-222222222222',array['clubs_manage'],
-'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb','22222222-2222-4222-8222-222222222222');
+'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc','22222222-2222-4222-8222-222222222222');
 
 -- Unverified and mismatched email accounts cannot consume an invitation.
 reset role;
@@ -278,7 +278,7 @@ select set_config('request.jwt.claims','{"sub":"33333333-3333-4333-8333-33333333
 set role authenticated;
 do $unverified_email$ begin
  begin
-  perform public.accept_college_staff_invitation('bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb');
+  perform public.accept_college_staff_invitation('cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc');
   raise exception 'FAIL: unverified email accepted a staff invitation';
  exception when sqlstate '42501' then null;
  end;
@@ -290,7 +290,7 @@ select set_config('request.jwt.claims','{"sub":"33333333-3333-4333-8333-33333333
 set role authenticated;
 do $mismatched_email$ begin
  begin
-  perform public.accept_college_staff_invitation('bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb');
+  perform public.accept_college_staff_invitation('cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc');
   raise exception 'FAIL: mismatched email accepted a staff invitation';
  exception when sqlstate '42501' then null;
  end;
@@ -299,7 +299,7 @@ reset role;
 select set_config('request.jwt.claim.sub','44444444-4444-4444-8444-444444444444',false);
 select set_config('request.jwt.claims','{"sub":"44444444-4444-4444-8444-444444444444","aal":"aal1","email":"student-b@college.test","email_confirmed_at":"2026-11-30T10:00:00Z"}',false);
 set role authenticated;
-select public.accept_college_staff_invitation('bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb');
+select public.accept_college_staff_invitation('cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc');
 do $invite_accept$ declare v_context jsonb; begin
  v_context := public.current_college_staff_clubs_context();
  if v_context->>'college_id' <> 'bbbbbbbb-2222-4222-8222-222222222222' then
@@ -308,7 +308,7 @@ do $invite_accept$ declare v_context jsonb; begin
 end $invite_accept$;
 do $replay$ begin
  begin
-  perform public.accept_college_staff_invitation('bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb');
+  perform public.accept_college_staff_invitation('cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc');
   raise exception 'FAIL: invitation replay was accepted';
  exception when sqlstate '22023' then null;
  end;
