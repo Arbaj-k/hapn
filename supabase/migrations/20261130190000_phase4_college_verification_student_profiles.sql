@@ -610,6 +610,7 @@ as $function$
 begin
   if auth.uid() is null
      or not public.is_real_campus_user()
+     or not public.is_live_aal2_admin()
      or not (public.is_super_admin() or public.is_college_admin()) then
     raise exception 'Active College Admin or Super Admin access required' using errcode='42501';
   end if;
