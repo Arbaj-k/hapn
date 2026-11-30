@@ -234,7 +234,7 @@
     $('registration_capacity').value = ev.registration_capacity == null ? '' : String(ev.registration_capacity);
     if (ev.internal_registration_deadline) {
       const deadline = new Date(new Date(ev.internal_registration_deadline).getTime() + 330 * 60000);
-      $('internal_registration_deadline').value = local.toISOString().slice(0, 16);
+      $('internal_registration_deadline').value = deadline.toISOString().slice(0, 16);
     } else $('internal_registration_deadline').value = '';
     const categories = String(ev.category || '').split(',').map((c) => c.trim()).filter(Boolean);
     document.querySelectorAll('input[name="event-category"]').forEach((el) => {
