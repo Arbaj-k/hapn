@@ -117,6 +117,7 @@ async function run() {
       body: mockInit({data:{role:'student',is_active:true,college_id:'college-1'},error:null}, 'verified', true, ['staff-factor'], true)
     }));
     await delegatedStaff.goto(base + '/admin/mfa.html?next=%2Fadmin%2Fclubs.html');
+    await delegatedStaff.waitForFunction(() => document.querySelector('#mfa-submit') && !document.querySelector('#mfa-submit').disabled);
     await delegatedStaff.locator('#mfa-code').fill('123456');
     await delegatedStaff.locator('#mfa-form button[type=submit]').click();
     await delegatedStaff.waitForURL('**/admin/clubs.html');
