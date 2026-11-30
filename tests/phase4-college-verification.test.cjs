@@ -1,0 +1,82 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+
+const migration = read('supabase/migrations/20261130190000_phase4_college_verification_student_profiles.sql');
+const verification = read('supabase/functions/college-verification/index.ts');
+const auth = read('js/student-auth.js');
+const profile = read('js/student-profile.js');
+const header = read('js/student-header.js');
+const confirm = read('js/verify-college-email.js');
+const connect = read('connect/index.html');
+const profilePage = read('profile/index.html');
+const adminPage = read('admin/college-verifications.html');
+const adminJs = read('js/admin-college-verifications.js');
+const common = read('js/common.js');
+
+assert.match(migration, /check \(role in \('super_admin','college_admin','student'\)\)/);
+for (const column of ['phone','roll_number','college_email','college_email_verified','verified_campus_badge','campus_verified_at','verification_method','department','graduation_year','bio','avatar_path','account_settings']) {
+  assert.match(migration, new RegExp('add column if not exists ' + column));
+}
+assert.match(migration, /create table if not exists public\.college_verification_requests/);
+assert.match(migration, /create table if not exists public\.college_verification_tokens/);
+assert.match(migration, /token_hash text primary key/);
+assert.match(migration, /grant execute on function public\.complete_college_email_verification\(text\) to service_role/);
+assert.match(migration, /create or replace function public\.request_manual_college_verification/);
+assert.match(migration, /create or replace function public\.review_college_verification_request/);
+assert.match(migration, /public\.current_college_id\(\) is distinct from v_request\.college_id/);
+assert.match(migration, /create or replace function public\.get_college_verification_queue/);
+assert.match(migration, /create or replace function public\.get_my_college_verification_request/);
+assert.match(migration, /create policy "Students update own profile"/);
+assert.match(migration, /guard_student_profile_update/);
+assert.match(migration, /new\.college_email_verified is distinct from old\.college_email_verified/);
+assert.match(migration, /profiles_reset_verification_on_college_change/);
+assert.match(migration, /delete from public\.campus_members where user_id = old\.user_id/);
+assert.match(migration, /create or replace view public\.public_profiles/);
+const publicView = migration.slice(migration.indexOf('create or replace view public.public_profiles'), migration.indexOf('revoke all on public.public_profiles'));
+for (const privateField of ['p.email','p.phone','p.roll_number','p.college_email','p.campus_verified_at']) {
+  assert.ok(!publicView.includes(privateField), 'Private field leaked through public profile view: ' + privateField);
+}
+assert.match(migration, /insert into storage\.buckets[\s\S]*'profile-avatars'/);
+assert.match(migration, /Students upload own profile avatars/);
+assert.match(migration, /storage\.foldername\(name\)\)\[1\]=\(select auth\.uid\(\)\)::text/);
+
+assert.match(verification, /auth\.getUser\(\)/);
+assert.match(verification, /college_email_domains/);
+assert.match(verification, /crypto\.getRandomValues/);
+assert.match(verification, /SHA-256/);
+assert.match(verification, /college_verification_tokens/);
+assert.match(verification, /complete_college_email_verification/);
+assert.match(verification, /api\.resend\.com\/emails/);
+assert.match(verification, /RESEND_API_KEY/);
+assert.match(verification, /ALLOWED_ORIGINS/);
+assert.ok(!verification.includes('SUPABASE_SERVICE_ROLE_KEY"\n') || verification.includes('Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")'));
+assert.ok(!auth.includes('SUPABASE_SERVICE_ROLE_KEY'));
+assert.ok(!profile.includes('SUPABASE_SERVICE_ROLE_KEY'));
+
+for (const flow of ['signUp','signInWithPassword','signInWithOAuth','resetPasswordForEmail','updateUser','exchangeCodeForSession']) {
+  assert.ok(auth.includes(flow), 'Missing unified auth flow: ' + flow);
+}
+assert.match(auth, /safeNext/);
+assert.match(profile, /request_manual_college_verification/);
+assert.match(profile, /college-verification/);
+assert.match(profile, /profile-avatars/);
+assert.match(profile, /college_id/);
+assert.match(header, /student-header-popover/);
+assert.match(header, /sb\.auth\.signOut/);
+assert.match(confirm, /action:'confirm'/);
+assert.match(confirm, /return_path/);
+assert.match(connect, /from\('profiles'\)/);
+assert.match(connect, /college_email_verified/);
+assert.match(connect, /rpc\('ensure_campus_member'\)/);
+assert.ok(!connect.includes("session.user.app_metadata?.provider!=='google'"), 'Campus Board must accept the unified Hapn Auth identity');
+assert.match(profilePage, /id="account-settings"/);
+assert.match(adminPage, /College verification/);
+assert.match(adminJs, /get_college_verification_queue/);
+assert.match(adminJs, /review_college_verification_request/);
+assert.match(adminJs, /getAuthenticatorAssuranceLevel/);
+assert.match(common, /student-header\.js/);
+
+console.log('Phase 4 college verification and student profile smoke checks passed.');
