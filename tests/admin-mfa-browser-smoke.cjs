@@ -26,6 +26,7 @@ function mockInit(profileResult, factorStatus = 'verified', initiallySignedIn = 
     const profileResponse = ${JSON.stringify(profileResult)};
     const factorStatus = ${JSON.stringify(factorStatus)};
     const factorIds = ${JSON.stringify(factorIds)};
+    const staffContextEnabled = ${JSON.stringify(staffContext)};
     window.__mfaChallenges = [];
     const query = (table) => {
       const q = { select(){return q;}, eq(){return q;}, maybeSingle: async () => {
@@ -37,7 +38,7 @@ function mockInit(profileResult, factorStatus = 'verified', initiallySignedIn = 
     };
     const client = {
       from: query,
-      rpc: async (name) => ({data:staffContext && name === 'current_college_staff_clubs_context' ? {college_id:'college-1',permission:'clubs_manage'} : null,error:null}),
+      rpc: async (name) => ({data:staffContextEnabled && name === 'current_college_staff_clubs_context' ? {college_id:'college-1',permission:'clubs_manage'} : null,error:null}),
       auth: {
         getSession: async () => ({data:{session:localStorage.getItem('hapn-browser-test-auth') === '1' ? {user, access_token:'fake'} : null},error:null}),
         getUser: async () => ({data:{user},error:null}),
