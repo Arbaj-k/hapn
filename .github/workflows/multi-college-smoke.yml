@@ -2,7 +2,7 @@ name: Multi-college platform smoke checks
 
 on:
   push:
-    branches: [multi-college-platform-v1]
+    branches: [multi-college-platform-v1, phase4-college-verification-student-profile]
   pull_request:
     branches: [main]
 
