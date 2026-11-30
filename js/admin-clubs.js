@@ -6,6 +6,7 @@
   const list = $('clubs-list');
   const membershipList = $('club-memberships-list');
   let currentUser = null;
+  let currentCollegeId = null;
 
   function show(message, kind) {
     notice.hidden = false;
@@ -24,6 +25,7 @@
     list.textContent = 'Loading clubs…';
     const { data, error } = await sb.from('clubs')
       .select('id,name,slug,description,category,logo_url,status,created_at')
+      .eq('college_id', currentCollegeId)
       .order('created_at', { ascending: false });
     if (error) {
       list.textContent = 'Could not load clubs. Refresh and try again.';
@@ -135,7 +137,7 @@
     try {
       const result = id
         ? await sb.from('clubs').update(payload).eq('id', id)
-        : await sb.from('clubs').insert({ ...payload, created_by: currentUser.id, college_id: (await sb.rpc('current_college_id')).data });
+        : await sb.from('clubs').insert({ ...payload, created_by: currentUser.id, college_id: currentCollegeId });
       if (result.error) throw result.error;
       show(id ? 'Club updated.' : 'Club created.', 'success'); reset(); await loadClubs();
     } catch (error) {
@@ -151,6 +153,12 @@
       show('Club management is available to College Admins. Super Admin can manage clubs from the Super Admin control centre.', 'warn');
       form.hidden = true; return;
     }
+    const collegeResult = await sb.rpc('current_college_id');
+    if (collegeResult.error || !collegeResult.data) {
+      show('Your assigned college could not be verified. Club management is unavailable.', 'warn');
+      $('gate').hidden = true; $('admin-content').hidden = false; form.hidden = true; return;
+    }
+    currentCollegeId = collegeResult.data;
     $('gate').hidden = true; $('admin-content').hidden = false;
     await loadClubs();
     await loadMemberships();
