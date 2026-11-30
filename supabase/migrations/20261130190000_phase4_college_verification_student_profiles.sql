@@ -304,7 +304,7 @@ grant execute on function public.ensure_campus_member() to authenticated;
 -- campus_members is a membership projection, not a second editable profile.
 -- Clients can read their own row but cannot directly change email or college_id.
 drop policy if exists "Campus members update own profile" on public.campus_members;
-revoke insert, update, delete on public.campus_members from anon, authenticated;
+revoke insert, update, delete on public.campus_members from public, anon, authenticated;
 
 create or replace function public.update_campus_member_profile(
   p_full_name text,
