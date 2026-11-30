@@ -73,8 +73,8 @@ assert.match(mfaPage, /if\s*\(profilesTableMissing\s*\|\|\s*\(!profileError\s*&&
 // Event-push escalation guard: College Admins may trigger only events assigned
 // to their own college; Super Admin and legacy global-admin behavior is retained.
 const eventPush = read('supabase/functions/send-event-push/index.ts');
-assert.match(eventPush, /select\\("id,title,category,short_description,description,is_published,college_id"\\)/);
-assert.match(eventPush, /if \\(isCollegeAdmin && event\\.college_id !== profile\\.college_id\\)/);
+assert.match(eventPush, /select\("id,title,category,short_description,description,is_published,college_id"\)/);
+assert.match(eventPush, /if \(isCollegeAdmin && event\.college_id !== profile\.college_id\)/);
 assert.match(eventPush, /You can only trigger notifications for events belonging to your assigned college/);
 
 console.log('Admin MFA enrollment, legacy fallback, dashboard gates, Edge Function AAL2 and database-trigger checks passed.');
