@@ -72,7 +72,17 @@ Strengthen the existing `/admin/super-admin.html` Control Centre. Do not create 
 - No merge without explicit approval.
 - Preserve existing user data and the current Hapn design language.
 
-## Final verification snapshot\n\n- Application code commit: `c18eeb2d267e38c796ba4524d938b01257e70f54`.\n- Browser runtime (including Phase 6 dashboard): passed.\n- Supabase Auth TOTP runtime: passed.\n- PostgreSQL MFA/RLS runtime: passed.\n- Static smoke checks: passed.\n- Edge Function typecheck: passed.\n- GitHub Pages build: passed; the workflow deploy job was skipped for this draft branch.\n- `college-event-site` Worker build check: passed.\n- No merge, production migration, Edge Function deployment, Cloudflare change, or secret change was performed.\n\n## Acceptance tests
+## Final verification snapshot
+
+- Application code commit: `c18eeb2d267e38c796ba4524d938b01257e70f54`.
+- Browser runtime (including Phase 6 dashboard): passed.
+- Supabase Auth TOTP runtime: passed.
+- PostgreSQL MFA/RLS runtime: passed.
+- Static smoke checks: passed.
+- Edge Function typecheck: passed.
+- GitHub Pages build: passed; the workflow deploy job was skipped for this draft branch.
+- `college-event-site` Worker build check: passed.
+- No merge, production migration, Edge Function deployment, Cloudflare change, or secret change was performed.\n\n## Acceptance tests
 
 - Anonymous, student, College Admin, inactive Super Admin, AAL1, and revoked-session callers are denied privileged actions.
 - Active AAL2 Super Admin can perform only allowlisted actions.
