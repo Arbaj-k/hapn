@@ -51,7 +51,8 @@ async function refreshProfile(){
  $('profile-display-name').textContent=profile.full_name||'Hapn student';
  $('avatar-preview').src=avatarUrl(profile.avatar_path);
  if(profile.college_id)$('college-select').value=profile.college_id;
- if(profile.college_email)$('college-email').value=profile.college_email;
+ $('college-email').value=profile.college_email||'';
+ $('manual-email').value=profile.college_email||'';
  paintStatus();
 }
 async function loadColleges(){
