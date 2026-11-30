@@ -33,6 +33,29 @@ create policy "Super admins read admin audit log"
   on public.admin_audit_log for select to authenticated
   using (public.is_real_campus_user() and public.is_super_admin());
 
+-- Block ordinary UPDATE/DELETE/TRUNCATE mutation of the audit trail.
+create or replace function public.prevent_admin_audit_mutation()
+returns trigger
+language plpgsql
+set search_path = ''
+as $function$
+begin
+  raise exception 'admin_audit_log is append-only';
+end
+$function$;
+
+revoke all on function public.prevent_admin_audit_mutation() from public, anon, authenticated;
+
+drop trigger if exists admin_audit_log_no_update_delete on public.admin_audit_log;
+create trigger admin_audit_log_no_update_delete
+  before update or delete on public.admin_audit_log
+  for each row execute function public.prevent_admin_audit_mutation();
+
+drop trigger if exists admin_audit_log_no_truncate on public.admin_audit_log;
+create trigger admin_audit_log_no_truncate
+  before truncate on public.admin_audit_log
+  for each statement execute function public.prevent_admin_audit_mutation();
+
 -- Trigger-owned writes capture only security-relevant fields; private inbox
 -- message bodies, email addresses, phone numbers and chat content are excluded.
 create or replace function public.capture_admin_security_audit()
