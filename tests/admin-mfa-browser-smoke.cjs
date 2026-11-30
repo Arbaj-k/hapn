@@ -60,11 +60,10 @@ async function run() {
   const browser = await chromium.launch({ headless: true });
   try {
     const page = await browser.newPage();
-    await page.route('https://cdn.jsdelivr.net/**', route => route.abort());
+    await page.route('https://cdn.jsdelivr.net/**', route => route.fulfill({ status: 200, contentType: 'application/javascript', body: mockInit({data:{role:'college_admin',is_active:true,college_id:'college-1'},error:null}) }));
 
     // Verified College Admin: AAL1 must be challenged, then the browser must
     // redirect only after the mock Auth client confirms AAL2.
-    await page.addInitScript(mockInit({data:{role:'college_admin',is_active:true,college_id:'college-1'},error:null}));
     await page.goto(base + '/admin/mfa.html?next=%2Fadmin%2Fdashboard.html');
     await page.waitForTimeout(300);
     if (await page.locator('#mfa-submit').isDisabled()) {
@@ -85,8 +84,7 @@ async function run() {
     // Dot-segment traversal in the post-MFA next parameter must not escape
     // the /admin/ namespace; it falls back to the admin dashboard.
     const traversal = await browser.newPage();
-    await traversal.route('https://cdn.jsdelivr.net/**', route => route.abort());
-    await traversal.addInitScript(mockInit({data:{role:'college_admin',is_active:true,college_id:'college-1'},error:null}));
+    await traversal.route('https://cdn.jsdelivr.net/**', route => route.fulfill({ status: 200, contentType: 'application/javascript', body: mockInit({data:{role:'college_admin',is_active:true,college_id:'college-1'},error:null}) }));
     await traversal.goto(base + '/admin/mfa.html?next=%2Fadmin%2F..%2F..%2Fevents%2F');
     await traversal.locator('#mfa-code').fill('123456');
     await traversal.locator('#mfa-form button[type=submit]').click();
@@ -96,8 +94,7 @@ async function run() {
 
     // A profile query error must not silently turn into legacy-admin access.
     const denied = await browser.newPage();
-    await denied.route('https://cdn.jsdelivr.net/**', route => route.abort());
-    await denied.addInitScript(mockInit({data:null,error:{code:'42501',message:'permission denied'}}));
+    await denied.route('https://cdn.jsdelivr.net/**', route => route.fulfill({ status: 200, contentType: 'application/javascript', body: mockInit({data:null,error:{code:'42501',message:'permission denied'}}) }));
     await denied.goto(base + '/admin/mfa.html');
     await denied.waitForFunction(() => document.querySelector('#mfa-message')?.hidden === false);
     assert.match(await denied.locator('#mfa-message').innerText(), /permission denied/i);
@@ -105,8 +102,7 @@ async function run() {
 
     // An inactive account is signed out and denied before factor enrollment.
     const inactive = await browser.newPage();
-    await inactive.route('https://cdn.jsdelivr.net/**', route => route.abort());
-    await inactive.addInitScript(mockInit({data:{role:'super_admin',is_active:false},error:null}));
+    await inactive.route('https://cdn.jsdelivr.net/**', route => route.fulfill({ status: 200, contentType: 'application/javascript', body: mockInit({data:{role:'super_admin',is_active:false},error:null}) }));
     await inactive.goto(base + '/admin/mfa.html');
     await inactive.waitForFunction(() => document.querySelector('#mfa-message')?.hidden === false);
     assert.match(await inactive.locator('#mfa-message').innerText(), /not an active Hapn administrator/i);
@@ -115,8 +111,7 @@ async function run() {
     // Super Admin password login must route an AAL1 session to MFA, not the
     // protected control centre directly.
     const superAdmin = await browser.newPage();
-    await superAdmin.route('https://cdn.jsdelivr.net/**', route => route.abort());
-    await superAdmin.addInitScript(mockInit({data:{role:'super_admin',is_active:true},error:null}, 'verified', false));
+    await superAdmin.route('https://cdn.jsdelivr.net/**', route => route.fulfill({ status: 200, contentType: 'application/javascript', body: mockInit({data:{role:'super_admin',is_active:true},error:null}, 'verified', false) }));
     await superAdmin.goto(base + '/admin/super-admin-login.html');
     await superAdmin.locator('#email').fill('owner@example.test');
     await superAdmin.locator('#password').fill('test-password');
