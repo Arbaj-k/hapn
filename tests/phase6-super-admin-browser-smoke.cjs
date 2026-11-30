@@ -65,6 +65,8 @@ async function run(){
     await page.goto(base+'/admin/super-admin.html');
     await page.waitForFunction(()=>document.querySelector('#app')?.hidden===false);
     await page.waitForFunction(()=>document.querySelector('#a-students-active')?.textContent==='1');
+    await page.waitForFunction(()=>document.querySelector('#a-attendance-registered')?.textContent==='3');
+    await page.waitForFunction(()=>document.querySelector('#college-attendance-analytics')?.textContent.includes('Test College'));
     assert.equal(await page.locator('#a-attendance-registered').innerText(),'3');
     assert.match(await page.locator('#college-attendance-analytics').innerText(),/Test College[\s\S]*66\.7%/);
     assert.equal(await page.locator('#a-events-7d').innerText(),'0');
