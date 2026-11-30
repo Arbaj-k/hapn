@@ -177,3 +177,5 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Exercise admin MFA and role-routing pages in Chromium
         run: node tests/admin-mfa-browser-smoke.cjs
+      - name: Exercise Phase 4 student account flows in Chromium
+        run: node tests/phase4-student-browser-smoke.cjs
