@@ -16,10 +16,12 @@
   }
   function safeNext() {
     const requested = new URLSearchParams(location.search).get('next') || '/admin/dashboard.html';
-    if (!requested.startsWith('/admin/') || requested.startsWith('//') || requested.includes('\\') || /[\r\n]/.test(requested)) {
-      return '/admin/dashboard.html';
-    }
-    return requested;
+    const safe = requested.startsWith('/admin/') && !requested.startsWith('//') &&
+      !requested.includes('\\') && !/[\r\n]/.test(requested)
+      ? requested : '/admin/dashboard.html';
+    $('mfa-back').href = safe.includes('/admin/super-admin')
+      ? '/admin/super-admin-login.html' : '/admin/login.html';
+    return safe;
   }
   function goNext() { location.replace(safeNext()); }
   async function assurance() {
