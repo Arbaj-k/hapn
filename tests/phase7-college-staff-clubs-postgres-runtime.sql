@@ -135,6 +135,26 @@ do $$ begin
  if (select count(*) from public.club_memberships) <> 1 then raise exception 'FAIL: student can see another college membership'; end if;
 end $$;
 
+
+-- A normal student may request membership but cannot approve themselves or manage clubs.
+reset role;
+select set_config('request.jwt.claim.sub','44444444-4444-4444-8444-444444444444',false);
+select set_config('request.jwt.claims','{"sub":"44444444-4444-4444-8444-444444444444","aal":"aal1"}',false);
+set role authenticated;
+insert into public.club_memberships(club_id,user_id)
+select id,'44444444-4444-4444-8444-444444444444' from public.clubs where slug='college-b-club';
+update public.club_memberships set status='active',club_role='lead'
+where user_id='44444444-4444-4444-8444-444444444444';
+update public.clubs set status='suspended' where slug='college-b-club';
+do $ begin
+ if not exists(select 1 from public.club_memberships where user_id='44444444-4444-4444-8444-444444444444' and status='pending' and club_role='member') then
+  raise exception 'FAIL: student could self-approve or self-promote membership';
+ end if;
+ if not exists(select 1 from public.clubs where slug='college-b-club' and status='approved') then
+  raise exception 'FAIL: ordinary student could manage a college club';
+ end if;
+end $;
+
 -- Delegated staff permission must work through the scoped SECURITY DEFINER helper.
 reset role;
 select set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333',false);
