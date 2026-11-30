@@ -10,9 +10,7 @@ assert.ok(header.includes('class="brand" href="/"'), 'Hapn logo must link to the
 assert.ok(header.includes('<img src="/assets/images/logo.svg"'), 'Header must show the Hapn logo');
 assert.ok(header.includes('aria-label="Primary navigation"'), 'Header navigation must be accessible');
 for (const href of ['/', '/events/', '/fests/', '/chat/', '/send-message/']) {
-  assert.equal((header.match(new RegExp('href="' + href.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\for (const href of ['/', '/events/', '/fests/', '/chat/', '/send-message/']) {
-  assert.ok(header.includes('href="' + href + '"'), 'Missing expected header link: ' + href);
-}') + '"', 'g')) || []).length, 1, 'Expected exactly one header link: ' + href);
+  assert.equal(header.split('href="' + href + '"').length - 1, 1, 'Expected exactly one header link: ' + href);
 }
 assert.ok(!header.includes('mobile-primary-link'), 'Duplicate mobile-only navigation must not be present');
 assert.ok(html.includes('overflow-x:auto'), 'Mobile navigation must remain horizontally scrollable');
