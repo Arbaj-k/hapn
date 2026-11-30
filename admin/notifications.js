@@ -79,6 +79,13 @@
         return;
       }
 
+      const { data: assurance, error: assuranceError } = await window.sb.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (assuranceError) throw new Error('Could not verify your two-step security status.');
+      if (assurance.currentLevel !== 'aal2') {
+        location.replace('/admin/mfa.html?next=' + encodeURIComponent(location.pathname + location.search));
+        return;
+      }
+
       if (gate) gate.hidden = true;
       $('admin-content').hidden = false;
       $('admin-email').textContent = userData.user.email || '';
