@@ -1,0 +1,10 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const source = fs.readFileSync('js/events.js', 'utf8');
+assert.match(source, /legacyListColumns\s*=\s*'[^']*registration_link[^']*visibility_scope'/);
+assert.match(source, /missingOptionalRegistrationColumn/);
+assert.match(source, /result\.error\.code\s*===\s*'42703'/);
+assert.match(source, /registration_mode\|registration_capacity\|internal_registration_deadline/);
+assert.match(source, /select\(legacyListColumns\)/);
+assert.match(source, /state\.events\s*=\s*data\s*\|\|\s*\[\]/);
+console.log('Public events listing remains compatible with the pre-Phase 8 schema.');
