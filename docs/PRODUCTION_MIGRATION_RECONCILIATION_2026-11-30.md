@@ -98,6 +98,9 @@ The aliases above should be upgraded to **verified** only after comparing exact 
 - Current group/private message INSERT and SELECT policies are limited to anonymous-auth identities and conversation participants; report INSERT is limited to the reporter/participants. No global admin SELECT policy remains on raw message tables.
 - Historical hosted migrations `add_admin_moderation_policies_for_chat` and `chat_admin_read_messages_policy` are superseded: the later live policy set removed raw admin history access in favor of report-only inbox review.
 - The active hourly `hapn-chat-expiry-hourly` pg_cron job runs as postgres. Community post/comment expiry and old group/private chat cleanup functions are present.
+- `chat_match_start(text)` requires an anonymous-auth JWT, serializes matchmaking with an advisory lock, limits new queue joins to 8 per 10 minutes and enforces a 15-second retry interval; existing waiters can poll without consuming attempts. The rate-limit table is RLS-enabled and inaccessible to browser roles. This verifies the effects of the hosted chat abuse-limit migrations.
+- `fcm_device_tokens` is RLS-enabled with no client policies or anon/authenticated table grants; only postgres/service_role can access it. The hosted FCM device-token migration's security posture is present.
+- The live public Share N Care RPC filters for `visibility='all'` and excludes reported posts. The Inbox RPC has email/account rolling quotas and advisory locks; these confirm the later hosted hardening migrations rather than the older weaker local versions.
 - Remaining retention gaps are still live: both report tables have reporter/message `ON DELETE CASCADE`, no message snapshot columns, and the matchmaking queue has no conversation FK. Draft PR #171 addresses these forward-only; it is not production-applied.
 
 ## 3. Production schema snapshot
