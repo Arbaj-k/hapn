@@ -238,7 +238,11 @@
         }
 
         const { data: assurance, error: assuranceError } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
-        if (assuranceError) throw assuranceError;
+        if (assuranceError) {
+          await signOut();
+          CE.showNotice(msg, 'We could not verify your two-step security status. Please try again.');
+          return;
+        }
         if (assurance.currentLevel !== 'aal2') {
           location.replace('/admin/mfa.html?next=' + encodeURIComponent('/admin/dashboard.html'));
           return;
