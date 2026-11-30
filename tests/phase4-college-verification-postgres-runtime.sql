@@ -141,6 +141,7 @@ values ('20000000-0000-4000-8000-000000000002','existing@college.edu','10000000-
 
 \ir ../supabase/migrations/20261130190000_phase4_college_verification_student_profiles.sql
 \ir ../supabase/migrations/20261130200000_phase4_finalize_student_verification.sql
+\ir ../supabase/migrations/20261130210000_phase4_verification_request_cancellation_status.sql
 
 do $test$
 begin
@@ -320,6 +321,9 @@ begin
   if exists(select 1 from public.campus_members where user_id='20000000-0000-4000-8000-000000000003') then
     raise exception 'College switch did not remove old campus membership';
   end if;
+  if exists(select 1 from public.college_verification_requests where user_id='20000000-0000-4000-8000-000000000003' and status='pending') then
+    raise exception 'College switch left a stale manual verification request pending';
+  end if;
 end
 $test$;
 
@@ -386,6 +390,9 @@ begin
   end if;
   if exists(select 1 from public.college_verification_requests where user_id='20000000-0000-4000-8000-000000000003' and status='pending') then
     raise exception 'Successful email verification left a competing manual request pending';
+  end if;
+  if not exists(select 1 from public.college_verification_requests where user_id='20000000-0000-4000-8000-000000000003' and status='cancelled') then
+    raise exception 'Successful email verification did not mark the competing manual request cancelled';
   end if;
 end
 $test$;
