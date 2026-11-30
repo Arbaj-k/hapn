@@ -4,6 +4,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const root = path.join(__dirname, '..');
 const migration = fs.readFileSync(path.join(root, 'supabase/migrations/20261130250000_phase7_college_staff_and_clubs.sql'), 'utf8');
+const adminHtml = fs.readFileSync(path.join(root, 'admin/dashboard.html'), 'utf8');
+const clubsHtml = fs.readFileSync(path.join(root, 'admin/clubs.html'), 'utf8');
+const clubsJs = fs.readFileSync(path.join(root, 'js/admin-clubs.js'), 'utf8');
 const plan = fs.readFileSync(path.join(root, 'docs/PHASE7_IMPLEMENTATION_PLAN.md'), 'utf8');
 
 for (const table of ['college_staff','college_staff_invitations','clubs','club_memberships']) {
