@@ -218,3 +218,5 @@ jobs:
         run: node tests/phase9-pwa-browser-smoke.cjs
       - name: Exercise Phase 9 student QR check-in in Chromium
         run: node tests/phase9-attendance-browser-smoke.cjs
+      - name: Exercise Phase 9 College Admin QR controls in Chromium
+        run: node tests/phase9-admin-attendance-browser-smoke.cjs
