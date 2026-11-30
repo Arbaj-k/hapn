@@ -2,7 +2,7 @@
 
 Status: implementation in progress on `phase6-super-admin-control-centre`. Draft PR: #165.
 
-Initial implementation now includes Audit History, Security Centre, System Health, guarded maintenance-mode configuration, actor-attributed Super Admin API audit writes, event/invitation audit triggers, AAL2/live-session restrictions on audit and feature-flag access, accessible admin reassignment, and typed deletion confirmation. CI is still being verified; this is not complete or production-activated.
+Implementation includes Audit History, Security Centre, System Health, guarded maintenance-mode configuration, actor-attributed Super Admin API audit writes, event/invitation audit triggers, AAL2/live-session restrictions on audit and feature-flag access, accessible admin reassignment, typed deletion confirmation, privacy-safe aggregate metrics, and expanded dependency probes. CI is being re-run after the latest analytics and health-check changes; this is not complete or production-activated.
 Production database, Edge Functions, Cloudflare, secrets, and live settings are not changed by this phase branch.
 
 ## Goal
@@ -54,7 +54,7 @@ Strengthen the existing `/admin/super-admin.html` Control Centre. Do not create 
 ### 6.4 Maintenance and health
 - [x] Add a guarded maintenance-mode setting with a clear preview/status and an audited change history.
 - [x] Keep the maintenance flag informational/configurable; do not automatically block public traffic or change Cloudflare routing in this phase.
-- [x] Add a protected read-only health check for the Super Admin API, database connectivity, and live session. Broader dependency checks remain future work.
+- [x] Add a protected read-only health check for the Super Admin API, database connectivity, and live session.\n- [x] Probe core college/profile/event tables and audit storage independently; report unavailable dependencies rather than hiding partial degradation.
 
 ### 6.5 Platform overview and analytics
 - [x] Add an aggregate student-profile count using a head/count query; no student profile rows or personal fields are loaded for this metric.
