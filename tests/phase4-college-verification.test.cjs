@@ -30,6 +30,11 @@ assert.match(migration, /create or replace function public\.review_college_verif
 assert.match(migration, /public\.current_college_id\(\) is distinct from v_request\.college_id/);
 assert.match(migration, /create or replace function public\.get_college_verification_queue/);
 assert.match(migration, /create or replace function public\.get_my_college_verification_request/);
+for (const fn of ['review_college_verification_request','get_my_college_verification_request','get_college_verification_queue','complete_college_email_verification']) {
+  const count = (migration.match(new RegExp('create or replace function public\\.' + fn, 'g')) || []).length;
+  assert.equal(count, 1, fn + ' must be defined once');
+}
+assert.ok(!/grant\\s+(?:select|all).*college_verification_requests.*authenticated/i.test(migration), 'Verification queue must not be directly readable through Data API');
 assert.match(migration, /create policy "Students update own profile"/);
 assert.match(migration, /guard_student_profile_update/);
 assert.match(migration, /new\.college_email_verified is distinct from old\.college_email_verified/);
@@ -44,7 +49,7 @@ assert.match(migration, /insert into storage\.buckets[\s\S]*'profile-avatars'/);
 assert.match(migration, /Students upload own profile avatars/);
 assert.match(migration, /storage\.foldername\(name\)\)\[1\]=\(select auth\.uid\(\)\)::text/);
 
-assert.match(verification, /auth\.getUser\(\)/);
+assert.match(verification, /auth\.getUser\(bearer\)/);
 assert.match(verification, /college_email_domains/);
 assert.match(verification, /crypto\.getRandomValues/);
 assert.match(verification, /SHA-256/);
