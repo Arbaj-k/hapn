@@ -180,7 +180,7 @@ end $staff_invite_revoke$;
 -- Delegated staff permission must work through the scoped SECURITY DEFINER helper.
 reset role;
 select set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333',false);
-select set_config('request.jwt.claims','{"sub":"33333333-3333-4333-8333-333333333333","aal":"aal1"}',false);
+select set_config('request.jwt.claims','{"sub":"33333333-3333-4333-8333-333333333333","aal":"aal2","session_id":"cccccccc-cccc-4ccc-8ccc-cccccccccccc"}',false);
 set role authenticated;
 update public.clubs set description='Updated by delegated staff' where slug='admin-a-club';
 do $delegated_staff$ begin
