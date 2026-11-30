@@ -17,7 +17,7 @@ The inventory is complete for the migration filenames and hosted migration-histo
 | Distinct production migration names | 67 |
 | Current files with an exact normalized name in production history | 25 |
 | Current files without an exact normalized name in production history | 43 |
-| Production history rows without an exact normalized filename in `main` | 43 |
+| Production history rows without an exact normalized filename in `main` | 42 |
 | Duplicate production migration name | 1 |
 
 The highest recorded production version is **`20261130071303`**.
