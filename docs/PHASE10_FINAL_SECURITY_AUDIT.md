@@ -8,7 +8,7 @@ Status: Phase 10 is merged in `main` via PR #194; all five CI jobs passed and th
 - Based on Phase 9 merge commit `b6d9f10e7c3b1debb2a116a0cefe6c06a4e37b43`.
 - Dependency order completed in code: Phase 7 PR #186 → Phase 8 PR #189 → Phase 9 PR #193 → Phase 10 PR #194.
 - PRs #186, #189 and #193 are merged. Their production migrations and required Edge Function/Cloudflare activations remain separate and pending.
-- No production migration, Edge Function deployment, secrets update, Cloudflare change, production data write, merge, or site deployment is performed by this phase.
+- No production migration, data write, Edge Function deployment, secret change, or Cloudflare Worker deployment was performed by Phase 10. Merging PR #194 triggered the repository's existing GitHub Pages workflow automatically; that Pages deployment completed successfully (run `46499830225`).
 - No paid services or resources are introduced.
 
 ## Audit scope
