@@ -145,6 +145,26 @@ async function main() {
   assert.equal(headResponse.status, 200);
   assert.equal(await headResponse.text(), "", "HEAD previews must not include a response body");
 
+  const deploymentWorkflow = fs.readFileSync(
+    path.join(__dirname, "..", ".github", "workflows", "deploy-security-worker.yml"),
+    "utf8"
+  );
+  assert.match(deploymentWorkflow, /confirm_production_deploy == 'yes'/,
+    "Cloudflare production deployment must retain its explicit manual approval gate");
+  const workerDeployIndex = deploymentWorkflow.indexOf("name: Deploy Worker to Cloudflare");
+  const previewVerifyIndex = deploymentWorkflow.indexOf("name: Verify live social preview for a published public event");
+  assert.ok(workerDeployIndex >= 0 && previewVerifyIndex > workerDeployIndex,
+    "live social preview verification must run only after the Worker deploy step");
+  for (const required of [
+    'WhatsApp/2.24.1', "og:title", "og:url", "og:image", "twitter:card",
+    "cache-control:.*private", "vary:.*user-agent", "permissions-policy:.*camera="
+  ]) assert.ok(deploymentWorkflow.includes(required),
+    "deployment workflow must verify live preview requirement: " + required);
+  assert.ok(deploymentWorkflow.includes("visibility_scope=eq.all"),
+    "live preview verification must select only public events");
+  assert.ok(deploymentWorkflow.includes("poster_url=not.is.null"),
+    "live preview verification must select an event with a poster");
+
   console.log("Cloudflare Worker security and public event-preview smoke tests passed.");
 }
 
