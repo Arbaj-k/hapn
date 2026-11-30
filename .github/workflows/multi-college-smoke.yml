@@ -3,7 +3,7 @@ name: Multi-college platform smoke checks
 on:
   workflow_dispatch:
   push:
-    branches: [multi-college-platform-v1]
+    branches: [multi-college-platform-v1, phase8-public-event-registration]
   pull_request:
     branches: [main]
 
