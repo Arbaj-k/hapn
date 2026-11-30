@@ -119,30 +119,14 @@ jobs:
         run: |
           set -euo pipefail
           # Reuse the exact public Supabase endpoint/key configured in the Worker.
-          readarray -t worker_config < <(node - <<'NODE'
-          const fs = require("node:fs");
-          const source = fs.readFileSync("cloudflare/production-headers-worker.js", "utf8");
-          const url = source.match(/const SUPABASE_URL = "([^"]+)"/)?.[1] || "";
-          const key = source.match(/const SUPABASE_PUBLISHABLE_KEY = "([^"]+)"/)?.[1] || "";
-          if (!url || !key.startsWith("sb_publishable_")) process.exit(1);
-          process.stdout.write(url + "\\n" + key + "\\n");
-          NODE
-          )
-          supabase_url="${worker_config[0]:-}"
-          supabase_key="${worker_config[1]:-}"
+          supabase_url="$(node -e 'const fs=require("fs"); const s=fs.readFileSync("cloudflare/production-headers-worker.js","utf8"); const m=s.match(/const SUPABASE_URL = "([^"]+)"/); if (!m) process.exit(1); process.stdout.write(m[1]);')"
+          supabase_key="$(node -e 'const fs=require("fs"); const s=fs.readFileSync("cloudflare/production-headers-worker.js","utf8"); const m=s.match(/const SUPABASE_PUBLISHABLE_KEY = "([^"]+)"/); if (!m || !m[1].startsWith("sb_publishable_")) process.exit(1); process.stdout.write(m[1]);')"
           if [[ -z "$supabase_url" || -z "$supabase_key" ]]; then
             echo "::error::Could not read the Worker's public Supabase configuration."
             exit 1
           fi
 
-          events="$(curl --silent --show-error --fail-with-body --get "$supabase_url/rest/v1/events" \\
-            --header "apikey: $supabase_key" \\
-            --header "Authorization: Bearer $supabase_key" \\
-            --data-urlencode "select=id" \\
-            --data-urlencode "is_published=eq.true" \\
-            --data-urlencode "visibility_scope=eq.all" \\
-            --data-urlencode "poster_url=not.is.null" \\
-            --data-urlencode "limit=1")"
+          events="$(curl --silent --show-error --fail-with-body --get "$supabase_url/rest/v1/events" --header "apikey: $supabase_key" --header "Authorization: Bearer $supabase_key" --data-urlencode "select=id" --data-urlencode "is_published=eq.true" --data-urlencode "visibility_scope=eq.all" --data-urlencode "poster_url=not.is.null" --data-urlencode "limit=1")"
           event_id="$(jq -r '.[0].id // empty' <<< "$events")"
           if [[ -z "$event_id" ]]; then
             echo "::warning::No published public event with a poster exists; live social-preview check was skipped."
@@ -152,11 +136,7 @@ jobs:
           headers="$(mktemp)"
           body="$(mktemp)"
           trap 'rm -f "$headers" "$body"' EXIT
-          curl --retry 5 --retry-delay 2 --retry-connrefused -fsS \\
-            --user-agent "WhatsApp/2.24.1" \\
-            --dump-header "$headers" \\
-            --output "$body" \\
-            "https://hapn.info/event/?id=$event_id"
+          curl --retry 5 --retry-delay 2 --retry-connrefused -fsS --user-agent "WhatsApp/2.24.1" --dump-header "$headers" --output "$body" "https://hapn.info/event/?id=$event_id"
 
           for expected in 'og:title' 'og:url' 'og:image' 'twitter:card'; do
             grep -Fq "$expected" "$body" || {
@@ -175,7 +155,7 @@ jobs:
             cat "$headers"
             exit 1
           }
-          grep -Eiq '^permissions-policy:.*camera=\\(self\\)' "$headers" || {
+          grep -Eiq '^permissions-policy:.*camera=\(self\)' "$headers" || {
             echo "::error::Social preview response lost the same-origin camera policy."
             cat "$headers"
             exit 1
