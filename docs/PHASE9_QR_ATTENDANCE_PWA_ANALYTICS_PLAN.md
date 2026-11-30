@@ -1,6 +1,6 @@
 # Phase 9 — QR Attendance, PWA & Analytics
 
-Status: core implementation committed on an isolated stacked branch; CI validation is in progress. No production schema, data, or deployment changes.
+Status: implementation and CI validation passed on 2026-11-30 (including static, PostgreSQL runtime, browser, Edge Function typecheck, and Supabase Auth MFA regression jobs). No production schema, data, or deployment changes.
 
 ## Branching and dependency
 - Branch: `phase9-qr-attendance-pwa-analytics`
@@ -80,8 +80,7 @@ Status: core implementation committed on an isolated stacked branch; CI validati
 - Added service-worker update prompt and centralized public-page PWA install/update script loading.
 - Added static security tests, PostgreSQL QR attendance runtime tests, and Chromium PWA/student check-in browser tests; CI workflow includes Phase 9.
 
-## Remaining validation before review-ready
+## Validation status
 
-- Confirm the latest Phase 9 CI head is green, including the existing Supabase Auth MFA regression job.
-- PostgreSQL runtime, static security, PWA browser, student check-in browser, and College Admin QR controls browser checks have passed on the latest validated commit.
+- Latest Phase 9 CI run `46477850530` completed successfully, including static security, PostgreSQL runtime, PWA/student/Admin browser checks, Edge Function typecheck, and Supabase Auth MFA regression.
 - No production migration, Edge Function deployment, secrets/Cloudflare changes, merge, or deployment has been performed.
