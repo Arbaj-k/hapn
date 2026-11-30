@@ -174,6 +174,16 @@ begin
 end
 $test$;
 set role service_role;
+do $test$
+declare rejected boolean := false;
+begin
+  begin
+    perform public.issue_college_verification_token(repeat('0',64),'20000000-0000-4000-8000-000000000006','10000000-0000-4000-8000-000000000002','wrong-college@other.edu','/profile/',now()+interval '30 minutes');
+  exception when insufficient_privilege then rejected := true;
+  end;
+  if not rejected then raise exception 'Token issuance accepted a college different from the selected profile'; end if;
+end
+$test$;
 select public.issue_college_verification_token(repeat('1',64),'20000000-0000-4000-8000-000000000006','10000000-0000-4000-8000-000000000001','rate1@college.edu','/profile/',now()+interval '30 minutes');
 select public.issue_college_verification_token(repeat('2',64),'20000000-0000-4000-8000-000000000006','10000000-0000-4000-8000-000000000001','rate2@college.edu','/profile/',now()+interval '30 minutes');
 select public.issue_college_verification_token(repeat('3',64),'20000000-0000-4000-8000-000000000006','10000000-0000-4000-8000-000000000001','rate3@college.edu','/profile/',now()+interval '30 minutes');
