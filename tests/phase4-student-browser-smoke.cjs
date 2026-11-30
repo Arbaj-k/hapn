@@ -8,7 +8,8 @@ const root = process.cwd();
 const mime = { '.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.svg':'image/svg+xml' };
 const server = http.createServer((req,res) => {
   const pathname = decodeURIComponent(new URL(req.url,'http://127.0.0.1').pathname);
-  const file = path.resolve(root,'.'+pathname);
+  const requested = path.resolve(root,'.'+pathname);
+  const file = pathname.endsWith('/') ? path.join(requested,'index.html') : requested;
   if (!file.startsWith(root + path.sep)) { res.writeHead(403).end(); return; }
   fs.readFile(file,(err,body) => {
     if (err) { res.writeHead(404).end('not found'); return; }
