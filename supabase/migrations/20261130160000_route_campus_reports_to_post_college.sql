@@ -76,7 +76,7 @@ begin
     coalesce(v_email, 'no-reply@hapn.info'),
     'Campus Board post report: ' || new.reason ||
       case when coalesce(v_body, '') <> ''
-        then E'\\n\\nReported post: ' || left(v_body, 2500)
+        then E'\n\nReported post: ' || left(v_body, 2500)
         else ''
       end,
     'campus_post_report', new.post_id, 'Share N Care post'
