@@ -170,7 +170,7 @@ do $staff_invite_issue$ begin
    raise exception 'FAIL: staff invitation not visible to issuing College Admin';
  end if;
 end $staff_invite_issue$;
-select public.revoke_college_staff_invitation((select id from public.college_staff_invitations where email='new-staff@college.test'));
+select public.revoke_college_staff_invitation((select (x->>'id')::uuid from jsonb_array_elements(public.list_college_staff_management()->'invitations') as x where x->>'email'='new-staff@college.test'));
 do $staff_invite_revoke$ begin
  if not exists(select 1 from public.college_staff_invitations where email='new-staff@college.test' and status='revoked') then
    raise exception 'FAIL: staff invitation could not be revoked';
