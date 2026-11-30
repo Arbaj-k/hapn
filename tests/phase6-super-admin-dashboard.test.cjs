@@ -17,7 +17,7 @@ assert.match(html, /Failed-login and suspicious-login metrics are not shown unti
 assert.match(html, /id="reassign-dialog"/);
 assert.match(html, /id="delete-admin-dialog"/);
 assert.match(js, /delete-admin-confirm/);
-assert.match(js, /DELETE \+target.email/);
+assert.ok(js.includes("$('delete-admin-confirm').dataset.expected='DELETE '+target.email"));
 assert.match(html, /id="reassign-college"/);
 assert.doesNotMatch(js, /prompt\('Enter the exact new college name/);
 assert.match(js, /reassign-form/);
