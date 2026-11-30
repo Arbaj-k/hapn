@@ -47,4 +47,13 @@ const campusPush = read('supabase/functions/send-campus-post-push/index.ts');
 assert.match(campusPush, /post\.user_id!==au\.user\.id/);
 assert.match(campusPush, /post\.college_id!==member\.college_id/);
 
-console.log('Admin MFA enrollment, dashboard gates, Edge Function AAL2 and database-trigger checks passed.');
+
+// The MFA entry point must retain legacy College Admin support only when the
+// profiles table is genuinely absent; other query errors must fail closed.
+assert.match(mfaPage, /profilesTableMissing\s*=\s*profileError\s*&&/);
+assert.match(mfaPage, /profileError\.code\s*===\s*'42P01'/);
+assert.match(mfaPage, /profileError\.code\s*===\s*'PGRST205'/);
+assert.match(mfaPage, /if\s*\(profileError\s*&&\s*!profilesTableMissing\)\s*throw profileError/);
+assert.match(mfaPage, /if\s*\(profilesTableMissing\s*\|\|\s*\(!profileError\s*&&\s*!profile\)\)/);
+
+console.log('Admin MFA enrollment, legacy fallback, dashboard gates, Edge Function AAL2 and database-trigger checks passed.');
