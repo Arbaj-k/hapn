@@ -146,14 +146,14 @@ select id,'44444444-4444-4444-8444-444444444444' from public.clubs where slug='c
 update public.club_memberships set status='active',club_role='lead'
 where user_id='44444444-4444-4444-8444-444444444444';
 update public.clubs set status='suspended' where slug='college-b-club';
-do $ begin
+do $student_boundary$ begin
  if not exists(select 1 from public.club_memberships where user_id='44444444-4444-4444-8444-444444444444' and status='pending' and club_role='member') then
   raise exception 'FAIL: student could self-approve or self-promote membership';
  end if;
  if not exists(select 1 from public.clubs where slug='college-b-club' and status='approved') then
   raise exception 'FAIL: ordinary student could manage a college club';
  end if;
-end $;
+end $student_boundary$;
 
 -- Delegated staff permission must work through the scoped SECURITY DEFINER helper.
 reset role;
@@ -161,11 +161,11 @@ select set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333'
 select set_config('request.jwt.claims','{"sub":"33333333-3333-4333-8333-333333333333","aal":"aal1"}',false);
 set role authenticated;
 update public.clubs set description='Updated by delegated staff' where slug='admin-a-club';
-do $ begin
+do $delegated_staff$ begin
  if not exists(select 1 from public.clubs where slug='admin-a-club' and description='Updated by delegated staff') then
   raise exception 'FAIL: delegated clubs_manage permission was not honored';
  end if;
-end $;
+end $delegated_staff$;
 
 -- Only College A admin can review and assign a club role.
 reset role;
