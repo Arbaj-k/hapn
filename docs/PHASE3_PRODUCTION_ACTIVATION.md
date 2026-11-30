@@ -196,12 +196,51 @@ and prepare a forward-only corrective migration for review. For a failed Edge
 Function or Worker rollout, restore the last known-good deployed version only after
 confirming the rollback target and receiving explicit approval.
 
-## Current known blockers
+## Current production checkpoint — 1 December 2026
 
-- `TURNSTILE_SECRET_KEY` must be configured in Supabase before the inbox Edge
-  Function can work in production.
-- Cloudflare Worker deployment credentials previously failed the target service
-  access check; validate the least-privilege token and account ID before attempting
-  deployment.
+The following items were checked read-only against the linked production project:
+
+- The Phase 3 database functions `require_admin_aal2_for_sensitive_writes`,
+  `require_live_admin_session_for_sensitive_writes`, and
+  `is_live_auth_session` are not present yet. No Phase 3 migration has been
+  applied.
+- Production currently has four active admin profiles (three College Admins and
+  one Super Admin). A read-only aggregate of `auth.mfa_factors` found zero
+  verified factors for all four accounts. **Do not apply the AAL2 write guards
+  until each of the four admins has enrolled and tested an authenticator factor.**
+- The existing enrollment/challenge UI is `/admin/mfa.html`. Each admin must
+  sign in with their own account, complete authenticator enrollment, sign out and
+  back in, and confirm the session reaches AAL2. Verify all four accounts again
+  before migration activation. Do not ask an admin to share their six-digit code
+  or recovery secret.
+- The `submit-hapn-inbox` Edge Function is not among the six currently deployed
+  production functions. Its required Turnstile secret must be confirmed present
+  by name in Supabase Edge Function secrets before deployment; do not display or
+  copy its value into logs or chat. The secret's presence has not been verified
+  in this read-only checkpoint.
+- Cloudflare zone `hapn.info` is active, and both apex and `www` routes point
+  to `college-event-site`. The deployed Worker source contains the public-event
+  social-preview handler, public-only event filter, private cache policy, and
+  current security headers. The Worker deployment workflow's smoke-test job
+  passes; push/merge events intentionally skip the production deploy job. A
+  separate manual workflow dispatch with `confirm_production_deploy=yes` is
+  still the approved deployment mechanism. Direct live crawler HTTP verification
+  was not completed from this inspection environment.
+- The latest Pages workflow completed successfully. This does not activate any
+  pending Supabase schema or Edge Function.
+
+Before any Phase 3 activation, reconcile the current 68-row hosted migration
+ledger against the 83 local SQL files using the production reconciliation report
+and the read-only preflight at
+`supabase/preflight/phase2-4-production-readiness.sql`. The preflight is not a
+migration dry-run and does not authorize production writes.
+
+## Current remaining blockers
+
+- All four active admins must enroll and verify MFA before Phase 3 AAL2 triggers.
+- Migration filename/history reconciliation and a trusted local
+  `supabase db push --dry-run` remain pending.
+- Verify backup/restore readiness and the required Turnstile secret before
+  deploying the inbox Edge Function.
 - Real-device push pop-up delivery requires a live device test; CI cannot establish
   that end-to-end behavior.
