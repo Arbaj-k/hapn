@@ -205,3 +205,5 @@ jobs:
         run: node tests/phase6-super-admin-browser-smoke.cjs
       - name: Exercise Phase 7 Clubs admin flows in Chromium
         run: node tests/phase7-college-staff-clubs-browser-smoke.cjs
+      - name: Exercise Phase 8 student event registration in Chromium
+        run: node tests/phase8-event-registration-browser-smoke.cjs
