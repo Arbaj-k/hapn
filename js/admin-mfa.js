@@ -107,6 +107,7 @@
       const factorSelect = $('mfa-factor-select');
       if (verifiedFactors.length > 1) {
         factorSelect.hidden = false;
+        $('mfa-factor-label').hidden = false;
         factorSelect.replaceChildren();
         verifiedFactors.forEach((factor, index) => {
           const option = document.createElement('option');
