@@ -170,12 +170,14 @@ declare
   v_start timestamptz;
   v_end timestamptz;
 begin
-  if v_user is null then raise exception 'Sign in to check in' using errcode='42501'; end if;
+  if v_user is null or coalesce((select auth.jwt())->>'is_anonymous','false')::boolean then
+    raise exception 'Sign in with your Hapn student account to check in' using errcode='42501';
+  end if;
   if p_qr_token is null or p_qr_token !~ '^[0-9a-f]{64}$' then
     raise exception 'Invalid QR code. Scan the current Hapn code again.' using errcode='22023';
   end if;
   select c.session_id,c.expires_at,s.event_id,s.college_id,s.status as session_status,
-         e.title,e."date",e."time",e.end_date,e.end_time,e.visibility_scope,e.is_published,e.registration_mode
+         e.college_id as event_college_id,e.title,e."date",e."time",e.end_date,e.end_time,e.visibility_scope,e.is_published,e.registration_mode
     into v_challenge
     from public.event_attendance_challenges c
     join public.event_attendance_sessions s on s.id=c.session_id
@@ -197,7 +199,10 @@ begin
   if not exists(select 1 from public.colleges c where c.id=v_profile.college_id and c.is_active is true) then
     raise exception 'Your college is not active on Hapn' using errcode='42501';
   end if;
-  if not exists(select 1 from public.colleges c where c.id=v_challenge.college_id and c.is_active is true) then
+  if v_challenge.event_college_id is distinct from v_challenge.college_id then
+    raise exception 'Event ownership changed. Ask the organiser to reopen attendance.' using errcode='42501';
+  end if;
+  if not exists(select 1 from public.colleges c where c.id=v_challenge.event_college_id and c.is_active is true) then
     raise exception 'The event college is not active on Hapn' using errcode='42501';
   end if;
   if v_challenge.visibility_scope<>'all' and v_profile.college_id is distinct from v_challenge.college_id then
