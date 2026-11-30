@@ -165,7 +165,7 @@ select set_config('request.jwt.claims','{"sub":"11111111-1111-4111-8111-11111111
 set role authenticated;
 select public.issue_college_staff_invitation('new-staff@college.test',repeat('a',64));
 do $staff_invite_issue$ begin
- if not exists(select 1 from public.list_college_staff_management()->'invitations' as x
+ if not exists(select 1 from jsonb_array_elements(public.list_college_staff_management()->'invitations') as x
    where x->>'email'='new-staff@college.test' and x->>'status'='pending') then
    raise exception 'FAIL: staff invitation not visible to issuing College Admin';
  end if;
