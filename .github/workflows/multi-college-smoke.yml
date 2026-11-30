@@ -143,7 +143,8 @@ jobs:
           deno check --no-lock supabase/functions/fcm-notifications/index.ts
 
   admin-mfa-browser-runtime:
-    runs-on: ubuntu-latest
+    # Playwright 1.58 currently supports Ubuntu 24.04 on GitHub-hosted runners.
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
