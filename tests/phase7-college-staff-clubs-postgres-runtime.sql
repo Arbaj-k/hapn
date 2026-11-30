@@ -174,7 +174,7 @@ select set_config('request.jwt.claims','{"sub":"11111111-1111-4111-8111-11111111
 set role authenticated;
 update public.club_memberships set status='active',club_role='officer';
 reset role;
-do $ begin
+do $admin_membership_audit$ begin
  if not exists(select 1 from public.club_memberships where status='active' and club_role='officer') then
   raise exception 'FAIL: College Admin could not approve membership and assign role';
  end if;
