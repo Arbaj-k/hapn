@@ -60,7 +60,9 @@ Extend Hapn's existing multi-college administration with safely delegated colleg
 
 - Added college-scoped staff and invitation tables with a strict initial permission allowlist (`clubs_manage`). These tables are not directly writable from browser roles; a secure invite/accept/revoke workflow and management UI still need implementation.
 - Added Clubs and club membership schema with college-scoped RLS, public reads restricted to approved clubs, self-service pending membership requests, and audit logging for club lifecycle changes.
-- Added the first College Admin Clubs page and dashboard entry. It supports create, edit, status changes, and deletion using existing authenticated Supabase client; database RLS remains the authority for access.
+- Added the first College Admin Clubs page and dashboard entry. It supports college-scoped create, edit, status changes, and deletion using the existing authenticated Supabase client; database RLS remains the authority for access.
+- Added membership request review in the same page: College Admin can approve/remove requests and assign member/officer/lead roles. Membership lifecycle changes are audited without writing student IDs into the audit payload.
+- Added DB guards preventing a club's college or creator from being reassigned, and limited student join requests to approved clubs in their own college.
 - Added static security smoke checks and wired them into the multi-college CI workflow.
 - Not yet implemented: staff invite delivery/acceptance, staff suspend/reactivate/revoke UI, permission assignment UI, delegated staff access to event review/Campus Board/inbox/Fests, student-facing Clubs discovery, and full PostgreSQL/browser runtime coverage. Do not treat Phase 7 as complete.
 
