@@ -184,3 +184,5 @@ jobs:
         run: node tests/admin-mfa-browser-smoke.cjs
       - name: Exercise Phase 4 student account flows in Chromium
         run: node tests/phase4-student-browser-smoke.cjs
+      - name: Exercise Phase 5 blocked-user dialog in Chromium
+        run: node tests/phase5-blocked-users-browser-smoke.cjs
