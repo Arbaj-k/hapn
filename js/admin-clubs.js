@@ -4,6 +4,7 @@
   const form = $('club-form');
   const notice = $('clubs-notice');
   const list = $('clubs-list');
+  const membershipList = $('club-memberships-list');
   let currentUser = null;
 
   function show(message, kind) {
@@ -61,6 +62,63 @@
       actions.append(edit, remove); article.append(heading, meta, desc, actions); list.append(article);
     });
   }
+  async function loadMemberships() {
+    membershipList.textContent = 'Loading membership requests…';
+    const { data, error } = await sb.from('club_memberships')
+      .select('id,user_id,status,club_role,created_at,clubs(name)')
+      .order('created_at', { ascending: false });
+    if (error) {
+      membershipList.textContent = 'Membership requests are unavailable.';
+      return;
+    }
+    membershipList.replaceChildren();
+    if (!data || !data.length) {
+      const empty = document.createElement('p');
+      empty.className = 'muted'; empty.textContent = 'No membership requests yet.';
+      membershipList.append(empty); return;
+    }
+    data.forEach((membership) => {
+      const item = document.createElement('article');
+      item.className = 'card';
+      const title = document.createElement('h3');
+      title.textContent = membership.clubs && membership.clubs.name ? membership.clubs.name : 'Club membership';
+      const detail = document.createElement('p');
+      detail.className = 'hint';
+      detail.textContent = 'Student ID: ' + membership.user_id.slice(0, 8) + '… · ' + membership.status + ' · ' + membership.club_role;
+      const actions = document.createElement('div');
+      actions.className = 'row-actions';
+      if (membership.status === 'pending') {
+        const approve = document.createElement('button');
+        approve.type = 'button'; approve.className = 'btn btn-primary'; approve.textContent = 'Approve';
+        approve.addEventListener('click', () => updateMembership(membership, { status: 'active' }));
+        actions.append(approve);
+      }
+      if (membership.status === 'active') {
+        const role = document.createElement('select');
+        role.setAttribute('aria-label', 'Club role for ' + membership.user_id.slice(0, 8));
+        ['member', 'officer', 'lead'].forEach((value) => {
+          const option = document.createElement('option'); option.value = value;
+          option.textContent = value.charAt(0).toUpperCase() + value.slice(1);
+          option.selected = value === membership.club_role; role.append(option);
+        });
+        role.addEventListener('change', () => updateMembership(membership, { club_role: role.value }));
+        actions.append(role);
+      }
+      if (membership.status !== 'removed' && membership.status !== 'left') {
+        const remove = document.createElement('button');
+        remove.type = 'button'; remove.className = 'btn btn-outline'; remove.textContent = 'Remove';
+        remove.addEventListener('click', () => updateMembership(membership, { status: 'removed' }));
+        actions.append(remove);
+      }
+      item.append(title, detail, actions); membershipList.append(item);
+    });
+  }
+  async function updateMembership(membership, changes) {
+    const { error } = await sb.from('club_memberships').update(changes).eq('id', membership.id);
+    if (error) { show('Could not update this membership. Your access has not changed.', 'warn'); return; }
+    show('Membership updated.', 'success');
+    await loadMemberships();
+  }
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     const id = $('club-id').value;
@@ -95,5 +153,6 @@
     }
     $('gate').hidden = true; $('admin-content').hidden = false;
     await loadClubs();
+    await loadMemberships();
   });
 })();
