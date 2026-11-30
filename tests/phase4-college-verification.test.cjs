@@ -82,6 +82,7 @@ assert.match(profile, /college_id/);
 assert.match(header, /student-header-popover/);
 assert.match(header, /__hapnStudentHeaderStarted/);
 assert.match(profile, /finally\{setBusy\('manual-submit',false\);await loadManualStatus\(\);\}/);
+assert.equal((profile.match(/Manual verification request submitted\\. Your assigned College Admin will review it\\./g)||[]).length,1,'Manual verification success message must render once');
 assert.match(header, /sb\.auth\.signOut/);
 assert.match(confirm, /action:'confirm'/);
 assert.match(confirm, /return_path/);
