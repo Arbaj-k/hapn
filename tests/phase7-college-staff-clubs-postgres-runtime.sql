@@ -17,7 +17,9 @@ insert into auth.users(id,email) values
 update auth.users set email_confirmed_at='2026-11-30T10:00:00Z' where id='44444444-4444-4444-8444-444444444444';
 insert into auth.sessions values
  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','11111111-1111-4111-8111-111111111111'),
- ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','22222222-2222-4222-8222-222222222222');
+ ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','22222222-2222-4222-8222-222222222222'),
+ ('cccccccc-cccc-4ccc-8ccc-cccccccccccc','33333333-3333-4333-8333-333333333333'),
+ ('dddddddd-dddd-4ddd-8ddd-dddddddddddd','44444444-4444-4444-8444-444444444444');
 
 create function auth.uid() returns uuid language sql stable as $$
  select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid
@@ -121,7 +123,7 @@ end $$;
 -- A student can request membership only in an approved club in their own college.
 reset role;
 select set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333',false);
-select set_config('request.jwt.claims','{"sub":"33333333-3333-4333-8333-333333333333","aal":"aal1"}',false);
+select set_config('request.jwt.claims','{"sub":"33333333-3333-4333-8333-333333333333","aal":"aal2","session_id":"cccccccc-cccc-4ccc-8ccc-cccccccccccc"}',false);
 set role authenticated;
 insert into public.club_memberships(club_id,user_id)
 select id,'33333333-3333-4333-8333-333333333333' from public.clubs where slug='approved-public';
@@ -155,6 +157,25 @@ do $student_boundary$ begin
   raise exception 'FAIL: ordinary student could manage a college club';
  end if;
 end $student_boundary$;
+
+-- College Admin invitation issuance and cancellation are college-scoped and audited.
+reset role;
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
+select set_config('request.jwt.claims','{"sub":"11111111-1111-4111-8111-111111111111","aal":"aal2","session_id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"}',false);
+set role authenticated;
+select public.issue_college_staff_invitation('new-staff@college.test',repeat('a',64));
+do $staff_invite_issue$ begin
+ if not exists(select 1 from public.list_college_staff_management()->'invitations' as x
+   where x->>'email'='new-staff@college.test' and x->>'status'='pending') then
+   raise exception 'FAIL: staff invitation not visible to issuing College Admin';
+ end if;
+end $staff_invite_issue$;
+select public.revoke_college_staff_invitation((select id from public.college_staff_invitations where email='new-staff@college.test'));
+do $staff_invite_revoke$ begin
+ if not exists(select 1 from public.college_staff_invitations where email='new-staff@college.test' and status='revoked') then
+   raise exception 'FAIL: staff invitation could not be revoked';
+ end if;
+end $staff_invite_revoke$;
 
 -- Delegated staff permission must work through the scoped SECURITY DEFINER helper.
 reset role;
