@@ -22,7 +22,7 @@ This runbook is for a deliberate production activation after the Phase 3 migrati
    npx -y supabase@latest migration list --linked
    npx -y supabase@latest db push --dry-run
    ```
-3. Confirm that every pending migration is expected and ordered. Phase 3 migrations dated `20261130160000`, `20261130170000`, and `20261130180000` precede Phase 4 migrations in this exact order: `20261130190000_phase4_college_verification_student_profiles.sql`, `20261130200000_phase4_finalize_student_verification.sql`, and `20261130210000_phase4_verification_request_cancellation_status.sql`. Stop if any additional, missing, or unexpected migration appears.
+3. Confirm that every pending migration is expected and ordered. Phase 3 migrations dated `20261130160000`, `20261130170000`, and `20261130180000` precede Phase 4 migrations in this exact order: `20261130190000_phase4_college_verification_student_profiles.sql`, `20261130200000_phase4_finalize_student_verification.sql`, and `20261130210000_phase4_verification_request_cancellation_status.sql`, and `20261130220000_phase4_atomic_email_verification_rate_limit.sql`. Stop if any additional, missing, or unexpected migration appears.
 4. Confirm that `college_email_domains` contains only approved, lowercase domains mapped to the correct active colleges. Do not infer or bulk-add domains.
 5. In Supabase Auth URL Configuration, allow the production callback route for both canonical hosts:
    - `https://hapn.info/auth/callback/`
