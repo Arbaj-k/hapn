@@ -80,7 +80,9 @@ create table public.campus_members(
 );
 create table public.campus_member_private(
   user_id uuid primary key references auth.users(id) on delete cascade,
-  whatsapp_phone text
+  college_id uuid references public.colleges(id) on delete cascade,
+  whatsapp_phone text,
+  updated_at timestamptz not null default now()
 );
 
 create or replace function public.is_real_campus_user()
