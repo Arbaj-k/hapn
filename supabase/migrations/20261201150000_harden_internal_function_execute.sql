@@ -12,7 +12,10 @@ revoke execute on function public.hapn_cleanup_expired_chat()
 revoke execute on function public.set_updated_at()
   from public, anon, authenticated;
 
+alter default privileges for role postgres
+  revoke execute on functions from public;
+
 alter default privileges for role postgres in schema public
-  revoke execute on functions from public, anon, authenticated;
+  revoke execute on functions from anon, authenticated;
 
 commit;
