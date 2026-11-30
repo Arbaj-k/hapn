@@ -2,6 +2,11 @@
 -- Review-only. Apply only after explicit production activation approval.
 begin;
 
+-- A delegated staff account is bound to one college at a time.
+create unique index if not exists college_staff_one_active_college_per_user_idx
+  on public.college_staff(user_id)
+  where status in ('active','suspended');
+
 create or replace function public.issue_college_staff_invitation(
   p_email text,
   p_token_hash text
@@ -26,8 +31,7 @@ begin
   if exists (
     select 1 from public.college_staff s
     join auth.users u on u.id=s.user_id
-    where s.college_id=v_college and lower(u.email)=v_email
-      and s.status in ('active','suspended')
+    where lower(u.email)=v_email and s.status in ('active','suspended')
   ) then
     raise exception 'This person already has a staff membership' using errcode = '23505';
   end if;
