@@ -10,6 +10,7 @@
   let mode = 'challenge';
   let verifiedFactors = [];
   let isStaffAccount = false;
+  let accountRole = null;
 
   async function selectFactor(id) {
     const selected = verifiedFactors.find((factor) => factor.id === id);
@@ -31,14 +32,17 @@
   function safeNext() {
     const requested = new URLSearchParams(location.search).get('next') ||
       (isStaffAccount ? '/admin/clubs.html' : '/admin/dashboard.html');
-    let safe = isStaffAccount ? '/admin/clubs.html' : '/admin/dashboard.html';
+    let safe = isStaffAccount ? '/admin/clubs.html' :
+      (accountRole === 'super_admin' ? '/admin/super-admin.html' : '/admin/dashboard.html');
     try {
       const target = new URL(requested, location.origin);
       // URL parsing normalizes dot segments before this check, preventing
       // /admin/../../... paths from escaping the protected route namespace.
       const allowedPath = isStaffAccount
         ? target.pathname === '/admin/clubs.html'
-        : target.pathname.startsWith('/admin/');
+        : accountRole === 'super_admin'
+          ? target.pathname === '/admin/super-admin.html'
+          : target.pathname.startsWith('/admin/') && target.pathname !== '/admin/super-admin.html';
       if (target.origin === location.origin &&
           allowedPath &&
           !target.pathname.includes(String.fromCharCode(92)) &&
@@ -49,7 +53,7 @@
       // Invalid or cross-origin destinations fall back to the role's safe page.
     }
     $('mfa-back').href = isStaffAccount ? '/' :
-      (safe.includes('/admin/super-admin') ? '/admin/super-admin-login.html' : '/admin/login.html');
+      (accountRole === 'super_admin' ? '/admin/super-admin-login.html' : '/admin/login.html');
     return safe;
   }
   function goNext() { location.replace(safeNext()); }
@@ -79,6 +83,7 @@
     );
     if (profileError && !profilesTableMissing) throw profileError;
 
+    accountRole = !profileError && profile ? profile.role : null;
     let isAdminAccount = !!profile && profile.is_active === true &&
       ['super_admin', 'college_admin'].includes(profile.role) &&
       (profile.role !== 'college_admin' || !!profile.college_id);
@@ -91,6 +96,7 @@
         .select('user_id,role').eq('user_id', userData.user.id).eq('role', 'admin').maybeSingle();
       if (legacyError) throw legacyError;
       isAdminAccount = !!legacyAdmin;
+      if (isAdminAccount) accountRole = 'college_admin';
     }
     if (!isAdminAccount) {
       const { data: staffContext, error: staffError } = await sb.rpc('current_college_staff_clubs_context');
