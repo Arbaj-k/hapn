@@ -58,6 +58,7 @@
       }
       const row = Array.isArray(data) ? data[0] : data;
       if (!row || !row.attendance_id) throw new Error('No check-in receipt was returned. Please try again.');
+      $('qr-token').value = '';
       $('attendance-form').hidden = true;
       $('attendance-result').hidden = false;
       $('attendance-result').innerHTML = '<h2>Attendance confirmed</h2><p>' +
