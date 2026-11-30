@@ -4,12 +4,20 @@ const path = require("node:path");
 const vm = require("node:vm");
 const crypto = require("node:crypto").webcrypto;
 
-async function loadWorker(contentType) {
+async function loadWorker(contentType, options = {}) {
   const workerPath = path.join(__dirname, "..", "cloudflare", "production-headers-worker.js");
   const source = fs.readFileSync(workerPath, "utf8");
-  const sandbox = {
-    module: { exports: {} },
-    fetch: async () => new Response(contentType.toLowerCase().startsWith("text/html")
+  const calls = [];
+  const fetch = async (input, init) => {
+    const target = typeof input === "string" ? input : input.url;
+    calls.push({ target, init });
+    if (target.startsWith("https://xeablvxtlxdwuiiawsgq.supabase.co/")) {
+      return new Response(JSON.stringify(options.events || []), {
+        status: options.supabaseStatus || 200,
+        headers: { "content-type": "application/json" }
+      });
+    }
+    return new Response(contentType.toLowerCase().startsWith("text/html")
       ? '<!doctype html><script nonce="origin-stale-nonce">window.inlineAllowed = true;</script><script src="/app.js"></script>'
       : "origin-body", {
         status: 202,
@@ -17,24 +25,30 @@ async function loadWorker(contentType) {
           "content-type": contentType,
           "x-powered-by": "origin"
         }
-      }),
+      });
+  };
+  const sandbox = {
+    module: { exports: {} },
+    fetch,
     Headers,
     Response,
+    Request,
+    URL,
     Uint8Array,
-    crypto
+    crypto,
+    console
   };
-
   vm.runInNewContext(source.replace("export default", "module.exports ="), sandbox, {
     filename: workerPath
   });
-  return sandbox.module.exports;
+  return { worker: sandbox.module.exports, calls };
 }
 
 async function main() {
-  const worker = await loadWorker("text/plain");
+  const workerResult = await loadWorker("text/plain");
+  const worker = workerResult.worker;
   assert.equal(typeof worker.fetch, "function", "Worker must export fetch()");
-  const response = await worker.fetch({ url: "https://hapn.info/" });
-
+  const response = await worker.fetch(new Request("https://hapn.info/"));
   assert.equal(response.status, 202, "Worker must preserve the origin status");
   assert.equal(await response.text(), "origin-body", "Worker must preserve the origin body");
   assert.equal(response.headers.get("content-type"), "text/plain", "Worker must preserve origin headers");
@@ -47,26 +61,17 @@ async function main() {
 
   const csp = response.headers.get("content-security-policy") || "";
   for (const directive of [
-    "default-src 'self'",
-    "base-uri 'self'",
-    "object-src 'none'",
-    "frame-ancestors 'none'",
-    "upgrade-insecure-requests",
-    "https://cdn.jsdelivr.net",
-    "https://cdn.onesignal.com",
-    "https://static.cloudflareinsights.com",
-    "https://www.gstatic.com",
-    "https://firebaselogging.googleapis.com",
-    "https://firebaseperfm.com",
+    "default-src 'self'", "base-uri 'self'", "object-src 'none'", "frame-ancestors 'none'",
+    "upgrade-insecure-requests", "https://cdn.jsdelivr.net", "https://cdn.onesignal.com",
+    "https://static.cloudflareinsights.com", "https://www.gstatic.com",
+    "https://firebaselogging.googleapis.com", "https://firebaseperfm.com",
     "https://xeablvxtlxdwuiiawsgq.supabase.co"
-  ]) {
-    assert.ok(csp.includes(directive), "CSP must include " + directive);
-  }
+  ]) assert.ok(csp.includes(directive), "CSP must include " + directive);
   const plainScriptPolicy = (csp.match(/(?:^|;\s*)script-src\s+([^;]+)/i) || [])[1] || "";
   assert.ok(!plainScriptPolicy.includes("'unsafe-inline'"), "script-src must not allow unsafe-inline");
 
   const htmlWorker = await loadWorker("text/html; charset=utf-8");
-  const htmlResponse = await htmlWorker.fetch({ url: "https://hapn.info/" });
+  const htmlResponse = await htmlWorker.worker.fetch(new Request("https://hapn.info/"));
   const htmlCsp = htmlResponse.headers.get("content-security-policy") || "";
   const html = await htmlResponse.text();
   const nonce = htmlCsp.match(/'nonce-([^']+)'/);
@@ -80,7 +85,67 @@ async function main() {
   const htmlScriptPolicy = (htmlCsp.match(/(?:^|;\s*)script-src\s+([^;]+)/i) || [])[1] || "";
   assert.ok(!htmlScriptPolicy.includes("'unsafe-inline'"), "HTML script-src must not allow unsafe-inline");
 
-  console.log("Cloudflare Worker smoke test passed.");
+  const event = {
+    id: "11111111-1111-4111-8111-111111111111",
+    title: "Hapn Campus Fest",
+    short_description: "A public campus festival",
+    poster_url: "/uploads/fest-poster.jpg",
+    date: "2026-12-15",
+    time: "10:00",
+    venue: "Main Campus",
+    visibility_scope: "all",
+    is_published: true
+  };
+  const preview = await loadWorker("text/html", { events: [event] });
+  const previewResponse = await preview.worker.fetch(new Request(
+    "https://hapn.info/event/?id=" + event.id,
+    { headers: { "user-agent": "WhatsApp/2.24.1" } }
+  ));
+  const previewHtml = await previewResponse.text();
+  assert.equal(previewResponse.status, 200);
+  assert.match(previewHtml, /og:title" content="Hapn Campus Fest"/);
+  assert.match(previewHtml, /og:description" content="A public campus festival"/);
+  assert.match(previewHtml, /og:image" content="https:\/\/hapn\.info\/uploads\/fest-poster\.jpg"/);
+  assert.match(previewHtml, /twitter:card" content="summary_large_image"/);
+  assert.match(previewHtml, /canonical" href="https:\/\/hapn\.info\/event\/\?id=/);
+  assert.equal(previewResponse.headers.get("permissions-policy"), "camera=(self), microphone=(), geolocation=()");
+  assert.equal(previewResponse.headers.get("cache-control"), "private, max-age=300", "crawler HTML must not enter a shared cache");
+  assert.equal(previewResponse.headers.get("vary"), "User-Agent", "crawler and human responses must be cache-separated");
+  assert.ok(previewResponse.headers.get("content-security-policy").includes("object-src 'none'"));
+  const supabaseCall = preview.calls.find(call => call.target.startsWith("https://xeablvxtlxdwuiiawsgq.supabase.co/"));
+  assert.ok(supabaseCall, "social event crawler should fetch public event metadata");
+  const apiUrl = new URL(supabaseCall.target);
+  assert.equal(apiUrl.searchParams.get("visibility_scope"), "eq.all", "college-scoped events must not be exposed to crawlers");
+  assert.equal(apiUrl.searchParams.get("is_published"), "eq.true");
+  assert.equal(supabaseCall.init.headers.apikey.startsWith("sb_publishable_"), true, "only a public publishable key is used");
+
+  const human = await loadWorker("text/html", { events: [event] });
+  const humanResponse = await human.worker.fetch(new Request(
+    "https://hapn.info/event/?id=" + event.id,
+    { headers: { "user-agent": "Mozilla/5.0 Chrome/158" } }
+  ));
+  const humanHtml = await humanResponse.text();
+  assert.ok(!humanHtml.includes("origin-stale-nonce"), "origin nonce must be replaced for normal visitors too");
+  assert.equal(human.calls.some(call => call.target.startsWith("https://xeablvxtlxdwuiiawsgq.supabase.co/")), false,
+    "normal visitors must pass through without a metadata API request");
+
+  const privateEvent = await loadWorker("text/html", { events: [] });
+  const privateResponse = await privateEvent.worker.fetch(new Request(
+    "https://hapn.info/event/?id=" + event.id,
+    { headers: { "user-agent": "facebookexternalhit/1.1" } }
+  ));
+  assert.equal(privateResponse.status, 202, "private/unavailable events must fall back to the secured origin page");
+  assert.ok(privateResponse.headers.get("content-security-policy"), "fallback origin must retain security headers");
+
+  const head = await loadWorker("text/html", { events: [event] });
+  const headResponse = await head.worker.fetch(new Request(
+    "https://hapn.info/event/?id=" + event.id,
+    { method: "HEAD", headers: { "user-agent": "Twitterbot" } }
+  ));
+  assert.equal(headResponse.status, 200);
+  assert.equal(await headResponse.text(), "", "HEAD previews must not include a response body");
+
+  console.log("Cloudflare Worker security and public event-preview smoke tests passed.");
 }
 
 main().catch(error => {
