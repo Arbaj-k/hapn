@@ -263,6 +263,11 @@ begin
   if length(p_feature_key) not between 2 and 64
      or p_feature_key !~ '^[a-z]'
      or p_feature_key ~ '[^a-z0-9_]' then
+    raise exception 'Invalid feature key';
+  end if;
+  if p_college_id is not null and not exists (
+    select 1 from public.colleges c where c.id = p_college_id
+  ) then
     raise exception 'College not found';
   end if;
   insert into public.college_feature_flags(
