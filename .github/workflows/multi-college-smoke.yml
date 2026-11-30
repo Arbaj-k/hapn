@@ -46,6 +46,12 @@ jobs:
         run: node tests/admin-mfa-enforcement.test.cjs
       - name: Run event-submission moderator role-scope checks
         run: node tests/event-submission-moderator-role-scope.test.cjs
+      - name: Run browser REFERENCES/TRIGGER privilege checks
+        run: node tests/browser-reference-trigger-hardening.test.cjs
+      - name: Run unused anon DML privilege checks
+        run: node tests/unused-anon-dml-hardening.test.cjs
+      - name: Run internal function EXECUTE checks
+        run: node tests/internal-function-execute-hardening.test.cjs
       - name: Run browser TRUNCATE privilege checks
         run: node tests/browser-truncate-hardening.test.cjs
       - name: Run chat report moderation privilege checks
@@ -107,6 +113,12 @@ jobs:
           psql -h 127.0.0.1 -U postgres -d hapn_phase4_runtime -v ON_ERROR_STOP=1 -f tests/phase4-college-verification-postgres-runtime.sql
           createdb -h 127.0.0.1 -U postgres hapn_phase5_runtime
           psql -h 127.0.0.1 -U postgres -d hapn_phase5_runtime -v ON_ERROR_STOP=1 -f tests/phase5-chat-block-controls-postgres-runtime.sql
+          createdb -h 127.0.0.1 -U postgres hapn_browser_reference_trigger_runtime
+          psql -h 127.0.0.1 -U postgres -d hapn_browser_reference_trigger_runtime -v ON_ERROR_STOP=1 -f tests/browser-reference-trigger-hardening-postgres-runtime.sql
+          createdb -h 127.0.0.1 -U postgres hapn_unused_anon_dml_runtime
+          psql -h 127.0.0.1 -U postgres -d hapn_unused_anon_dml_runtime -v ON_ERROR_STOP=1 -f tests/unused-anon-dml-hardening-postgres-runtime.sql
+          createdb -h 127.0.0.1 -U postgres hapn_internal_function_runtime
+          psql -h 127.0.0.1 -U postgres -d hapn_internal_function_runtime -v ON_ERROR_STOP=1 -f tests/internal-function-execute-hardening-postgres-runtime.sql
           createdb -h 127.0.0.1 -U postgres hapn_campus_identity_runtime
           psql -h 127.0.0.1 -U postgres -d hapn_campus_identity_runtime -v ON_ERROR_STOP=1 -f tests/campus-post-identity-forward-hardening-postgres-runtime.sql
           createdb -h 127.0.0.1 -U postgres hapn_browser_truncate_runtime
