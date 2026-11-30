@@ -110,9 +110,9 @@ begin
       where reg.id=v_existing.id
       returning reg.id,reg.status,reg.registered_at into registration_id,registration_status,registered_at;
   else
-    insert into public.event_registrations(event_id,user_id)
+    insert into public.event_registrations as reg(event_id,user_id)
       values(p_event_id,v_user)
-      returning public.event_registrations.id,public.event_registrations.status,public.event_registrations.registered_at
+      returning reg.id,reg.status,reg.registered_at
       into registration_id,registration_status,registered_at;
   end if;
   seats_remaining := case when v_event.registration_capacity is null then null
