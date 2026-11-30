@@ -16,7 +16,7 @@ async function checkAccess(){
  if(assurance.currentLevel!=='aal2'){location.replace('/admin/mfa.html?next='+encodeURIComponent('/admin/super-admin.html'));return false;}
  user=u.user;$('user-email').textContent=user.email||'';$('gate').hidden=true;$('app').hidden=false;return true;
 }
-function go(view){currentView=view;document.querySelectorAll('.view').forEach(x=>x.classList.toggle('active',x.id==='view-'+view));document.querySelectorAll('.nav-item').forEach(x=>x.classList.toggle('active',x.dataset.view===view));$('page-title').textContent=titles[view];$('sidebar').classList.remove('open');if(view==='colleges')renderColleges();if(view==='admins')loadAdmins();if(view==='events')renderEvents();if(view==='analytics')renderAnalytics();if(view==='audit')loadAudit();if(view==='security')loadSecurity();if(view==='system')loadSystemHealth();}
+function go(view){currentView=view;document.querySelectorAll('.view').forEach(x=>x.classList.toggle('active',x.id==='view-'+view));document.querySelectorAll('.nav-item').forEach(x=>x.classList.toggle('active',x.dataset.view===view));$('page-title').textContent=titles[view];$('sidebar').classList.remove('open');if(view==='colleges')renderColleges();if(view==='admins')loadAdmins();if(view==='events')renderEvents();if(view==='analytics')renderAnalytics();if(view==='audit')loadAudit();if(view==='security')loadSecurity();if(view==='system')loadSystemHealth();if(view==='settings')loadMaintenanceMode();}
 async function fetchAll(table,columns,orderBy,ascending,filter){
  let rows=[],offset=0;
  while(offset<50000){let query=sb.from(table).select(columns).order(orderBy,{ascending}).range(offset,offset+999);if(filter)query=filter(query);const {data,error}=await query;if(error)throw error;rows=rows.concat(data||[]);if(!data||data.length<1000)break;offset+=1000;}
@@ -106,6 +106,19 @@ async function loadSystemHealth(){
  }
 }
 
+async function loadMaintenanceMode(){
+ const input=$('maintenance-enabled'),button=$('save-maintenance'),status=$('maintenance-status');
+ input.disabled=true;button.disabled=true;status.textContent='Checking setting…';
+ try{
+  const {data,error}=await sb.rpc('get_platform_maintenance_mode');
+  if(error)throw error;
+  input.checked=data===true;input.disabled=false;button.disabled=false;
+  status.textContent=input.checked?'Maintenance mode is configured as enabled.':'Maintenance mode is configured as disabled.';
+ }catch(_){
+  input.checked=false;status.textContent='Maintenance setting is unavailable. Apply the reviewed Phase 6 migration first.';
+ }
+}
+
 async function init(){
  document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.view)));
  document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.go)));
@@ -142,6 +155,7 @@ async function init(){
  const revoke=e.target.closest('[data-revoke]');if(revoke){try{await callApi({action:'revoke_invitation',invitation_id:revoke.dataset.revoke});note('Invitation revoked.',true);await loadAdmins();}catch(err){note(err.message);}}
  const reassign=e.target.closest('[data-reassign]');if(reassign){const a=admins.find(x=>x.user_id===reassign.dataset.reassign);if(!a)return;$('reassign-user-id').value=a.user_id;$('reassign-college').innerHTML='<option value="">Select active college</option>'+colleges.filter(c=>c.is_active).map(c=>'<option value="'+c.id+'">'+esc(c.name)+'</option>').join('');$('reassign-college').value=a.college_id||'';$('reassign-dialog').showModal();}
  });
+ $('maintenance-form').onsubmit=async e=>{e.preventDefault();const button=$('save-maintenance'),status=$('maintenance-status');button.disabled=true;status.textContent='Saving…';try{const {data,error}=await sb.rpc('set_platform_maintenance_mode',{p_enabled:$('maintenance-enabled').checked});if(error)throw error;if(data!==$('maintenance-enabled').checked)throw new Error('The saved setting could not be confirmed.');status.textContent=data?'Maintenance mode configured as enabled. Public traffic is unchanged.':'Maintenance mode configured as disabled.';note('Maintenance setting saved and audited.',true);}catch(_){status.textContent='Could not save maintenance setting. Confirm your AAL2 session and Phase 6 migration.';note('Maintenance setting was not confirmed.');}finally{button.disabled=false;}};
  $('refresh-analytics').onclick=refresh;
  $('refresh-audit').onclick=loadAudit;$('audit-search').oninput=renderAudit;$('audit-action-filter').onchange=loadAudit;$('audit-target-filter').onchange=loadAudit;$('refresh-security').onclick=loadSecurity;$('refresh-system-health').onclick=loadSystemHealth;
  if(!await checkAccess())return;
