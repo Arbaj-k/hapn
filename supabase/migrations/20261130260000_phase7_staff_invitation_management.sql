@@ -160,6 +160,7 @@ as $staff_aal2_scope$
     and exists (
       select 1 from public.college_staff s
       join public.colleges c on c.id=s.college_id and c.is_active=true
+      join public.profiles p on p.user_id=s.user_id and p.is_active=true
       where s.user_id=(select auth.uid())
         and s.college_id=p_college_id
         and s.status='active'
@@ -183,6 +184,7 @@ as $staff_aal2_any_scope$
     and exists (
       select 1 from public.college_staff s
       join public.colleges c on c.id=s.college_id and c.is_active=true
+      join public.profiles p on p.user_id=s.user_id and p.is_active=true
       where s.user_id=(select auth.uid())
         and s.status='active'
         and p_permission=any(s.permissions)
