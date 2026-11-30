@@ -68,11 +68,16 @@ create table public.admin_audit_log (
 
 \i supabase/migrations/20261130250000_phase7_college_staff_and_clubs.sql
 
--- Anonymous discovery must expose approved clubs only.
+-- Seed fixtures through the identity guard as each college's own admin.
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
 insert into public.clubs(college_id,name,slug,status,created_by) values
  ('aaaaaaaa-1111-4111-8111-111111111111','Approved Public Club','approved-public','approved','11111111-1111-4111-8111-111111111111'),
- ('aaaaaaaa-1111-4111-8111-111111111111','Pending Private Club','pending-private','pending','11111111-1111-4111-8111-111111111111'),
- ('bbbbbbbb-2222-4222-8222-222222222222','College B Club','college-b-club','approved','22222222-2222-4222-8222-222222222222');
+ ('aaaaaaaa-1111-4111-8111-111111111111','Pending Private Club','pending-private','pending','11111111-1111-4111-8111-111111111111');
+select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',false);
+insert into public.clubs(college_id,name,slug,status,created_by)
+values ('bbbbbbbb-2222-4222-8222-222222222222','College B Club','college-b-club','approved','22222222-2222-4222-8222-222222222222');
+
+-- Anonymous discovery must expose approved clubs only.
 
 set role anon;
 do $$ begin
