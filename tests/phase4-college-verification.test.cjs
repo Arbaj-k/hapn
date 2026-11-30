@@ -94,5 +94,8 @@ assert.match(postgresRuntime, /College Admin did not receive the college-scoped 
 assert.match(postgresRuntime, /College switch did not reset verification/);
 assert.match(postgresRuntime, /College email token was not consumed/);
 assert.match(common, /student-header\.js/);
+assert.match(eventsPage, /common\.js/);
+assert.match(campusBoardPage, /student-header\.js/);
+assert.match(campusBoardPage, /location\.replace\('\/profile\/\?next='/);
 
 console.log('Phase 4 college verification and student profile smoke checks passed.');
