@@ -376,3 +376,77 @@ For actual student-only access, complete Phase 4 production activation first, th
 4. Equivalent explicit policy decisions for fests, including whether published college fests are intended to be publicly discoverable.
 
 Until that work is activated and verified, product copy should say college-filtered / college-selected rather than implying that these records are protected from direct public API access. No production data or policy was changed during this inspection.
+
+
+## 11. Current production checkpoint — 1 December 2026, after PR #206
+
+This checkpoint supersedes earlier counts and status notes above. It was collected read-only from the linked Hapn Supabase project and Cloudflare account after PR #206 merged.
+
+### Deployment state
+
+- Current `main` includes PR #203 (public event social-preview handling) and PR #206 (live crawler smoke test in the manual Cloudflare deployment workflow).
+- Pages workflow for the latest main commit `07c3991d04c918dc2b167692b411c75e3d94e0e7` completed successfully (run `46505962296`).
+- Cloudflare deployment workflow ran on that commit. Its smoke-test job passed; its production deploy job was skipped because push events are intentionally not authorized to deploy. The explicit `workflow_dispatch` input `confirm_production_deploy=yes` remains required.
+- The active Cloudflare zone is `hapn.info`. Both `hapn.info/*` and `www.hapn.info/*` are routed to `college-event-site`.
+- Read-only Cloudflare Worker inspection confirms the active script contains the public-event preview handler, published-only and `visibility_scope='all'` filters, private cache control, `Vary: User-Agent`, security headers/CSP, same-origin camera permission, and only a Supabase publishable key. The latest observed Worker deployment was created 30 November 2026 at 20:20 UTC.
+- A direct live HTTP request from this inspection environment could not resolve `hapn.info`; therefore this checkpoint does not claim an independently verified WhatsApp/Meta crawler response. PR #206 adds that check to the next explicitly approved Worker deployment.
+
+### Current database inventory
+
+- Supabase project status: `ACTIVE_HEALTHY`, project `xeablvxtlxdwuiiawsgq`.
+- Hosted migration ledger: 68 rows.
+- Current `main`: 83 SQL migration files.
+- Exact normalized name reconciliation: 25 local names match hosted names; 58 local names have no exact hosted name; 42 hosted names have no exact local filename. One hosted migration name is duplicated (`remove_fest_activity_limit`). These counts are name comparisons only, not SQL equivalence.
+- No migration was applied, repaired, or marked as applied during this checkpoint.
+
+### Phase 2–4 activation preflight
+
+The following are current read-only counts from production; they are not a substitute for a reviewed CLI dry-run or backup/restore test.
+
+| Preflight item | Observed result |
+|---|---:|
+| Existing `profiles` rows | 4 |
+| Existing College Admin profiles | 3 |
+| Existing Super Admin profiles | 1 |
+| Active colleges | 3 |
+| Existing Campus Board members | 9 |
+| Existing private Campus Board member rows | 3 |
+| Auth users | 111 |
+| Anonymous Auth users | 98 |
+| Non-anonymous Auth users with email | 13 |
+| Non-anonymous users without a profile | 9 |
+| Campus members without a profile | 9 |
+| Pending admin invitations | 0 |
+| Existing Auth/profile email collisions across different user IDs | 0 |
+| Existing Campus Member/profile email collisions across different user IDs | 0 |
+| Invalid existing profile roles / admin college assignments | 0 / 0 |
+| Campus members without a matching Auth user | 0 |
+| Campus members with invalid/missing college or invalid email | 0 |
+| Existing avatar bucket / avatar objects | 0 / 0 |
+| Existing college email domain rows | 3 |
+
+These counts suggest the Phase 4 profile backfill would add nine student profiles for the nine existing Campus Board members; the separate non-anonymous-user backfill query currently finds the same nine users, so it should not add a second set after the first insert. There were no cross-user email collisions in the inspected data. Re-run these checks immediately before activation because Auth and Campus Board data can change.
+
+The Phase 4 migration creates the `public_profiles` view and the `avatars` bucket; neither exists yet. The existing Campus Board membership rows all had matching Auth users, active colleges, and valid email values in this snapshot. The migration also changes profile-update protections and installs Auth/profile triggers; validate those flows with a staging copy or isolated PostgreSQL/Auth runtime before production.
+
+### Phase 2–4 production gaps and remaining gates
+
+- Phase 2 `admin_audit_log` and `feature_flags` are absent.
+- Phase 3 `require_admin_aal2_for_sensitive_writes`, `require_live_admin_session_for_sensitive_writes`, and `is_live_auth_session` functions are absent. Existing production has three College Admin profiles and one Super Admin profile. The connected read-only tooling does not expose enrolled TOTP factor status for those specific admins; verify MFA enrollment and recovery access with each admin before activating AAL2 write guards.
+- Phase 4 verification columns (`college_email`, `college_email_verified`, `verification_status`, `student_id`) remain absent from `profiles`; `college-verification` remains undeployed. Its source requires `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and `HAPN_SITE_URL`. Do not deploy until delivery-domain verification, secret availability, rate limits, and rollback are reviewed. No secret values were read or changed.
+- Phase 7 tables (`college_staff`, `college_staff_invitations`, `clubs`, `club_memberships`, `club_join_requests`) remain absent.
+- Phase 8 `event_registrations` and its related RPCs remain absent.
+- Phase 9 `event_attendance_sessions`, `event_attendance_challenges`, `event_attendance`, and related RPCs remain absent.
+- Six currently deployed Edge Functions are `student-brain-ai`, `anonymous-chat-ai`, `super-admin-api`, `fcm-notifications`, `send-event-push`, and `send-campus-post-push`. `college-verification` is not deployed.
+
+### Next safe activation sequence
+
+1. Capture a fresh managed backup and document a tested restore procedure; record the current migration ledger and exact production schema snapshot.
+2. Resolve all 83 local migration files against the 68 hosted history rows using original SQL bodies and repository history. Do not infer application from similar names or current schema alone.
+3. Prepare an isolated staging project/database with the reviewed migration chain and test Phase 2–4 plus existing sign-in, Campus Board, profile switching, admin CRUD, storage and push flows.
+4. Confirm all four current admins have working TOTP enrollment, recovery, and a tested AAL2 session before enabling Phase 3 write triggers.
+5. Confirm Resend sender/domain and required Edge Function secrets without exposing values; deploy the Phase 4 function only after its schema is in place and a verified test mailbox flow succeeds.
+6. Review a fresh exact `supabase migration list` and `supabase db push --dry-run` from a trusted local checkout. Share and approve the complete proposed migration list before any apply.
+7. Apply migrations in dependency order only after explicit approval; verify each phase before proceeding to the next. Edge Function deployment, secret changes, and Cloudflare deployment remain separate approval gates.
+
+No production SQL, data, migration history, Edge Functions, secrets, Cloudflare routes, or Worker settings were changed during this checkpoint.
