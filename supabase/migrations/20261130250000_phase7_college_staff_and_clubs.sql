@@ -362,9 +362,8 @@ begin
     raise exception 'Invitation is invalid or already used' using errcode = '22023';
   end if;
   if v_invite.expires_at <= now() then
-    update public.college_staff_invitations
-      set status = 'expired'
-      where id = v_invite.id and status = 'pending';
+    -- Raising rolls back this transaction, so expiry is represented by expires_at
+    -- and normalized to status='expired' when a replacement invite is issued.
     raise exception 'Invitation has expired' using errcode = '22023';
   end if;
   if lower(trim(v_invite.email)) <> v_email then
