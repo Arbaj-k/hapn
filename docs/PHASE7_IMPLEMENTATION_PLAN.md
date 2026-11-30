@@ -64,6 +64,7 @@ Extend Hapn's existing multi-college administration with safely delegated colleg
 - Added membership request review in the same page: College Admin can approve/remove requests and assign member/officer/lead roles. Membership lifecycle changes are audited without writing student IDs into the audit payload.
 - Added DB guards preventing a club's college or creator from being reassigned, and limited student join requests to approved clubs in their own college.
 - Added static security smoke checks and wired them into the multi-college CI workflow.
+- Added an isolated PostgreSQL runtime fixture for approved-only public discovery, tenant isolation, creator/college immutability, same-college join requests, membership approval/roles, staff-table privilege boundaries, and audit evidence. CI runs it in a separate disposable database.
 - Not yet implemented: staff invite delivery/acceptance, staff suspend/reactivate/revoke UI, permission assignment UI, delegated staff access to event review/Campus Board/inbox/Fests, student-facing Clubs discovery, and full PostgreSQL/browser runtime coverage. Do not treat Phase 7 as complete.
 
 ## Current phase branch
