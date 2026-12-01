@@ -171,3 +171,28 @@ Searches of current repository commit messages and code for the hosted aliases `
 **Next viable source-recovery path:** obtain the historical SQL Editor execution exports, Supabase deployment/audit logs, CI artifacts containing the original SQL, or a dated backup containing the migration source archive. Current GitHub development drafts and present-day database effects are not enough to reconstruct exact historical bodies safely.
 
 **Safety:** no production schema, data, migration ledger, Auth configuration, storage policy, or Edge Function was changed during this source-recovery pass.
+
+
+## Fresh production dependency recheck — 1 December 2026
+
+A new read-only catalog query was run against the connected Hapn production project after the source-recovery pass. It reconfirms the following activation blockers:
+
+| Area | Fresh live result | Decision |
+|---|---|---|
+| `public.profiles` | Only legacy columns: `user_id, email, full_name, role, college_id, is_active, created_at, updated_at` | Phase 4 profile chain remains unapplied; `profiles.phone` remains absent |
+| Phase 4 verification tables | `student_verification_requests`, `student_verification_tokens`, and `student_profile_public_ids` not found | Do not deploy Phase 4 UI/Edge dependencies as active production features |
+| Phase 5 block/audit tables | `chat_user_blocks` and `chat_moderation_audit` not found | Block controls and retained moderation-audit chain remain unapplied |
+| Phase 3 sensitive-write/session functions | `is_live_auth_session`, `require_admin_aal2_for_sensitive_writes`, `require_live_admin_session_for_sensitive_writes`, and `limit_event_submission_rate` not found | Phase 3 and event-submission guarded review remain unapplied |
+| Phase 5 abuse/report functions | `enforce_chat_community_rate_limit`, `hapn_guard_private_chat_report_insert` not found; `chat_match_start` exists | Existing matchmaking RPC is not evidence that the later abuse/report guard migration is active |
+| Event submission triggers | No non-internal triggers on `public.event_submissions` | Rate-limit and sensitive-review trigger protections remain inactive |
+
+This is a catalog snapshot, not a migration simulation. It does not prove absence of every equivalent protection implemented outside these named objects, but it does confirm that the canonical Phase 3–5 migration dependencies described above are not present under their expected names.
+
+### Updated execution gate
+
+1. Continue historical source recovery and dependency classification.
+2. Prepare a disposable/staging restore and validate the canonical migration sequence there.
+3. Re-run the production preflight immediately before any approved activation.
+4. Keep production ledger/schema untouched until exact history reconciliation and staging validation are complete.
+
+No production migration, data update, policy change, Auth setting, storage change, or Edge Function deployment was performed by this recheck.
