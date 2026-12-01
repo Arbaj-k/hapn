@@ -52,7 +52,7 @@ const mockSupabase = `(() => {
     return q;
   };
   const rpc = async name => { if(name==='request_manual_college_verification'){manualPending=true;return ok('request-test');} if(name==='get_my_college_verification_request')return ok(manualPending?[{status:'pending',admin_note:null}]:[]); return ok([]); };
-  const client = {auth,from,rpc,storage:{from:()=>({getPublicUrl:()=>({data:{publicUrl:'/avatar.png'}})})}};
+  const functions = {invoke: async (name,args) => { record(['invoke',name,args.body.action]); return ok({success:true,return_path:'/profile/'}); }};\n  const client = {auth,from,rpc,functions,storage:{from:()=>({getPublicUrl:()=>({data:{publicUrl:'/avatar.png'}})})}};
   window.supabase = {createClient:() => client};
 })();`;
 
@@ -95,11 +95,26 @@ async function run() {
     assert.equal(await page.evaluate(()=>window.__phase4Calls.at(-1)[0]),'exchangeCodeForSession');
 
     await page.evaluate(()=>{localStorage.removeItem('phase4-browser-session');});
+    const verificationToken='a'.repeat(64);
+    await page.goto(base+'/verify-college-email/?token='+verificationToken);
+    await page.waitForURL('**/login/?next=%2Fverify-college-email%2F');
+    assert.equal(new URL(page.url()).searchParams.get('next'),'/verify-college-email/');
+    assert.equal(await page.evaluate(()=>location.href.includes('token=')),false);
+    assert.equal(await page.evaluate(()=>sessionStorage.getItem('hapn-college-verification-token')),verificationToken);
+    await page.locator('#email').fill('student@example.test');
+    await page.locator('#password').fill('test-password-123');
+    await page.locator('#login-submit').click();
+    await page.waitForURL('**/verify-college-email/');
+    await page.waitForFunction(()=>document.querySelector('#account-notice')?.textContent.includes('Your college email is verified'));
+    assert.equal(await page.evaluate(()=>location.href.includes('token=')),false);
+    assert.equal(await page.evaluate(()=>sessionStorage.getItem('hapn-college-verification-token')),null);
+    assert.equal(await page.evaluate(()=>window.__phase4Calls.at(-1)[0]),'invoke');
+
     await page.goto(base+'/profile/');
     await page.waitForURL('**/login/?next=*');
     assert.match(page.url(),/login\/\?next=/);
 
-    console.log('Phase 4 student browser smoke passed: signup, login, recovery request, OAuth/Auth callback session exchange, and unauthenticated profile redirect.');
+    console.log('Phase 4 student browser smoke passed: signup, login, recovery, callback, unauthenticated profile redirect, and token-safe signed-out email verification return.');
   } finally {
     await browser.close();
     server.close();
