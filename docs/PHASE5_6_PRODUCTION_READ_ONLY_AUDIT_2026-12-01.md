@@ -792,3 +792,41 @@ A read-only production catalog refresh was paired with inspection of the current
 - `campus_connect_security_fixes`, `correct_campus_rpc_nullif_coalesce_calls`, `fix_campus_member_profile_trim_function`: **live helper effects inspected; exact original hosted bodies unrecovered**.
 - `safe_public_campus_board_feed`, `share_n_care_college_scoped_public_feed`, `restrict_public_campus_posts_to_public_visibility`: **layered public-feed behavior verified; later tracked candidates exist, but exact hosted row-to-source mapping/body is not proven**.
 - No production bucket, object, policy, table, function, data, or migration-ledger row was changed. No historical draft or current migration was replayed.
+
+
+## Inbox, student notifications and event submission — fresh live reconciliation, 1 December 2026
+
+The hosted ledger was re-read from Supabase and the following current production catalog checks were performed. All checks were read-only.
+
+### Hapn Inbox
+
+- `hapn_inbox` exists with RLS enabled. Its only browser-facing policies are authenticated SELECT and UPDATE scoped to Super Admin or College Admin for `current_college_id()`.
+- Authenticated column privileges allow SELECT of inbox fields and UPDATE only of `status`, `admin_reply`, `replied_by`, `replied_at`, and `updated_at`; this matches the intended moderation write scope. Anon has no table policy/grant in the reviewed inventory.
+- Live `submit_hapn_inbox(uuid,text,text,text,text,text,text,uuid,text)` remains SECURITY DEFINER with an empty search_path and is the legacy 9-argument RPC. Its body validates message/source fields, derives event-report college from the event, and applies advisory-lock-backed email/account rolling quotas (3/hour + 8/day per normalized email; 5/hour + 12/day per authenticated user).
+- The Turnstile replacement is not active: the 10-argument RPC is absent, the migration `20261130180000_inbox_turnstile_server_verification.sql` is not in the hosted ledger, and the replacement Edge Function/secret activation has not been verified. Do not describe the public Inbox as Turnstile-protected yet.
+
+### Student in-app notifications
+
+- The hosted ledger contains `student_in_app_notifications` at `20261126115003`; current source candidate is `20261126001100_student_in_app_notifications.sql`.
+- Live `campus_notifications` has the expected `target_url` and `source_key` columns, and its notification type supports event, fest, connect and reply in addition to the original connection statuses.
+- Live triggers were confirmed for published college events, published college fests, new Connect posts, and community replies. Existing connection-request notification trigger is also present. The notification delivery helper and trigger functions use SECURITY DEFINER with an empty search_path; direct browser EXECUTE is revoked from the helper functions.
+- RLS on `campus_notifications` is enabled. Authenticated SELECT and UPDATE policies require a genuine Campus Board user and restrict rows to `auth.uid()`.
+- This is a strong live-effect match for the hosted student notification migration; the catalog confirms the schema/trigger behavior, not a byte-for-byte hosted SQL body.
+
+### Event submission moderation and security
+
+- Live `event_submissions` RLS includes public INSERT only for pending, unreviewed submissions tied to an active college; College Admin SELECT/UPDATE is scoped to `current_college_id()`; Super Admin retains the ALL policy. This matches the intended college-scoped moderation model.
+- The table remains date-optional and has its college FK. The live constraints still include overlapping URL and length checks previously recorded; do not drop duplicates without exact provenance.
+- Fresh catalog check: `limit_event_submission_rate()` is absent; there are zero user-defined triggers on `event_submissions`; Phase 3 AAL2 and live-session guard functions (`require_admin_aal2_for_sensitive_writes()`, `require_live_admin_session_for_sensitive_writes()`, `is_live_auth_session(uuid,uuid)`) are absent.
+- Therefore, the public event submission rate-limit and admin MFA/live-session enforcement migrations merged in PR #180 are still not production-active. Their source files are forward-only and depend on the Phase 3 security foundation; do not apply the event review guard ahead of those dependencies.
+- The older hosted event-submission validation/moderation rows remain only partially source-recovered. Current live constraints and policies show behavior, but cannot prove exact historical migration SQL.
+
+### Updated classification
+
+- `student_in_app_notifications`: **live behavior/schema/trigger effects verified; exact hosted body not independently compared**.
+- `create_hapn_inbox_and_college_scoped_moderation`, report-routing and inbox column-permission rows: **live table, RLS, trigger and column-grant effects verified; hosted source aliases are not exact-body proof**.
+- `strengthen_hapn_inbox_abuse_limits`: **live stronger rate limits verified; local weaker rate-limit candidate is superseded, not equivalent**.
+- `20261130180000_inbox_turnstile_server_verification`: **not in production ledger; 10-argument RPC absent; activation blocked**.
+- Event submission rate limit and MFA/live-session review guards: **not in production; explicit missing functions/triggers confirmed**.
+
+No production SQL, data, policies, constraints, Edge Functions, secrets, or migration-history rows were changed.
