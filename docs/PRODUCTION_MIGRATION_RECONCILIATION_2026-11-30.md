@@ -635,3 +635,28 @@ An additional scan of the earliest PR patches recovered the original SQL for sev
 | #35 | `20261010_all_event_fields_optional.sql` | Original 25-line migration recovered: relaxes selected event content fields and recreates length/URL/deadline constraints. Several overlapping legacy CHECK constraints remain in production; exact constraint-by-constraint comparison is still required before marking the file superseded. |
 
 These recovered files are repository-local historical source and do not reduce the 42 hosted ledger rows without exact normalized filename matches. They must not be replayed against production.
+
+## 17. Fests, Campus Board and guest-chat historical source recovery
+
+Additional PR patch inspection recovered these original SQL artifacts and compared their core objects with the live production catalog:
+
+| PR | Recovered migration source | Live comparison / classification |
+|---|---|---|
+| #51 | `20261021_create_fests.sql` | Original Fests table, RLS, public published-read policy, admin policies and update trigger recovered. Production `public.fests` exists with RLS enabled, 16 columns, 3 indexes and 9 constraints. The live table contains later additions (`college_id`, `carousel_order`, registration link) and corresponding constraints/indexes. The initial create migration is historical baseline; do not replay. |
+| #71 | `20261114_fest_carousel_order.sql`; `20261114_fests_college_admin_permissions.sql` | Both original migrations recovered. Live `fests.carousel_order` has JSON-array constraint; `college_id` FK and college-created index are present. These are effect-verified. |
+| #73 | `20261115000000_campus_board_email_domains.sql`; `20261115000100_campus_board_posts.sql` | Original 197-line domain/member migration and 92-line post migration recovered. Production has `college_email_domains` (RLS, 6 columns, 3 indexes, 3 constraints), `campus_members` (RLS, 8 columns, 3 indexes, 3 constraints), and `campus_posts` (RLS, 15 columns, 3 indexes, 10 constraints). |
+| #75 | `20261115000200_campus_post_image_storage.sql` | Original storage bucket and owner-folder policy source recovered. Production `campus-post-images` storage bucket/policies need separate storage catalog confirmation before marking exact effect parity. |
+| #76 | `20261115000300_campus_connect_original_backend.sql` | Original Share N Care connect-request table, RLS and request workflow source recovered. Production `campus_connect_requests` exists with RLS, 11 columns, 5 indexes and 8 constraints. |
+| #78 | `20261115000400_security_function_grants.sql` | Original 29-line helper EXECUTE grant migration recovered. Hosted migration history does not contain this exact normalized filename; live function grants were separately re-audited in the privilege section. Do not infer exact SQL-body equivalence from current grants alone. |
+| #79/#80 | `20261115000500_privacy_hardening_campus_board.sql` | Same migration patch appears in both PRs. Original privacy hardening source recovered; production campus tables have RLS enabled. Treat #80 as a duplicate patch/revision record, not a second migration. |
+| #82 | `20261115000600_disable_event_archive.sql` | Original archive disable/drop-function migration recovered. The archive table is retained but anonymous access was removed in the later least-privilege pass. The scheduled-job and function-drop state still require separate confirmation before marking every effect matched. |
+| #83 | `20261115173000_allow_anonymous_chat_signup.sql` | Original anonymous-auth signup trigger migration recovered. Hosted ledger has `allow_anonymous_chat_signup_without_campus_email`; this is a strong semantic alias candidate, not an exact filename match. Live trigger definition should be used to confirm its final body/version. |
+| #84 | `20261115190000_sharencare_home_carousel.sql` | Original privacy-minimized Share N Care preview RPC and per-account opened marker source recovered. Live RPC is among the reviewed guest preview functions; its exact hosted migration alias/body is still unresolved. |
+
+### Anonymous/private chat schema existence check
+
+Read-only production catalog inspection confirms the following RLS-enabled tables exist: `chat_rooms`, `chat_messages`, `chat_match_queue`, `chat_private_conversations`, `chat_private_messages`, `chat_private_reports`, `chat_reports`, `chat_community_posts`, and `chat_community_comments`. The current schema includes later columns, indexes and constraints beyond the original base-table migrations. This confirms object existence only; it does not prove exact migration source equivalence or that every realtime publication, trigger, policy, and grant matches the historical SQL.
+
+### Important boundary
+
+These findings recover historical source and verify selected live object footprints. They do **not** resolve all 42 unmatched hosted rows. No production migration write, ledger repair, or SQL replay was performed.
