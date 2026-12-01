@@ -677,3 +677,20 @@ These checks promote the Campus Board image-storage and chat-realtime rows from 
 The production definition of `public.handle_campus_member_signup()` was retrieved with `pg_get_functiondef`. It matches the recovered PR #83 design: anonymous Auth identities return immediately and are not inserted into `campus_members`; non-anonymous signups with existing profiles or pending admin invitations are bypassed; other users must have an active approved college email domain before a campus-member row is inserted. The function is SECURITY DEFINER with `search_path=''`, and the `auth.users` insert trigger is present.
 
 This verifies the functional behavior of the anonymous-chat signup exception. The hosted ledger's `allow_anonymous_chat_signup_without_campus_email` is therefore a **live-effect match** to PR #83's `20261115173000_allow_anonymous_chat_signup.sql`, but the different filename means it remains a semantic alias rather than an exact normalized filename match.
+
+
+### Follow-up production verification: PR #140 inbox and anonymous matchmaking controls
+
+Historical source recovered from PR #140's merge commit `bca31fa8fc1ecb43c62d8f38edcc90cf0ed4d29e`:
+- File: `supabase/migrations/20261130000100_harden_inbox_and_anonymous_chat_abuse.sql`
+- Blob SHA: `e0af28ffccce6bd517ca16975cd401a19896c360`
+- PR #140 is closed/unmerged, while its description states that the SQL was applied directly to production on 2026-11-30. Treat that statement as provenance evidence, not proof by itself.
+
+Read-only production verification now confirms the core live effects:
+- `public.submit_hapn_inbox(...)` is SECURITY DEFINER with `search_path=''`; it validates message fields and event-report ownership/college consistency, serializes requests using transaction advisory locks, applies per-normalized-email limits (3/hour, 8/24h) and per-user limits (5/hour, 12/24h), and inserts the Inbox row.
+- Both expected supporting indexes exist: `hapn_inbox_email_created_idx` and `hapn_inbox_user_created_idx`, with definitions matching the recovered source.
+- `public.chat_match_start(text)` and `public.chat_match_leave()` exist as SECURITY DEFINER functions with empty search_path. Their live definitions contain the 15-second rejoin cooldown, 8-attempt/10-minute cap, waiting-only 15-minute queue expiry, matched-conversation preservation, and one immediate Next allowance after leaving a matched conversation.
+- `public.chat_match_rate_limits` exists with RLS enabled and ACL limited to postgres/service_role; browser roles have no direct table privileges.
+- Both chat RPCs are executable by authenticated and service_role; neither is executable by PUBLIC or anon.
+
+Classification: **live-effect match** for the inbox rate-limit and anonymous matchmaking controls in PR #140. The exact hosted migration-ledger row/alias and full SQL-body provenance remain part of the 42-row reconciliation; this does not authorize replaying the migration or changing migration history. The production checks were read-only and did not submit test messages or mutate queue state.
