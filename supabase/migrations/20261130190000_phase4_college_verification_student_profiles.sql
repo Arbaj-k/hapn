@@ -771,24 +771,9 @@ $function$;
 revoke all on function public.complete_college_email_verification(text,uuid) from public, anon, authenticated;
 grant execute on function public.complete_college_email_verification(text,uuid) to service_role;
 
--- Public profile projection deliberately exposes only the approved public fields.
--- The view owner is the only role that reads the private base table for this view.
-create or replace view public.public_profiles
-with (security_barrier = true)
-as
-select
-  p.user_id as id,
-  p.full_name,
-  p.avatar_path as avatar_url,
-  p.college_id,
-  p.department,
-  p.bio,
-  p.verified_campus_badge
-from public.profiles p
-where p.is_active=true and p.role='student';
-
-revoke all on public.public_profiles from public;
-grant select on public.public_profiles to anon, authenticated;
+-- The public profile projection is intentionally created only by the later
+-- opaque-public-ID migration. Do not expose auth.users UUIDs as public IDs
+-- during the interval between the core profile migration and that follow-up.
 
 -- Public avatars contain no profile PII. Uploads are private to the owner folder.
 insert into storage.buckets (id,name,public,file_size_limit,allowed_mime_types)
