@@ -759,3 +759,36 @@ These overlaps are live facts, not a recommendation to drop any constraint. Thei
 - The four original event-submission hosted SQL bodies remain unrecovered. The two later hosted names `fix_public_event_poster_upload_filename_policy` and `fix_event_submission_email_validation_constraint` also lack exact source files in the current repository inventory.
 - Preserve all overlapping constraints and storage policies until their historical source is mapped and a reviewed forward migration explicitly addresses them.
 - This was a read-only catalog inspection. No production SQL, policies, constraints, bucket settings, migration ledger, or event-submission rows were changed.
+
+
+## Campus Board unmatched hosted migrations — live-effect and source reconciliation, 1 December 2026
+
+A read-only production catalog refresh was paired with inspection of the current tracked Campus Board migration chain and browser usage.
+
+### Campus post image storage
+
+- Live bucket `campus-post-images` exists, is public, has a 5 MiB limit, and permits JPEG, PNG, WebP, and GIF.
+- Live storage policies allow public SELECT for this bucket. Authenticated INSERT/UPDATE/DELETE require `is_real_campus_user()` and the first folder segment of the object path to equal the caller's Auth UID.
+- The current Campus Board client uploads to `campus-post-images/{auth.uid()}/{timestamp}.jpg`, which is consistent with the live ownership-folder policy.
+- This verifies the current bucket and policy effect. It does not recover the original standalone hosted SQL body `campus_board_post_image_storage`; no exact migration source was found in current `main`. Do not reconstruct or replay that migration from the current state.
+
+### Campus Connect and member profile helpers
+
+- Live `ensure_campus_member()` is SECURITY DEFINER with an empty search_path. It requires a signed-in, email-confirmed user, excludes users already represented in `profiles`, maps the email domain to an active college/domain, and uses an upsert keyed by the campus-members primary key.
+- Live `update_campus_member_profile(text,text,text)` is SECURITY DEFINER with an empty search_path. It checks the caller's membership, trims the display name, validates academic year and optional WhatsApp phone, and updates the member/private-contact rows.
+- The current tracked source chain includes `20261115000000_campus_board_email_domains.sql`, `20261115000100_campus_board_posts.sql`, `20261115000300_campus_connect_original_backend.sql`, and `20261115000500_privacy_hardening_campus_board.sql`. These establish the later repository implementation and security posture. Their source/version names do not prove they are byte-identical to hosted entries such as `campus_connect_security_fixes`, `correct_campus_rpc_nullif_coalesce_calls`, or `fix_campus_member_profile_trim_function`.
+- The live helper definitions were inspected directly and do not show an ambiguous unqualified `user_id` reference in the current `ensure_campus_member()` body. This is a live-effect observation, not proof of the exact historical repair migration.
+
+### Public feed and visibility hardening
+
+- Live `get_public_campus_board_colleges()` returns active college IDs/names only; it is SECURITY DEFINER with an empty search_path.
+- Live `get_public_campus_board_posts(uuid)` is SECURITY DEFINER with an empty search_path and returns only the selected active college's active, non-expired posts with `visibility = 'all'`; it excludes posts present in `campus_post_reports`, orders newest first, and caps output at 100.
+- The tracked source chain includes a first global public-preview RPC (`20261126000100_public_campus_board_preview.sql`) followed by a college-scoped replacement (`20261126000300_share_n_care_college_scoping.sql`). The live function is stricter than that local college-scoping source because it additionally filters `visibility='all'` and excludes reported posts. Treat the hosted `safe_public_campus_board_feed`, `share_n_care_college_scoped_public_feed`, and `restrict_public_campus_posts_to_public_visibility` entries as a layered/hardened live effect; exact per-row SQL bodies remain unproven.
+- `20261126000200_revoke_anon_private_campus_reads.sql` is a tracked source for revoking anon table SELECT on private Campus Board tables; it is not itself proof of the original hosted row body.
+
+### Classification and safety decision
+
+- `campus_board_post_image_storage`: **live bucket/policies verified; exact original SQL source unrecovered**.
+- `campus_connect_security_fixes`, `correct_campus_rpc_nullif_coalesce_calls`, `fix_campus_member_profile_trim_function`: **live helper effects inspected; exact original hosted bodies unrecovered**.
+- `safe_public_campus_board_feed`, `share_n_care_college_scoped_public_feed`, `restrict_public_campus_posts_to_public_visibility`: **layered public-feed behavior verified; later tracked candidates exist, but exact hosted row-to-source mapping/body is not proven**.
+- No production bucket, object, policy, table, function, data, or migration-ledger row was changed. No historical draft or current migration was replayed.
