@@ -15,6 +15,7 @@ on:
       - "supabase/migrations/20261130230000_phase5_anonymous_chat_block_controls.sql"
       - "supabase/migrations/20261201170000_phase5_restore_matchmaking_rate_limits.sql"
       - "tests/phase5-matchmaking-postgres-runtime.sql"
+      - "tests/phase5-matchmaking-concurrency-postgres.sql"
       - ".github/workflows/phase5-matchmaking-postgres.yml"
   workflow_dispatch:
 
