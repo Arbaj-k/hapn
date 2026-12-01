@@ -67,3 +67,40 @@ Deno.test("cancels the stream as soon as a chunk crosses the byte limit", async 
   });
   assertEquals(cancelled, true);
 });
+
+
+Deno.test("counts UTF-8 bytes rather than JavaScript characters for the size limit", async () => {
+  const json = '{"value":"é"}';
+  const encoded = new TextEncoder().encode(json);
+  assertEquals(encoded.byteLength, json.length + 1);
+  assertEquals(await readInboxJsonBody(streamOf(encoded), json.length), {
+    ok: false,
+    status: 413,
+    error: "Request is too large.",
+  });
+});
+
+Deno.test("ignores empty chunks while reading a valid streamed JSON body", async () => {
+  const bytes = new TextEncoder().encode('{"ok":true}');
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(new Uint8Array());
+      controller.enqueue(bytes.slice(0, 4));
+      controller.enqueue(new Uint8Array());
+      controller.enqueue(bytes.slice(4));
+      controller.close();
+    },
+  });
+  assertEquals(await readInboxJsonBody(stream), {
+    ok: true,
+    body: { ok: true },
+  });
+});
+
+Deno.test("rejects an empty stream as an invalid JSON body", async () => {
+  assertEquals(await readInboxJsonBody(streamOf(new Uint8Array())), {
+    ok: false,
+    status: 400,
+    error: "Invalid request body.",
+  });
+});
