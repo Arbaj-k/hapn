@@ -41,6 +41,7 @@ create table public.colleges (
   name text not null,
   is_active boolean not null default true
 );
+grant select on public.colleges to anon,authenticated,service_role;
 create table public.profiles (
   user_id uuid primary key references auth.users(id) on delete cascade,
   email text,
