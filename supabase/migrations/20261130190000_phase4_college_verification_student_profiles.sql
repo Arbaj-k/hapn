@@ -823,7 +823,8 @@ set public_profile_id=p.public_id,
     public_avatar_path=p.avatar_path
 from public.profiles p
 where p.user_id=cp.user_id
-  and cp.public_profile_id is distinct from p.public_id;
+  and (cp.public_profile_id is distinct from p.public_id
+    or cp.public_avatar_path is distinct from p.avatar_path);
 
 create or replace function public.sync_campus_post_public_profile_id()
 returns trigger
