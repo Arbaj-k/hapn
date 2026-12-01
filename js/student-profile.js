@@ -69,6 +69,7 @@ async function refreshProfile(){
  $('college-email').value=profile.college_email||'';
  $('manual-email').value=profile.college_email||'';
  paintStatus();
+ if(legacyProfileSchema){['phone','department','graduation-year','bio','avatar-file','college-select','college-email','manual-email','send-verification','manual-submit'].forEach(id=>{const el=$(id);if(el)el.disabled=true;});}
 }
 async function loadColleges(){
  const {data,error}=await sb.from('colleges').select('id,name').eq('is_active',true).order('name');
