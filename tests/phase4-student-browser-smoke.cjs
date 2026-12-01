@@ -52,7 +52,8 @@ const mockSupabase = `(() => {
     return q;
   };
   const rpc = async name => { if(name==='request_manual_college_verification'){manualPending=true;return ok('request-test');} if(name==='get_my_college_verification_request')return ok(manualPending?[{status:'pending',admin_note:null}]:[]); return ok([]); };
-  const functions = {invoke: async (name,args) => { record(['invoke',name,args.body.action]); return ok({success:true,return_path:'/profile/'}); }};\n  const client = {auth,from,rpc,functions,storage:{from:()=>({getPublicUrl:()=>({data:{publicUrl:'/avatar.png'}})})}};
+  const functions = {invoke: async (name,args) => { record(['invoke',name,args.body.action]); return ok({success:true,return_path:'/profile/'}); }};
+  const client = {auth,from,rpc,functions,storage:{from:()=>({getPublicUrl:()=>({data:{publicUrl:'/avatar.png'}})})}};
   window.supabase = {createClient:() => client};
 })();`;
 
@@ -109,6 +110,16 @@ async function run() {
     assert.equal(await page.evaluate(()=>location.href.includes('token=')),false);
     assert.equal(await page.evaluate(()=>sessionStorage.getItem('hapn-college-verification-token')),null);
     assert.equal(await page.evaluate(()=>window.__phase4Calls.at(-1)[0]),'invoke');
+
+    await page.evaluate(()=>{localStorage.removeItem('phase4-browser-session');sessionStorage.setItem('hapn-college-verification-token','b'.repeat(64));});
+    await page.goto(base+'/login/?next=%2Fverify-college-email%2F');
+    await page.locator('#google-login').click();
+    await page.waitForFunction(()=>window.__phase4Calls.some(call=>call[0]==='signInWithOAuth'));
+    await page.goto(base+'/auth/callback/?code=mock-google-code&next=%2Fverify-college-email%2F');
+    await page.waitForURL('**/verify-college-email/');
+    await page.waitForFunction(()=>document.querySelector('#account-notice')?.textContent.includes('Your college email is verified'));
+    assert.equal(await page.evaluate(()=>sessionStorage.getItem('hapn-college-verification-token')),null);
+    assert.equal(await page.evaluate(()=>location.href.includes('token=')),false);
 
     await page.goto(base+'/profile/');
     await page.waitForURL('**/login/?next=*');
