@@ -780,3 +780,27 @@ For latest documentation commit `282da0e4d3bbe7ea68d03bc0e8b5ef03d989210e`, GitH
 - `Multi-college platform smoke checks`: completed successfully (run 989).
 
 This confirms the docs branch's site deployment and multi-college smoke workflow completed successfully for that commit. It does not imply that any Supabase production migration or database change was deployed.
+
+
+### Phase 3 admin MFA migration chain — exact source and live dependency check (1 December)
+
+Recovered the complete current-main Phase 3 database migration chain and checked it against the hosted migration ledger and live catalog:
+
+| Migration | Source / PR | Purpose | Hosted ledger |
+|---|---|---|---|
+| `20261130000200_phase3_admin_mfa_enforcement.sql` | PR #142; blob `97b8769f4042293b519ed1e3c23cd7868398c68d` | Creates `require_admin_aal2_for_sensitive_writes()`; installs AAL2 triggers on colleges, events, admin invitations, college email domains, hapn_inbox, profiles and event-posters storage objects | Absent |
+| `20261130000300_phase3_inactive_admin_mfa_guard.sql` | PR #146; blob `6599de2e14e7ed23d58ec1c22d9016dcffedd0b6` | Corrects profile-first role resolution; inactive admin profiles cannot fall back to stale legacy `admins` rows | Absent |
+| `20261130000400_phase3_admin_session_revocation.sql` | PR #149; blob `e9b6a4ffbe1b3c580e1df7117222c5c6e2eacb06` | Creates live-session database guard, deactivation session revocation trigger and protected-table session triggers | Absent |
+| `20261130000500_phase3_edge_live_session_guard.sql` | PR #150; blob `5a7ae003bafb73d15539b7d3c04eb8223deaaae3` | Creates `is_live_auth_session(uuid,uuid)`, service_role-only, for trusted Edge Function session validation | Absent |
+
+PR #142, #146, #149 and #150 are all merged into GitHub `main`. The corresponding migration files exist on current main, but **none of the four versions is present in the hosted migration ledger**. A fresh live catalog check returned NULL for all four helper functions:
+- `public.require_admin_aal2_for_sensitive_writes()`
+- `public.require_live_admin_session_for_sensitive_writes()`
+- `public.revoke_deactivated_college_admin_sessions()`
+- `public.is_live_auth_session(uuid,uuid)`
+
+The matching trigger search returned no Phase 3 AAL2/live-session/revocation triggers on the protected `public` tables or `storage.objects`. The follow-up `20261201110000_phase3_event_submission_review_mfa_guard.sql` from PR #180 correctly preflights the first two helpers and therefore cannot run until this chain is installed. The live-session RPC is also a prerequisite for the corresponding privileged Edge Function checks in PR #150's code.
+
+**Required dependency order:** apply/reconcile 00200, then 00300, then 00400, then 00500; verify each helper, trigger set, function ACL and deactivation behavior before proceeding. Only then can PR #180's event-submission review guard be considered. The 00200 trigger initially uses the legacy compatibility logic; 00300 must follow it so profile rows become authoritative before relying on that guard. 00400 adds the session guard and session revocation; 00500 grants the narrowly scoped session-check RPC to service_role only. This is a dependency map, not authorization to apply migrations.
+
+**Production decision:** do not apply this chain yet. The 69-row/68-distinct-name migration-history mismatch and duplicate hosted migration name remain unresolved. The current catalog evidence proves these Phase 3 DB protections are absent; the earlier admin MFA enrollment count remains a separate rollout gate (2 of 4 active admins had verified TOTP). No production writes, admin account changes, session revocations, or migration-history edits were performed during this check.
