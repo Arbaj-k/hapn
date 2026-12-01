@@ -118,9 +118,9 @@ create policy chat_private_reports_own_read
 on public.chat_private_reports for select to authenticated
 using (reporter_id=(select auth.uid()));
 
-grant select,insert on public.chat_messages,public.chat_private_messages,public.chat_private_conversations,
- public.chat_reports,public.chat_private_reports to authenticated;
-grant select on public.chat_match_queue to authenticated;
+-- Simulate over-broad pre-migration browser ACLs.
+grant all on public.chat_messages,public.chat_private_messages,public.chat_private_conversations,
+ public.chat_reports,public.chat_private_reports,public.chat_match_queue to authenticated;
 
 insert into auth.users(id,is_anonymous) values
  ('10000000-0000-4000-8000-000000000001',false),
@@ -135,6 +135,36 @@ insert into public.chat_messages(room_id,user_id,nickname,body)
 values ('group','10000000-0000-4000-8000-000000000005','OldAnon77','legacy message');
 
 \ir ../supabase/migrations/20261202000100_unify_chat_auth_identity.sql
+
+do $least_privilege$
+begin
+ if has_table_privilege('authenticated','public.chat_messages','UPDATE')
+    or has_table_privilege('authenticated','public.chat_messages','DELETE')
+    or has_table_privilege('authenticated','public.chat_messages','TRUNCATE')
+    or has_table_privilege('authenticated','public.chat_private_messages','UPDATE')
+    or has_table_privilege('authenticated','public.chat_private_messages','DELETE')
+    or has_table_privilege('authenticated','public.chat_private_messages','TRUNCATE')
+    or has_table_privilege('authenticated','public.chat_private_reports','UPDATE')
+    or has_table_privilege('authenticated','public.chat_private_reports','DELETE')
+    or has_table_privilege('authenticated','public.chat_reports','UPDATE')
+    or has_table_privilege('authenticated','public.chat_reports','DELETE')
+    or has_table_privilege('authenticated','public.chat_private_conversations','INSERT')
+    or has_table_privilege('authenticated','public.chat_private_conversations','UPDATE')
+    or has_table_privilege('authenticated','public.chat_match_queue','INSERT')
+    or has_table_privilege('authenticated','public.chat_match_queue','UPDATE')
+    or has_table_privilege('authenticated','public.chat_match_queue','DELETE') then
+   raise exception 'Browser chat table privileges remain broader than required';
+ end if;
+ if not has_table_privilege('authenticated','public.chat_messages','INSERT')
+    or not has_table_privilege('authenticated','public.chat_messages','SELECT')
+    or not has_table_privilege('authenticated','public.chat_private_messages','INSERT')
+    or not has_table_privilege('authenticated','public.chat_private_messages','SELECT')
+    or not has_table_privilege('authenticated','public.chat_match_queue','SELECT') then
+   raise exception 'Required chat browser privileges were revoked';
+ end if;
+end
+$least_privilege$;
+
 
 set role authenticated;
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","is_anonymous":false}',false);
