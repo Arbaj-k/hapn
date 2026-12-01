@@ -69,7 +69,7 @@ async function run() {
         status:200,contentType:'application/javascript',
         body:'window.CE_CONFIG={SUPABASE_URL:"https://example.supabase.co",SUPABASE_ANON_KEY:"test-anon-key"};'
       }));
-      await page.route('https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit',route=>route.fulfill({
+      await page.route('**/turnstile/v0/api.js*',route=>route.fulfill({
         status:200,contentType:'application/javascript',
         body:`window.turnstile={render:(target,opts)=>{window.__turnstileOpts=opts;return 'test-widget';},reset:()=>{}};`
       }));
