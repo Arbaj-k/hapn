@@ -318,3 +318,10 @@ This is an isolated PostgreSQL functional test, not a live production test. It d
 PR #221 additionally adds `tests/phase5-matchmaking-concurrency-postgres.sql`. It uses two independent PostgreSQL connections (via `dblink`) and holds the shared advisory lock while both a matchmaking poll and a block insert are submitted concurrently. After releasing the lock, the test asserts that the block committed and that no open conversation remains between the blocked pair. The dedicated PostgreSQL 16 CI job passed this race test on PR head `7ade3e64eb85404be27b9df1bf0f27c48f4d1f30`.
 
 The race test demonstrates the required serializable outcome for this tested interleaving; it is not a broad load/stress test across many concurrent users. A later workflow path-filter-only commit is `5bbf0377c78c7e142e64425766566397ce80b8ef`; its full CI suite was still running when this note was written. No production SQL or data was touched.
+
+
+### Concurrent race test correction and rerun
+
+The first race-test draft exposed a fixture issue: starting the second participant through the public matchmaking RPC immediately matched the pair before the intended race began. The fixture was corrected to seed that participant's waiting row directly, then submit only the waiting-row poll and block insert concurrently from separate sessions. This keeps the test focused on the intended serialization boundary and avoids consuming an extra fresh-join attempt. The dedicated PostgreSQL runtime job passed with this corrected setup on commit `d2ef27bdb168d6fda034dfef64489778f7278701`.
+
+A small follow-up makes the asynchronous matcher result retrieval tolerant of a valid serialized error outcome, and CI is running again on latest PR #221 head `44933d038d7e123ec5763875a81cd2216e152a96`. The latest head's complete CI result is not yet established. No production SQL or data was touched.
