@@ -140,4 +140,18 @@ assert.match(eventsPage, /common\.js/);
 assert.match(campusBoardPage, /student-header\.js/);
 assert.match(campusBoardPage, /location\.replace\('\/profile\/\?next='/);
 
+
+const boardIdentityStart = campusBoardPage.indexOf(' async me(){');
+const boardIdentityEnd = campusBoardPage.indexOf(' async updateMe(p){', boardIdentityStart);
+assert.ok(boardIdentityStart >= 0 && boardIdentityEnd > boardIdentityStart, 'Campus Board identity loader must remain testable');
+const boardIdentity = campusBoardPage.slice(boardIdentityStart, boardIdentityEnd);
+assert.ok(boardIdentity.indexOf("DB.rpc('ensure_campus_member')") >= 0, 'Campus Board must validate membership through the database');
+assert.ok(boardIdentity.indexOf("DB.rpc('ensure_campus_member')") < boardIdentity.indexOf("DB.from('campus_members')"), 'Membership validation must happen before reading the membership projection');
+assert.doesNotMatch(boardIdentity, /update_campus_member_profile/, 'Opening Campus Board must not overwrite the student's profile from editable Auth metadata');
+assert.match(boardIdentity, /S\.me\.name=String\(m\.full_name\|\|accountName\)/, 'Campus Board display name must come from the canonical member profile');
+
+assert.match(profile, /await loadColleges\(\);[\s\S]*await refreshProfile\(\)/, 'College catalogue must load independently before profile lookup');
+assert.match(profile, /showProvisioningPending\(error\)/, 'Missing student profile must show a clear recoverable pending state');
+assert.match(profile, /Colleges could not be loaded\. Please refresh\./, 'College catalogue failures must not leave a permanent loading placeholder');
+
 console.log('Phase 4 college verification and student profile smoke checks passed.');
