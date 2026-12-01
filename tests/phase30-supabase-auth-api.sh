@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Phase 30 is intentionally isolated from the hosted Hapn Supabase project.
 set -euo pipefail
 
 : "${API_URL:?API_URL is required}"
