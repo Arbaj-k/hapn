@@ -145,3 +145,53 @@ The live database has no `fests_activities_array_max_20` constraint, consistent 
 ### Remaining recovery boundary
 
 The four inbox/chat hosted versions and the duplicate fest history row remain classified as **source partially recovered / exact hosted body unresolved**. A production ledger stores version/name metadata and does not itself preserve the original SQL body. Continue searching repository commits, PR patches, backups and any user-controlled migration archives; do not reconstruct historical SQL by guessing from current live definitions.
+
+
+## Campus Board historical migration reconciliation — 1 December 2026
+
+### Live object inventory
+
+A fresh read-only catalog query confirms all eight expected Campus Board tables exist in production:
+
+- `college_email_domains`
+- `campus_members`
+- `campus_posts`
+- `campus_connect_requests`
+- `campus_member_private`
+- `campus_notifications`
+- `campus_post_saves`
+- `campus_post_reports`
+
+The live catalog also confirms the following functions exist with the listed security posture:
+- `current_campus_college_id()`, `ensure_campus_member()`, `handle_campus_member_signup()`, `set_college_email_domains(uuid,text[])`, `respond_to_campus_connect_request(uuid,boolean)`, and `update_campus_member_profile(text,text,text)` are SECURITY DEFINER with an empty search_path.
+- `get_public_campus_board_colleges()` and `get_public_campus_board_posts(uuid)` are SECURITY DEFINER with an empty search_path.
+- `is_real_campus_user()` is SECURITY INVOKER with an empty search_path.
+
+This confirms object presence and function-level configuration, not that every historical migration body was replayed identically. The first table inventory query returned all eight table names.
+
+### Source files recovered from current repository history
+
+The following exact current-main SQL files are recovered as source artifacts and provide a strong candidate mapping to hosted migration names:
+
+| Hosted ledger name | Repository source candidate | Evidence status |
+|---|---|---|
+| `campus_board_email_domains` | `20261115000000_campus_board_email_domains.sql` | Source recovered; hosted version differs |
+| `campus_board_posts` | `20261115000100_campus_board_posts.sql` | Source recovered; hosted version differs |
+| `campus_connect_original_backend` | `20261115000300_campus_connect_original_backend.sql` | Source recovered; hosted version differs |
+| `security_function_grants` | `20261115000400_security_function_grants.sql` | Source recovered; hosted version differs |
+| `privacy_hardening_campus_board` | `20261115000500_privacy_hardening_campus_board.sql` | Source recovered; hosted version differs |
+| `public_campus_board_preview` | `20261126000100_public_campus_board_preview.sql` | Earlier public-feed source recovered |
+| `revoke_anon_private_campus_reads` | `20261126000200_revoke_anon_private_campus_reads.sql` | Source recovered; hosted version differs |
+| `share_n_care_college_scoped_public_feed` | `20261126000300_share_n_care_college_scoping.sql` | Source recovered; hosted version differs |
+
+The hosted ledger also contains `safe_public_campus_board_feed`, `fix_ensure_campus_member_user_id_ambiguity`, `campus_board_post_image_storage`, and `campus_connect_security_fixes`. Their exact standalone SQL files are not present under those names in current `main`. Later source files may contain superseding definitions, but the hosted standalone SQL bodies have not yet been independently recovered. In particular, do not infer the historical image-storage bucket/policy configuration solely from the existence of `campus_posts.image_url`.
+
+### Important reconciliation boundary
+
+The production objects and function configurations corroborate that the Campus Board backend, privacy hardening, and selected public-feed functions are present. However:
+- The current repository source candidates have different migration versions/names from hosted ledger entries.
+- The catalog check did not compare complete function definitions, policy expressions, table ACLs, storage bucket policies, or trigger bodies.
+- A hosted migration may have contained additional statements not represented by the candidate source file.
+- The hosted migration history remains unchanged.
+
+Therefore these rows are classified as **candidate source recovered / live object corroborated / exact hosted SQL equivalence pending** unless the exact hosted patch is independently found. Do not use `migration repair`, `--include-all`, or manually edit history to force alignment.
