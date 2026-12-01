@@ -8,7 +8,7 @@ const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 const mfaPage = read('js/admin-mfa.js');
 assert.match(mfaPage, /auth\.mfa\.enroll\(\{\s*factorType:\s*'totp'/);
 assert.match(mfaPage, /friendly name\.\*already exists\|factor\.\*already exists\|duplicate/i, 'concurrent friendly-name conflicts must be recognized');
-assert.match(mfaPage, /const refreshedFactors = await sb\.auth\.mfa\.listFactors\(\)/, 'a friendly-name conflict must re-check existing factors');
+assert.match(mfaPage, /data:\s*refreshedFactors[\s\S]{0,120}auth\.mfa\.listFactors\(\)/, 'a friendly-name conflict must re-check existing factors');
 assert.match(mfaPage, /An authenticator was already registered\. Verify with your existing app\./, 'verified factor race must recover to challenge mode');
 assert.match(mfaPage, /auth\.mfa\.challenge\(\{\s*factorId\s*\}/);
 assert.match(mfaPage, /auth\.mfa\.verify\(\{\s*factorId,\s*challengeId,\s*code\s*\}/);
