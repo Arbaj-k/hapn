@@ -26,7 +26,9 @@ const mockSupabase = `(() => {
   const record = entry => { window.__phase4Calls.push(entry); localStorage.setItem('phase4-browser-calls',JSON.stringify(window.__phase4Calls)); };
   const saveSession = value => { session=value; if(value)localStorage.setItem('phase4-browser-session',JSON.stringify(value)); else localStorage.removeItem('phase4-browser-session'); };
   const ok = data => ({data,error:null});
+  let authStateCallback = null;
   const auth = {
+    onAuthStateChange: callback => { authStateCallback=callback; return {data:{subscription:{unsubscribe(){}}}}; },
     getSession: async () => ok({session}),
     getUser: async () => ok({user:session?.user || null}),
     signUp: async args => { record(['signUp',args.email]); saveSession({user}); return ok({user,session}); },
@@ -36,7 +38,7 @@ const mockSupabase = `(() => {
     exchangeCodeForSession: async code => { record(['exchangeCodeForSession',code]); saveSession({user}); return {error:null}; },
     setSession: async tokens => { record(['setSession']); saveSession({user}); return {error:null}; },
     updateUser: async () => ({error:null}),
-    signOut: async () => { saveSession(null); return {error:null}; }
+    signOut: async () => { saveSession(null); authStateCallback?.('SIGNED_OUT',null); return {error:null}; }
   };
   const from = table => {
     const q = {
@@ -120,6 +122,10 @@ async function run() {
     await page.waitForFunction(()=>document.querySelector('#account-notice')?.textContent.includes('Your college email is verified'));
     assert.equal(await page.evaluate(()=>sessionStorage.getItem('hapn-college-verification-token')),null);
     assert.equal(await page.evaluate(()=>location.href.includes('token=')),false);
+
+    await page.evaluate(()=>sessionStorage.setItem('hapn-college-verification-token','c'.repeat(64)));
+    await page.evaluate(()=>sb.auth.signOut());
+    assert.equal(await page.evaluate(()=>sessionStorage.getItem('hapn-college-verification-token')),null);
 
     await page.goto(base+'/profile/');
     await page.waitForURL('**/login/?next=*');
