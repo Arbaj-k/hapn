@@ -4,6 +4,7 @@ set -euo pipefail
 : "${ANON_KEY:?ANON_KEY required}"
 MAILBOX_API="${MAILBOX_API:-http://127.0.0.1:54324/api/v1/mailbox}"
 email="phase32-$(date +%s)-$RANDOM@personalmail.test"
+mailbox="${email%@*}"
 password="Hapn-Phase32-$(openssl rand -hex 12)-Aa9!"
 signup="$(curl -sS -w '\n%{http_code}' -X POST "$API_URL/auth/v1/signup" \
   -H "apikey: $ANON_KEY" -H "Content-Type: application/json" \
