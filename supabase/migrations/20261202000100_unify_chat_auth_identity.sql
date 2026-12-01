@@ -3,6 +3,21 @@
 -- no legacy users, messages, conversations, reports, or block records are deleted.
 begin;
 
+-- Keep the block-control table available even when the older phase migration
+-- is still waiting in the production reconciliation queue.
+create table if not exists public.chat_user_blocks (
+  blocker_id uuid not null references auth.users(id) on delete cascade,
+  blocked_id uuid not null references auth.users(id) on delete cascade,
+  blocked_nickname text not null default 'Blocked user'
+    check (pg_catalog.char_length(blocked_nickname) between 2 and 20),
+  created_at timestamptz not null default pg_catalog.now(),
+  constraint chat_user_blocks_pk primary key (blocker_id, blocked_id),
+  constraint chat_user_blocks_no_self check (blocker_id <> blocked_id)
+);
+alter table public.chat_user_blocks enable row level security;
+revoke all on table public.chat_user_blocks from public, anon, authenticated;
+grant select, insert, delete on table public.chat_user_blocks to authenticated;
+
 create table if not exists public.chat_user_identities (
   user_id uuid primary key references auth.users(id) on delete cascade,
   nickname text not null,
@@ -261,6 +276,11 @@ begin
   return new;
 end;
 $function$;
+
+drop trigger if exists hapn_apply_anonymous_chat_block on public.chat_user_blocks;
+create trigger hapn_apply_anonymous_chat_block
+before insert on public.chat_user_blocks
+for each row execute function public.hapn_apply_anonymous_chat_block();
 
 -- Match only authenticated users. Nicknames are server-owned; the legacy RPC
 -- argument is retained temporarily for deployed clients but is ignored.
