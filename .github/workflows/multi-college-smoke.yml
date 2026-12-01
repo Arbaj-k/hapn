@@ -254,6 +254,8 @@ jobs:
         run: node tests/admin-mfa-browser-smoke.cjs
       - name: Exercise Phase 4 student account flows in Chromium
         run: node tests/phase4-student-browser-smoke.cjs
+      - name: Exercise public student profile pages in Chromium
+        run: node tests/public-student-profile-browser-smoke.cjs
       - name: Exercise Phase 5 blocked-user dialog in Chromium
         run: node tests/phase5-blocked-users-browser-smoke.cjs
       - name: Exercise Phase 6 Super Admin control centre in Chromium
