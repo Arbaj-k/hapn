@@ -191,10 +191,9 @@ async function maybeEchoReply(studentMessage){
  try{
   const {data,error}=await supabase.functions.invoke('anonymous-chat-ai',{body:{message:String(studentMessage).slice(0,800),history}});
   if(error||!data?.reply||!echoShouldReply())return;
-  const {error:insertError}=await supabase.from('chat_messages').insert({
-   room_id:roomIds.group,user_id:currentUser.id,nickname:'Echo',body:String(data.reply).slice(0,300)
-  });
-  if(insertError)console.error('Echo message insert failed',insertError.message);
+  // Echo is a local helper response, not a user-authored database message.
+  // Keeping it local prevents a browser client from impersonating a system sender.
+  drawMessage({id:'echo-'+Date.now(),room_id:roomIds.group,user_id:null,nickname:'Echo',body:String(data.reply).slice(0,300),created_at:new Date().toISOString()});
  }catch(err){console.error('Echo reply failed',err);}
 }
 form.addEventListener('submit',async e=>{e.preventDefault();if(currentRoom==='help')return;if(!currentUser||sending)return;const body=input.value.trim();if(!body)return;if(!checkSafeText(body))return;sending=true;sendButton.disabled=true;let error;if(currentRoom==='campus'){if(!privateConversation){showNotice('Start Chatting and wait for a match first.');sending=false;sendButton.disabled=false;return;}({error}=await supabase.from('chat_private_messages').insert({conversation_id:privateConversation,sender_id:currentUser.id,nickname,body}));}else{({error}=await supabase.from('chat_messages').insert({room_id:roomIds[currentRoom],user_id:currentUser.id,nickname,body,...(currentRoom==='group'&&replyTo?{reply_to_id:replyTo.id,reply_to_nickname:replyTo.nickname,reply_to_body:replyTo.body}:{})}));}sending=false;sendButton.disabled=false;if(error){showNotice(error.code==='23514'?'Message was rejected by chat safety rules.':(error.message&&error.message.toLowerCase().includes('rate')?'Please slow down before sending another message.':'Message not sent. Please wait a moment and try again.'));return;}input.value='';if(currentRoom==='group'){clearReplyTarget();if(nickname!=='Echo')void maybeEchoReply(body);}});
