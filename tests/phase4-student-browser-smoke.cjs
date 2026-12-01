@@ -56,7 +56,7 @@ const mockSupabase = `(() => {
   const rpc = async name => { if(name==='request_manual_college_verification'){manualPending=true;return ok('request-test');} if(name==='get_my_college_verification_request')return ok(manualPending?[{status:'pending',admin_note:null}]:[]); return ok([]); };
   const functions = {invoke: async (name,args) => {
     record(['invoke',name,args.body.action,args.body]);
-    if(localStorage.getItem('phase4-invoke-mode')==='expired')return {data:null,error:{message:'This verification link is invalid, expired, or already used.'}};
+    if(localStorage.getItem('phase4-invoke-mode')==='expired')return {data:null,error:{message:'Edge Function returned a non-2xx status code',context:{json:async()=>({error:'This verification link is invalid, expired, or already used.'})}}};
     return ok({success:true,message:'Verification link sent. Check your college inbox.',return_path:'/profile/'});
   }};
   const client = {auth,from,rpc,functions,storage:{from:()=>({getPublicUrl:()=>({data:{publicUrl:'/avatar.png'}})})}};
