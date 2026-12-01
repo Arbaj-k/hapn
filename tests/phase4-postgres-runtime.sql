@@ -153,7 +153,7 @@ insert into public.college_email_domains(college_id,domain,is_active) values
  ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','college-b.edu',true);
 insert into auth.users(id,email,raw_user_meta_data,is_anonymous,email_confirmed_at)
 select ('10000000-0000-4000-8000-'||lpad(n::text,12,'0'))::uuid,
-       'student'||n||'@personalmail.com','{"full_name":"Legacy Student '||n||'"}'::jsonb,false,now()
+       'student'||n||'@personalmail.com',jsonb_build_object('full_name','Legacy Student '||n),false,now()
 from generate_series(1,10) n;
 insert into auth.users(id,email,raw_user_meta_data,is_anonymous,email_confirmed_at) values
  ('20000000-0000-4000-8000-000000000001','super@hapn.test','{"full_name":"Super Admin"}',false,now()),
