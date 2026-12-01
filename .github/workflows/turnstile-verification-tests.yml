@@ -2,7 +2,7 @@ name: Turnstile verification behavior tests
 
 on:
   pull_request:
-    branches: ["main", "test/inbox-rpc-error-contract"]
+    branches: ["main", "test/inbox-rpc-error-contract", "test/inbox-rpc-postgres-runtime"]
     paths:
       - "supabase/functions/_shared/turnstile-verification.ts"
       - "supabase/functions/_shared/turnstile-verification_test.ts"
