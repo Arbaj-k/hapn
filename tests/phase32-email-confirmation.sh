@@ -29,16 +29,31 @@ echo "Mailpit Text type: $(jq -r '.Text|type' <<<"$message"), HTML type: $(jq -r
 echo "Mailpit subject: $(jq -r '.Subject' <<<"$message")"
 echo "Mailpit text (long credential-like strings redacted):"
 jq -r '.Text // ""' <<<"$message" | sed -E 's/[A-Za-z0-9_-]{24,}/[REDACTED]/g' | head -c 2500
-links="$(jq -r '..|strings|select(test("token(_hash)?="))' <<<"$message" | head -n1)"
-if [[ -z "$links" ]]; then
-  echo "Captured email link diagnostics (tokens redacted):"
-  jq -r '..|strings|select(test("http"))' <<<"$message" | python3 -c 'import sys,html,urllib.parse; [print((lambda u: (u.scheme,u.netloc,u.path,sorted(urllib.parse.parse_qs(u.query).keys())))(urllib.parse.urlparse(html.unescape(s.strip())))) for s in sys.stdin if s.strip()]'
-  echo "Captured confirmation email did not contain a recognized verification token URL." >&2
-  exit 1
-fi
-token_hash="$(python3 -c 'import sys,urllib.parse; u=urllib.parse.urlparse(sys.argv[1]); q=urllib.parse.parse_qs(u.query); print(q.get("token_hash",[""])[0])' "$links")"
-otp="$(python3 -c 'import sys,urllib.parse; u=urllib.parse.urlparse(sys.argv[1]); q=urllib.parse.parse_qs(u.query); print(q.get("token",[""])[0])' "$links")"
-type="$(python3 -c 'import sys,urllib.parse; u=urllib.parse.urlparse(sys.argv[1]); print(urllib.parse.parse_qs(u.query).get("type",["signup"])[0])' "$links")"
+links="$(python3 - "$message" <<'PY'
+import html, json, re, sys, urllib.parse
+message=json.loads(sys.argv[1])
+parts=[]
+for key in ("Text","HTML","text","html","Body","body"):
+    value=message.get(key)
+    if isinstance(value,str): parts.append(value)
+    elif isinstance(value,dict): parts.extend(str(v) for v in value.values() if isinstance(v,str))
+if not parts:
+    parts=[json.dumps(message)]
+for part in parts:
+    decoded=html.unescape(part).replace("\\u003d","=").replace("\\u0026","&")
+    for candidate in re.findall(r'https?://[^\\s<>"\\']+', decoded):
+        candidate=candidate.rstrip(").,;")
+        parsed=urllib.parse.urlparse(candidate)
+        query=urllib.parse.parse_qs(parsed.query)
+        if "token_hash" in query or "token" in query:
+            print(candidate)
+            raise SystemExit(0)
+PY
+)"
+[[ -n "$links" ]] || { echo "Captured confirmation email did not contain a URL with token or token_hash query parameter." >&2; exit 1; }
+token_hash="$(python3 -c 'import sys,urllib.parse; q=urllib.parse.parse_qs(urllib.parse.urlparse(sys.argv[1]).query); print(q.get("token_hash",[""])[0])' "$links")"
+otp="$(python3 -c 'import sys,urllib.parse; q=urllib.parse.parse_qs(urllib.parse.urlparse(sys.argv[1]).query); print(q.get("token",[""])[0])' "$links")"
+type="$(python3 -c 'import sys,urllib.parse; q=urllib.parse.parse_qs(urllib.parse.urlparse(sys.argv[1]).query); print(q.get("type",["signup"])[0])' "$links")"
 [[ -n "$token_hash" || -n "$otp" ]] || { echo "Confirmation URL has no supported token parameter." >&2; exit 1; }
 [[ "$type" == "signup" ]] || { echo "Unexpected confirmation link type: $type" >&2; exit 1; }
 
