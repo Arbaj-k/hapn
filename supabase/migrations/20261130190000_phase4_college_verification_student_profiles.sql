@@ -30,7 +30,8 @@ alter table public.profiles
   add column if not exists graduation_year integer,
   add column if not exists bio text,
   add column if not exists avatar_path text,
-  add column if not exists account_settings jsonb not null default '{}'::jsonb;
+  add column if not exists account_settings jsonb not null default '{}'::jsonb,
+  add column if not exists public_id uuid not null default gen_random_uuid();
 
 alter table public.profiles
   add constraint profiles_phone_length check (phone is null or char_length(phone) <= 24),
@@ -56,6 +57,9 @@ alter table public.profiles
       '^' || user_id::text || '/[0-9a-fA-F-]{36}[.](jpg|jpeg|png|webp)$'
     )
   );
+
+create unique index if not exists profiles_public_id_uidx
+  on public.profiles (public_id);
 
 create index if not exists profiles_college_verified_idx
   on public.profiles (college_id, college_email_verified)
@@ -777,7 +781,7 @@ create or replace view public.public_profiles
 with (security_barrier = true)
 as
 select
-  p.user_id as id,
+  p.public_id as id,
   p.full_name,
   p.avatar_path as avatar_url,
   p.college_id,
@@ -789,6 +793,96 @@ where p.is_active=true and p.role='student';
 
 revoke all on public.public_profiles from public;
 grant select on public.public_profiles to anon, authenticated;
+
+-- Campus Board posts carry a public, opaque profile reference. The Auth UUID is
+-- never exposed through the public profile view or public post preview RPC.
+alter table public.campus_posts
+  add column if not exists public_profile_id uuid;
+
+do $public_profile_fk$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid='public.campus_posts'::regclass
+      and conname='campus_posts_public_profile_id_fkey'
+  ) then
+    alter table public.campus_posts
+      add constraint campus_posts_public_profile_id_fkey
+      foreign key (public_profile_id) references public.profiles(public_id)
+      on delete set null;
+  end if;
+end
+$public_profile_fk$;
+
+create index if not exists campus_posts_public_profile_id_idx
+  on public.campus_posts(public_profile_id);
+
+update public.campus_posts cp
+set public_profile_id=p.public_id
+from public.profiles p
+where p.user_id=cp.user_id
+  and cp.public_profile_id is distinct from p.public_id;
+
+create or replace function public.sync_campus_post_public_profile_id()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+begin
+  select p.public_id into new.public_profile_id
+  from public.profiles p
+  where p.user_id=new.user_id
+    and p.role='student'
+    and p.is_active=true;
+  return new;
+end
+$function$;
+
+revoke all on function public.sync_campus_post_public_profile_id() from public, anon, authenticated;
+drop trigger if exists campus_posts_sync_public_profile_id on public.campus_posts;
+create trigger campus_posts_sync_public_profile_id
+before insert or update of user_id on public.campus_posts
+for each row execute function public.sync_campus_post_public_profile_id();
+
+drop function if exists public.get_public_campus_board_posts(uuid);
+create function public.get_public_campus_board_posts(p_college_id uuid)
+returns table (
+  id uuid,
+  display_name text,
+  academic_year text,
+  post_type text,
+  custom_type text,
+  body text,
+  image_url text,
+  status text,
+  expires_at timestamptz,
+  created_at timestamptz,
+  college_name text,
+  public_profile_id uuid
+)
+language sql
+stable
+security definer
+set search_path = ''
+as $function$
+  select p.id, p.display_name, p.academic_year, p.post_type, p.custom_type,
+         p.body, p.image_url, p.status, p.expires_at, p.created_at, c.name,
+         p.public_profile_id
+  from public.campus_posts p
+  join public.colleges c on c.id=p.college_id and c.is_active=true
+  where p.college_id=p_college_id
+    and p.visibility='all'
+    and p.status='active'
+    and (p.expires_at is null or p.expires_at>pg_catalog.now())
+    and not exists (
+      select 1 from public.campus_post_reports r where r.post_id=p.id
+    )
+  order by p.created_at desc
+  limit 100;
+$function$;
+revoke all on function public.get_public_campus_board_posts(uuid) from public, authenticated;
+grant execute on function public.get_public_campus_board_posts(uuid) to anon;
 
 -- Public avatars contain no profile PII. Uploads are private to the owner folder.
 insert into storage.buckets (id,name,public,file_size_limit,allowed_mime_types)
