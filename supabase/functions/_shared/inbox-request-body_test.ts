@@ -291,3 +291,17 @@ Deno.test("rejects malformed UTF-8 request bodies without exposing decoder error
     error: "Invalid request body.",
   });
 });
+
+
+Deno.test("rejects non-integer and unsafe body buffer limits without acquiring the stream", async () => {
+  const invalidLimits = [NaN, Infinity, -Infinity, 1.5, Number.MAX_SAFE_INTEGER + 1];
+  for (const limit of invalidLimits) {
+    const stream = streamOf(new TextEncoder().encode('{"ok":true}'));
+    assertEquals(await readInboxJsonBody(stream, limit), {
+      ok: false,
+      status: 400,
+      error: "Invalid request body.",
+    });
+    assertEquals(stream.locked, false);
+  }
+});
