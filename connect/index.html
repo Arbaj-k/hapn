@@ -79,8 +79,15 @@ async function completeGoogleLogin(){
   await sb.auth.signOut();throw new Error('Please verify your Hapn account email first.');
  }
  const {data:profile,error:profileError}=await sb.from('profiles').select('role,is_active,college_id,college_email_verified').eq('user_id',session.user.id).maybeSingle();
- if(profileError||!profile||profile.role!=='student'||!profile.is_active){
-  throw new Error('Your Hapn student profile is unavailable. Please sign in again or contact support.');
+ if(profileError){
+  console.warn('[connect] student profile lookup failed:',profileError.code||'unknown');
+  throw new Error('We could not load your student profile right now. Please refresh once. Your sign-in has not been removed.');
+ }
+ if(!profile){
+  throw new Error('Your student profile setup is still pending. Open My Profile to retry setup, or contact Hapn support if this continues.');
+ }
+ if(profile.role!=='student'||!profile.is_active){
+  throw new Error('This Hapn account is not an active student account. Please contact Hapn support.');
  }
  if(!profile.college_email_verified||!profile.college_id){
   location.replace('/profile/?next='+encodeURIComponent(nextPath));
