@@ -1,0 +1,36 @@
+name: Phase 39 Disposable Backup Restore and Rollback Drill
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "tests/phase39-backup-restore-drill.sh"
+      - ".github/workflows/phase39-backup-restore-drill.yml"
+  workflow_dispatch:
+
+jobs:
+  restore-drill:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_USER: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run backup, clean restore and transaction rollback assertions
+        run: bash tests/phase39-backup-restore-drill.sh
