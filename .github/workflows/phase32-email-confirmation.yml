@@ -36,6 +36,17 @@ jobs:
           cp tests/supabase-local-auth/config.toml /tmp/hapn-phase32/supabase/config.toml
           sed -i 's/enable_confirmations = false/enable_confirmations = true/' /tmp/hapn-phase32/supabase/config.toml
           sed -i 's/hapn-phase30-auth-api/hapn-phase32-email-confirmation/' /tmp/hapn-phase32/supabase/config.toml
+          cat >> /tmp/hapn-phase32/supabase/config.toml <<'TOML'
+
+          [auth.email.smtp]
+          enabled = true
+          host = "supabase_inbucket"
+          port = 54325
+          user = "fake_mail_user"
+          pass = "fake_mail_password"
+          admin_email = "admin@example.com"
+          sender_name = "Hapn Local Test"
+          TOML
       - name: Start local Supabase with Inbucket mail catcher
         working-directory: /tmp/hapn-phase32
         run: supabase start -x studio,imgproxy,realtime,storage-api,edge-runtime,logflare,vector,supavisor
