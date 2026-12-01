@@ -28,7 +28,7 @@ before="$(psql -X -A -t -v ON_ERROR_STOP=1 -d hapn_restore_source -c "SELECT (SE
 pg_dump --format=custom --no-owner --no-acl --file=/tmp/hapn-phase39.dump hapn_restore_source
 test -s /tmp/hapn-phase39.dump
 pg_restore --list /tmp/hapn-phase39.dump >/tmp/hapn-phase39.toc
-grep -q "TABLE DATA profiles" /tmp/hapn-phase39.toc
+grep -Eq "TABLE DATA public profiles" /tmp/hapn-phase39.toc
 psql -v ON_ERROR_STOP=1 -d postgres -c "CREATE DATABASE hapn_restore_target"
 pg_restore --exit-on-error --no-owner --no-acl --dbname=hapn_restore_target /tmp/hapn-phase39.dump
 after="$(psql -X -A -t -v ON_ERROR_STOP=1 -d hapn_restore_target -c "SELECT (SELECT count(*) FROM profiles)||':'||(SELECT count(*) FROM campus_members)||':'||(SELECT count(*) FROM admin_audit_log)||':'||(SELECT md5(string_agg(user_id::text||'|'||email||'|'||role||'|'||college_email_verified::text,',' ORDER BY user_id)) FROM profiles)")"
