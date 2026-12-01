@@ -165,4 +165,10 @@ assert.match(profile, /await loadColleges\(\);[\s\S]*await refreshProfile\(\)/, 
 assert.match(profile, /showProvisioningPending\(error\)/, 'Missing student profile must show a clear recoverable pending state');
 assert.match(profile, /Colleges could not be loaded\. Please refresh\./, 'College catalogue failures must not leave a permanent loading placeholder');
 
+
+assert.match(profile, /update\(changes\)\.eq\('user_id',user\.id\)\.select\('user_id'\)\.maybeSingle\(\)/, 'Profile save must detect an RLS-filtered zero-row update');
+assert.match(profile, /update\(\{college_id:next\}\)\.eq\('user_id',user\.id\)\.select\('user_id'\)\.maybeSingle\(\)/, 'College changes must detect an RLS-filtered zero-row update');
+assert.match(profile, /if\(updateError\|\|!updated\)\{await sb\.storage\.from\('profile-avatars'\)\.remove\(\[path\]\)/, 'Failed avatar profile updates must clean up the uploaded object');
+assert.match(profile, /No active colleges are available right now\./, 'An empty college catalogue must not appear as an endless loading state');
+
 console.log('Phase 4 college verification and student profile smoke checks passed.');
