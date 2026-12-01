@@ -56,7 +56,7 @@ const mockSupabase = `(() => {
   const rpc = async name => { if(name==='request_manual_college_verification'){manualPending=true;return ok('request-test');} if(name==='get_my_college_verification_request')return ok(manualPending?[{status:'pending',admin_note:null}]:[]); return ok([]); };
   const functions = {invoke: async (name,args) => {
     record(['invoke',name,args.body.action,args.body]);
-    if(window.__phase4InvokeMode==='expired')return {data:null,error:{message:'This verification link is invalid, expired, or already used.'}};
+    if(localStorage.getItem('phase4-invoke-mode')==='expired')return {data:null,error:{message:'This verification link is invalid, expired, or already used.'}};
     return ok({success:true,message:'Verification link sent. Check your college inbox.',return_path:'/profile/'});
   }};
   const client = {auth,from,rpc,functions,storage:{from:()=>({getPublicUrl:()=>({data:{publicUrl:'/avatar.png'}})})}};
@@ -139,11 +139,11 @@ async function run() {
     assert.equal(confirmCall[3].token,verificationToken);
 
     // Expired/replayed token errors are shown and the unusable token is cleared.
-    await page.evaluate(()=>{sessionStorage.setItem('hapn-college-verification-token','d'.repeat(64));window.__phase4InvokeMode='expired';});
+    await page.evaluate(()=>{sessionStorage.setItem('hapn-college-verification-token','d'.repeat(64));localStorage.setItem('phase4-invoke-mode','expired');});
     await page.goto(base+'/verify-college-email/');
     await page.waitForFunction(()=>document.querySelector('#account-notice')?.textContent.includes('expired'));
     assert.equal(await page.evaluate(()=>sessionStorage.getItem('hapn-college-verification-token')),null);
-    await page.evaluate(()=>{window.__phase4InvokeMode='success';});
+    await page.evaluate(()=>{localStorage.setItem('phase4-invoke-mode','success');});
 
     await page.evaluate(()=>{localStorage.removeItem('phase4-browser-session');sessionStorage.setItem('hapn-college-verification-token','b'.repeat(64));});
     await page.goto(base+'/login/?next=%2Fverify-college-email%2F');
