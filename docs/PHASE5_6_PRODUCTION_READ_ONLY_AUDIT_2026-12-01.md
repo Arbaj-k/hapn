@@ -278,3 +278,20 @@ No production writes, migration ledger changes, or deployments were performed du
 - Two-way block exclusion and advisory-lock serialization remain in place. The existing `chat_match_leave()` function is not replaced.
 - Added source-level regression assertions and a Pages workflow step to run them. These are static/source checks, not a live PostgreSQL concurrency test; actual transactional tests for simultaneous match/block operations remain a pre-deployment validation requirement.
 - PR #221 is open and unmerged. No production SQL, migration ledger, data, or deployment was changed.
+
+
+### Follow-up migration compatibility review — 1 December 2026
+
+A second source review compared the corrective follow-up against both the live `chat_match_start(text)` body and the recovered block-controls function. The first draft of PR #221 did not preserve the block migration's active-conversation join and stale matched-row cleanup. That could have returned an ended conversation or left a user stuck behind a stale matched row.
+
+PR #221 was corrected in commit `6839ff624ad74261da53d1dea0e9c65b6e1b0992` and its regression test expanded in `4f458b9f0e7de15daf090abb54a3c37f3f176be4`. The revised function now:
+- returns an existing matched row only when its conversation is still open;
+- removes stale matched rows whose conversation is ended or missing;
+- retains a waiting row and updates its nickname without consuming another attempt;
+- consumes cooldown/attempt budget only for a new queue entry;
+- enqueues a new user before selecting a partner, matching the original block-controls flow;
+- retains two-way block exclusion and advisory-lock serialization.
+
+The live `chat_match_rate_limits` schema was read-only verified: `user_id` primary key, `window_started_at`, `attempts`, `last_join_at`, and non-null `allow_immediate_next`; the follow-up references these existing columns. No production writes were made.
+
+The new source regression test is now checking active-conversation reuse, stale-row cleanup, polling behavior, queue insertion order, bidirectional blocks, and grants. It does not substitute for transactional PostgreSQL tests of concurrent match/block/leave operations. CI for the latest correction was queued at the time of this note; wait for completed checks before considering review complete.
