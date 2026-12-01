@@ -602,3 +602,24 @@ At head `735baf47c45b733d58ca6982938382c9e95cd9b9`, the commit-associated `Multi
 - Confirmed later event-submission lineage: PRs #40, #108, #131, #133 and #180.
 - Not recovered: original hosted SQL bodies for the four early event-submission names and the initial anonymous-chat/private-chat bootstrap names.
 - No production SQL, migration ledger, Auth/profile data, Edge Functions, secrets, or Cloudflare settings changed.
+## Final targeted source-search result — manual Supabase setup evidence — 1 December 2026
+
+PR #63's retained `dev/anonymous-chat-setup.md` provides direct historical documentation that the initial public chat tables, RLS, rate-limit trigger and Realtime publication, plus the random private-chat tables/RPCs and `chat_admin_read_messages` policy, were applied manually to the Hapn Supabase project. It also records live verification of the queue function privileges and the admin-read policy. The same document explicitly labels the SQL artifacts under `dev/` as development branch files and states that the original public-chat setup SQL is not present in that artifact list.
+
+This resolves an important distinction for the hosted names `create_anonymous_chat_tables`, `enable_realtime_for_anonymous_chat_messages`, `restrict_chat_policies_to_anonymous_sessions`, `add_admin_moderation_policies_for_chat`, `hapn_random_private_chat`, and related early chat entries:
+
+- **Historical application evidence:** yes — the development setup note says the structures/policies were manually applied to the correct Hapn Supabase project.
+- **Exact original hosted SQL bodies:** no — the setup note does not include those original SQL bodies. The three recovered `.sql` files remain development/manual-application drafts and are not safe replay sources.
+- **Later live effect evidence:** yes — the read-only production reconciliation documented in PR #170 observed the resulting chat tables, policies, functions, publication and subsequent hardening. This does not reconstruct the original DDL.
+
+### Event-submission bootstrap evidence
+
+The earliest recovered event-submission PR ancestry shows the admin review page and client code already querying/inserting `public.event_submissions` and uploading to the `event-posters` bucket before the later tracked security migrations. PR #40 adds only a subsequent rate-limit migration; later PRs add college association, role scoping, optional-date handling and MFA/rate-limit guards. No exact original CREATE TABLE, initial moderation-policy or poster-bucket provisioning SQL was found in the searched commit/PR ancestry. Therefore the four early hosted event-submission names remain **live-effect verified where inspected, but exact original SQL-body provenance unrecovered**.
+
+### Search boundary and final classification
+
+- Searched retained anonymous-chat development branch artifacts, PR #63/#64 and later chat security PR ancestry; reviewed `dev/anonymous-chat-setup.md` and its manual-application statements.
+- Searched event-submission PR ancestry including #40, #49, #108, #131, #133, #172 and #180, and the associated migration commits.
+- No exact original source SQL for the early hosted chat bootstrap or event-submission bootstrap names was located in those sources.
+- Do not convert manual-application notes or current catalog state into fabricated migration files. Preserve the distinction between (1) ledger row exists, (2) historical note says manually applied, (3) current live effects observed, and (4) exact SQL body recovered.
+- Remaining recovery avenue, if exact bodies are required, is a historical Supabase SQL editor export/backup or a pre-migration database snapshot. The Git repository search path has reached a defensible stopping point for these missing original bodies.
