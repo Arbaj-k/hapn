@@ -81,6 +81,9 @@ values ('11111111-1111-4111-8111-111111111111',
 \i supabase/migrations/20261126000500_route_campus_reports_to_inbox.sql
 \i supabase/migrations/20261130160000_route_campus_reports_to_post_college.sql
 
+-- The routing policy reads the owning post row as the authenticated reporter.
+grant select on public.campus_posts, public.campus_members to authenticated;
+
 do $$
 begin
   if (select college_id from public.campus_post_reports
