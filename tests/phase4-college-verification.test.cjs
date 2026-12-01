@@ -6,6 +6,9 @@ const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8')
 
 const migration = read('supabase/migrations/20261130190000_phase4_college_verification_student_profiles.sql');
 const publicIdsMigration = read('supabase/migrations/20261202100000_phase4_public_student_profile_ids.sql');
+assert.match(publicIdsMigration, /public_id uuid not null default gen_random_uuid/);
+assert.match(publicIdsMigration, /new\\.public_id is distinct from old\\.public_id/);
+assert.match(publicIdsMigration, /p\\.public_id as id/);
 const verificationFinalization = read('supabase/migrations/20261130200000_phase4_finalize_student_verification.sql');
 const verificationCancellation = read('supabase/migrations/20261130210000_phase4_verification_request_cancellation_status.sql');
 const atomicIssuance = read('supabase/migrations/20261130220000_phase4_atomic_email_verification_rate_limit.sql');
