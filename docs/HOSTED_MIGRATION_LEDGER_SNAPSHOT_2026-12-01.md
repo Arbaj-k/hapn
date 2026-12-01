@@ -285,3 +285,54 @@ Reviewed current-main SQL for Phase 6, Phase 7 staff/Clubs, Phase 8 event regist
 8. Validate the unified-chat identity migration against the resulting deployed chat schema and current client compatibility.
 
 The staging order above is a proposed dependency-aware sequence, not an authorization to apply production migrations. No production schema, data, migration ledger, Auth settings, storage policies, or Edge Functions were changed.
+
+
+## Phase 4–5 source and test-coverage preflight — 1 December 2026
+
+Inspected the Phase 4 and Phase 5 migration sources, their static tests, PostgreSQL runtime fixtures, browser smoke tests, and workflow wiring.
+
+### Phase 4 student provisioning and verification
+
+Source-level safeguards confirmed:
+- Profile role constraint is widened to include `student`; existing admin roles remain represented.
+- Backfill and Auth signup/email-confirmation triggers use `ON CONFLICT (user_id) DO NOTHING` to avoid duplicate profiles.
+- College verification is distinct from ordinary profile edits. Protected verification fields are guarded by a SECURITY DEFINER trigger with an empty search path.
+- Manual verification requests require a signed-in student profile, active college and approved domain; duplicate pending requests and repeated requests within 24 hours are rejected.
+- Email verification uses random tokens, SHA-256 hashes, service-role-only completion RPC, row/advisory locks, token consumption, college/domain revalidation, and cancellation of competing manual requests.
+- Verification request/token tables are not directly exposed to browser roles.
+- Public profile projection omits email, phone, roll number, college email and verification timestamps; public identity uses a separate immutable UUID.
+- Campus Board membership provisioning remains separate and is invoked only after the student profile/college verification checks.
+
+Coverage present:
+- Static migration/UI/Edge Function checks: `tests/phase4-college-verification.test.cjs`.
+- PostgreSQL runtime fixture: `tests/phase4-college-verification-postgres-runtime.sql`, including legacy admin schema, backfill, role boundaries, college isolation, protected fields, token ownership/consumption and college-switch reset.
+- Browser smoke: `tests/phase4-student-browser-smoke.cjs`.
+- These are wired into `.github/workflows/multi-college-smoke.yml`. PR #229's recorded multi-college workflow run #1004 and Pages run #1698 both completed successfully. This verifies repository CI for that PR, not production deployment or live hosted migration activation.
+
+### Phase 5 anonymous chat and abuse controls
+
+Source-level safeguards confirmed:
+- Block records are private to the blocker; browser access is restricted to authenticated users and own-row RLS.
+- Only anonymous Auth identities can use anonymous matchmaking/blocking in the pre-unification flow.
+- Blocking validates the other participant, serializes block/queue mutations with advisory lock `784221`, ends active private conversations, and removes affected queue rows.
+- Matchmaking uses the same advisory lock, bidirectional block exclusion, row locking/skip-locked selection, 15-second cooldown, and 8 attempts per 10-minute window; waiting polls do not consume new attempts.
+- Community post/comment/message rate limits use advisory locks and server-side timestamps; private report inserts verify the reporter is a conversation participant and the message belongs to an active conversation.
+- Unified-chat identity migration later converts the client model to authenticated Hapn identities and reworks policies/triggers accordingly. It must be validated as a forward migration, not mixed with the older anonymous-only client behavior.
+
+Coverage present:
+- Block-control static checks: `tests/phase5-chat-block-controls.test.cjs`.
+- Block-control PostgreSQL fixture: `tests/phase5-chat-block-controls-postgres-runtime.sql`.
+- Matchmaking static checks: `tests/phase5-matchmaking-rate-limits.test.cjs`.
+- Dedicated PostgreSQL 16 transactional/concurrency workflow: `.github/workflows/phase5-matchmaking-postgres.yml`, executing `phase5-matchmaking-postgres-runtime.sql` and `phase5-matchmaking-concurrency-postgres.sql`.
+- Community abuse/private-report static checks: `tests/chat-community-abuse-and-private-report-guard.test.cjs`; PostgreSQL fixture: `tests/chat-community-abuse-and-private-report-guard-postgres-runtime.sql`.
+- Unified identity static and PostgreSQL fixtures: `tests/unified-chat-auth-identity.test.cjs` and `tests/unified-chat-auth-identity-postgres-runtime.sql`.
+- Multi-college workflow wires the Phase 4/5 static and PostgreSQL fixtures, plus Edge Function typecheck and browser smoke jobs.
+
+### Remaining test/activation qualifications
+
+- Source review and the existence of tests do not mean each latest Phase 5 migration commit has a successful recorded workflow run. GitHub workflow-run lookup for the relevant Phase 5 migration commits returned no runs in this audit; do not label those commits CI-passed on that evidence.
+- The Phase 5 matchmaking PostgreSQL workflow is explicitly path-triggered and has a manual dispatch option. Verify a successful run on the exact final migration head before treating concurrency runtime validation as complete.
+- None of these test fixtures runs against the production database. Production still lacks the Phase 4/5 objects identified in the live catalog checks above.
+- Before production activation, run the complete migration chain against a disposable production restore, then run the exact PostgreSQL fixtures and browser smoke suite on the final candidate commit. Re-run the read-only production preflight immediately before any authorized activation.
+
+No source migrations, test fixtures, workflow definitions, production schema/data, migration ledger, Auth settings, or Edge Functions were changed in this pass; only this audit document is updated.
