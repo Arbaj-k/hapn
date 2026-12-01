@@ -1,5 +1,5 @@
 import { assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { classifyTurnstileResponse } from "./turnstile-verification.ts";
+import { classifyTurnstileResponse } from "./turnstile-siteverify-response.ts";
 
 Deno.test("accepts a valid Siteverify HTTP response", async () => {
   const response = new Response(JSON.stringify({
