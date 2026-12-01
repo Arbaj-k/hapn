@@ -10,7 +10,7 @@ signup="$(curl -sS -w '\n%{http_code}' -X POST "$API_URL/auth/v1/signup" \
   -d "$(jq -nc --arg e "$email" --arg p "$password" '{email:$e,password:$p,data:{full_name:"Phase 32 Confirmed Student"}}')")"
 code="$(tail -n1 <<<"$signup")"; body="$(sed '$d' <<<"$signup")"
 [[ "$code" == "200" || "$code" == "201" ]] || { echo "Signup failed: HTTP $code $body" >&2; exit 1; }
-uid="$(jq -r '.user.id // empty' <<<"$body")"
+uid="$(jq -r '.user.id // .id // empty' <<<"$body")"
 [[ -n "$uid" ]] || { echo "Signup response omitted user id: $body" >&2; exit 1; }
 [[ "$(jq -r '.session // empty' <<<"$body")" == "" ]] || { echo "Confirmation-enabled signup unexpectedly returned an authenticated session." >&2; exit 1; }
 
