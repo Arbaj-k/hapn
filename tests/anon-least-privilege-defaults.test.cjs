@@ -15,7 +15,7 @@ assert.match(migration, /alter default privileges for role postgres in schema pu
 assert.match(migration, /alter default privileges for role supabase_admin in schema public[\s\S]*revoke all on tables from anon/i);
 assert.match(migration, /alter default privileges for role postgres in schema public[\s\S]*revoke all on sequences from anon/i);
 assert.match(migration, /alter default privileges for role supabase_admin in schema public[\s\S]*revoke all on sequences from anon/i);
-assert.match(migration, /alter default privileges for role postgres in schema public[\s\S]*revoke execute on functions from anon, authenticated/i);
-assert.match(migration, /alter default privileges for role supabase_admin in schema public[\s\S]*revoke execute on functions from anon, authenticated/i);
+assert.match(migration, /alter default privileges for role postgres in schema public[\s\S]*revoke execute on functions from public, anon, authenticated/i);
+assert.match(migration, /alter default privileges for role supabase_admin in schema public[\s\S]*revoke execute on functions from public, anon, authenticated/i);
 
 console.log('Anonymous least-privilege migration checks passed.');
