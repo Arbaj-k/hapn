@@ -1,0 +1,40 @@
+name: Phase 34 Student Profile and College Verification Browser E2E
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "profile/**"
+      - "verify-college-email/**"
+      - "js/student-profile.js"
+      - "js/verify-college-email.js"
+      - "js/student-auth.js"
+      - "tests/phase4-student-browser-smoke.cjs"
+      - ".github/workflows/phase34-student-verification-browser.yml"
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "profile/**"
+      - "verify-college-email/**"
+      - "js/student-profile.js"
+      - "js/verify-college-email.js"
+      - "js/student-auth.js"
+      - "tests/phase4-student-browser-smoke.cjs"
+      - ".github/workflows/phase34-student-verification-browser.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  student-verification-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install Playwright Chromium
+        run: |
+          npm install --no-save playwright@1.57.0
+          npx playwright install --with-deps chromium
+      - name: Run student account and college verification browser journey
+        run: node tests/phase4-student-browser-smoke.cjs
