@@ -34,10 +34,12 @@ alter default privileges for role postgres in schema public
 alter default privileges for role supabase_admin in schema public
   revoke all on sequences from anon;
 
--- Internal functions must opt in to browser execution explicitly.
+-- PostgreSQL grants EXECUTE on new functions to PUBLIC by default.
+-- Revoke that default as well as role-specific browser access; browser-facing
+-- RPCs must opt in with explicit grants in their owning migration.
 alter default privileges for role postgres in schema public
-  revoke execute on functions from anon, authenticated;
+  revoke execute on functions from public, anon, authenticated;
 alter default privileges for role supabase_admin in schema public
-  revoke execute on functions from anon, authenticated;
+  revoke execute on functions from public, anon, authenticated;
 
 commit;
