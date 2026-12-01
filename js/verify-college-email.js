@@ -23,7 +23,15 @@ try{
  const returnPath=result.return_path==='/profile/'||result.return_path==='/connect/board/'?result.return_path:'/profile/?college_verified=1';
  setTimeout(()=>location.replace(returnPath),1200);
 }catch(error){
- const message=error.message||'This verification link is invalid, expired, or already used. Request a new link from your profile.';
+ let message=error.message||'This verification link is invalid, expired, or already used. Request a new link from your profile.';
+ // Supabase FunctionsHttpError exposes the Edge Function JSON response on context.
+ // Surface the actionable server message instead of the generic non-2xx wrapper.
+ try{
+  if(error?.context&&typeof error.context.json==='function'){
+   const payload=await error.context.json();
+   if(typeof payload?.error==='string'&&payload.error.trim())message=payload.error;
+  }
+ }catch(_){}
  if(/invalid|expired|already used|not found/i.test(message))sessionStorage.removeItem(TOKEN_KEY);
  show(message,'error');
 }
