@@ -60,6 +60,22 @@ values ('22222222-2222-4222-8222-222222222222','BravoUser','matched',
         'bbbbbbbb-0000-4000-8000-000000000001',
         '44444444-4444-4444-8444-444444444444');
 
+-- Reproduce the legacy audit schema from the earlier migration: deleting an actor
+-- would attempt ON DELETE SET NULL, which the append-only trigger rejects.
+do $legacy_audit_fk$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.chat_moderation_audit'::regclass
+      and conname = 'chat_moderation_audit_actor_id_fkey'
+  ) then
+    alter table public.chat_moderation_audit
+      add constraint chat_moderation_audit_actor_id_fkey
+      foreign key (actor_id) references auth.users(id) on delete set null;
+  end if;
+end
+$legacy_audit_fk$;
+
 \i supabase/migrations/20261130245000_phase5_chat_report_retention_and_privilege_hardening.sql
 
 -- Browser roles can still send/read according to RLS, but cannot rewrite or
