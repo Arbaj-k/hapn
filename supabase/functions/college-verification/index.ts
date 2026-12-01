@@ -148,7 +148,7 @@ Deno.serve(async (req: Request) => {
       const domain = collegeEmail.split("@").pop() || "";
       const [{ data: college, error: collegeError }, { data: mapping, error: mappingError }] = await Promise.all([
         service.from("colleges").select("id,name,is_active").eq("id", collegeId).maybeSingle(),
-        service.from("college_email_domains").select("id").eq("college_id", collegeId).eq("domain", domain).eq("is_active", true).maybeSingle(),
+        service.from("college_email_domains").select("college_id").eq("college_id", collegeId).eq("domain", domain).eq("is_active", true).maybeSingle(),
       ]);
       if (collegeError || !college || !college.is_active) {
         return json({ error: "This college is not currently active on Hapn." }, 404, origin);
