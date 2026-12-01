@@ -4,6 +4,7 @@ import { readInboxJsonBody } from "../_shared/inbox-request-body.ts";
 import { resolveInboxUserId } from "../_shared/inbox-auth.ts";
 import { runInboxSecurityPipeline } from "../_shared/inbox-security-pipeline.ts";
 import { parseInboxPayload } from "../_shared/inbox-payload.ts";
+import { classifyInboxRpcFailure } from "../_shared/inbox-rpc-error.ts";
 
 const ALLOWED_ORIGINS = new Set(["https://hapn.info", "https://www.hapn.info"]);
 const SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
@@ -101,9 +102,8 @@ Deno.serve(async (req: Request) => {
     const { data, error } = pipeline;
 
     if (error) {
-      const safeMessage = /Too many messages|Enter a |Message must|Choose an active college|could not be identified|could not be found|does not match|Invalid message type/i.test(error.message)
-        ? error.message : "Could not submit your message. Please check your details and try again.";
-      return json({ error: safeMessage }, 400);
+      const failure = classifyInboxRpcFailure(error);
+      return json({ error: failure.message }, failure.status);
     }
     return json({ success: true, id: data });
   } catch (error) {
