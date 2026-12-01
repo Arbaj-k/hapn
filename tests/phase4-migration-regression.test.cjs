@@ -16,7 +16,8 @@ const ordered = Object.keys(files).map(key => files[key]);
 // Migration order and transactional safety.
 assert.deepEqual(ordered, [...ordered].sort(), 'Phase 4 migrations must remain in timestamp order');
 for (const [key, source] of Object.entries(sql)) {
-  assert.match(source.trimStart(), /^(?:--[^\\n]*\\n\\s*)*begin\\s*;/i, key + ' must start a transaction after its header');
+  const executableStart = source.replace(/^\\s*--.*$/gm, '').trimStart();
+  assert.match(executableStart, /^begin\\s*;/i, key + ' must start a transaction after its header');
   assert.match(source.trimEnd(), /commit;\s*$/i, key + ' must commit its transaction');
   assert.doesNotMatch(source, /\b(drop\s+table|truncate\s+table|delete\s+from\s+auth\.users)\b/i,
     key + ' must not destructively remove account data or tables');
