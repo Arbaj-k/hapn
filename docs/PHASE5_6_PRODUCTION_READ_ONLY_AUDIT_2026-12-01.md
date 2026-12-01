@@ -830,3 +830,50 @@ The hosted ledger was re-read from Supabase and the following current production
 - Event submission rate limit and MFA/live-session review guards: **not in production; explicit missing functions/triggers confirmed**.
 
 No production SQL, data, policies, constraints, Edge Functions, secrets, or migration-history rows were changed.
+
+
+## Final unmatched migration and legacy-collision pass — 1 December 2026
+
+### Ledger reconciliation totals
+
+A fresh Supabase migration-history read returned 69 rows and 68 distinct names. The current-main comparison recorded earlier remains:
+- 27 hosted rows with a normalized-basename candidate (26 distinct candidate names because `remove_fest_activity_limit` occurs twice).
+- 42 hosted rows without a same-name migration file in current `main`.
+- 61 current-main migration files without a same-name hosted row.
+- Only one exact version-plus-filename match in the prior row-level comparison.
+- The two hosted `remove_fest_activity_limit` versions remain unresolved as separate historical executions; one Git source blob was recovered, but it does not identify the body for each hosted row.
+
+These are inventory counts, not a list of migrations safe to replay. A candidate name, matching effect, or later replacement does not establish byte-identical SQL.
+
+### Push delivery and FCM token migration effects
+
+Fresh production catalog checks confirmed:
+- `fcm_device_tokens` exists with RLS enabled, unique FCM token, Auth-user FK with cascade, and a user index. No browser policies or anon/authenticated table grants were found; table privileges are limited to postgres and service_role.
+- `campus_push_deliveries` exists with RLS enabled, post primary key, college and post FKs, nonnegative recipient count, pending/sent status check, and college-created index. No browser policies or anon/authenticated table grants were found; table privileges are limited to postgres and service_role.
+- This corroborates the hosted `create_fcm_device_tokens` and `restrict_push_delivery_tables_to_service_role` security effects. It does not prove exact original hosted SQL bodies.
+
+### Event, fest and archive legacy behavior
+
+- Live `events` RLS has public read for published events, College Admin operations scoped to `current_college_id()`, and Super Admin policies.
+- Live `fests` RLS has public read for published fests, College Admin operations scoped to their college, and Super Admin management.
+- `event_archive` still exists with RLS enabled and a Super Admin-only management policy. The current archive-removal behavior is a UI/feature removal; 30 historical archive rows remain. No historical records were deleted.
+- These live catalog effects corroborate the multi-college, fest permission, event visibility and archive-disable lineage. They do not recover every hosted SQL body independently.
+
+### Remaining source-recovery boundary
+
+The repository/PR/commit history review and fresh live-effect checks do not recover exact SQL bodies for these older hosted entries:
+- Four early event-submission bootstrap/hardening entries: `event_submissions_moderation`, `event_submission_poster_uploads`, `harden_event_submission_validation`, `harden_event_submission_rules_v2`.
+- Later event repair entries: `fix_public_event_poster_upload_filename_policy`, `fix_event_submission_email_validation_constraint`.
+- Campus Board repair/storage entries: `fix_ensure_campus_member_user_id_ambiguity`, `campus_board_post_image_storage`, `campus_connect_security_fixes`, `correct_campus_rpc_nullif_coalesce_calls`, `fix_campus_member_profile_trim_function`, `safe_public_campus_board_feed`, `restrict_public_campus_posts_to_public_visibility`.
+- Early anonymous/private-chat bootstrap entries: `create_anonymous_chat_tables`, `enable_realtime_for_anonymous_chat_messages`, `restrict_chat_policies_to_anonymous_sessions`, `add_admin_moderation_policies_for_chat`, `chat_admin_read_messages_policy`, `hapn_random_private_chat`, and related early chat setup rows.
+- The standalone report-routing completion entry `complete_hapn_central_report_routing`; its live trigger/function effect is verified, but its standalone original body is not present in current migrations.
+- The duplicate `remove_fest_activity_limit` row's independent second body.
+
+Some later migrations supersede or harden these effects. Do not recreate old versions from live definitions or replay old SQL. Exact recovery now requires an external historical artifact not exposed by the repository or hosted ledger: original SQL Editor exports, migration backups, CI artifacts, or a database snapshot containing migration source. If those artifacts are unavailable, retain the explicit unrecovered classification.
+
+### Safe execution decision
+
+- No `migration repair`, `db push`, manual replay, `apply_migration`, or ledger-row deletion is authorized by this reconciliation.
+- No schema change should be applied solely to make the local migration directory resemble the hosted ledger.
+- Phase 3/4/5 activation remains dependency-gated as already recorded: Phase 3 AAL2/live-session foundation and verified admin enrollment precede dependent admin guards; Phase 4 student profile migration chain requires a staging dry run and production re-preflight; Phase 5 block controls require the Phase 4 identity prerequisites.
+- No production SQL, data, policy, bucket, Edge Function, secret, or migration-ledger state was changed during this pass.
