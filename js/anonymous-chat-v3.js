@@ -3,14 +3,15 @@
 const cfg=window.CE_CONFIG;
 if(!cfg||!cfg.SUPABASE_URL||!cfg.SUPABASE_ANON_KEY){const n=document.getElementById("connectionNotice");if(n)n.textContent="Chat configuration did not load. Check js/config.js.";throw new Error("Hapn chat config missing");}
 if(!window.supabase||typeof window.supabase.createClient!=="function"){const n=document.getElementById("connectionNotice");if(n)n.textContent="Chat library failed to load. Check your connection and reload.";throw new Error("Supabase JS library missing");}
-const supabase=window.supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY,{auth:{storageKey:'hapn-chat-preview-auth-v1',persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
+const legacyChatClient=window.supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY,{auth:{storageKey:'hapn-chat-preview-auth-v1',persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
+let supabase=window.sb||null;
 let currentUser=null, nickname="", currentRoom="campus", channel=null, sending=false, privateConversation=null, matchTimer=null, privateEndTimer=null, matching=false, isSearching=false, typingTimer=null, typingHideTimer=null, replyTo=null;
 const blockedUsers=new Set();
 const roomIds={group:"group",help:"help"};
 // Cache room controls before any room-selection handler can call setRoomView.
 const communityTools=document.getElementById('communityTools'),communityList=document.getElementById('communityList'),postTitle=document.getElementById('postTitle'),postBody=document.getElementById('postBody'),publishPost=document.getElementById('publishPost'),communityFeedToolbar=document.getElementById('communityFeedToolbar'),openCreatePost=document.getElementById('openCreatePost');
 function makeNickname(){const a=["Blue","Quiet","Happy","Swift","Bright","Cosmic","Silver","Sunny","Clever","Misty"];const b=["Mango","Tiger","Comet","Panda","Fox","Falcon","Pixel","Cedar","Otter","Star"];return a[Math.floor(Math.random()*a.length)]+b[Math.floor(Math.random()*b.length)]+String(Math.floor(10+Math.random()*90));}
-nickname=localStorage.getItem('hapn_chat_nickname')||makeNickname();localStorage.setItem('hapn_chat_nickname',nickname);
+nickname='';
 const rooms={
  campus:{title:'Campus Lounge',description:'Random private one-to-one chat',icon:'🏫',messages:[['BlueMango','Anyone going to the next campus fest?'],['You','I’m thinking about it! What time does it start?']]},
  group:{title:'Group Chat',description:'Everyone in one shared room',icon:'👥',messages:[['QuietComet','Welcome to the group chat 👋'],['BlueMango','Keep it friendly and include everyone.']]},
@@ -27,7 +28,7 @@ const roomPageBack=document.getElementById('roomPageBack');if(roomPageBack)roomP
 document.getElementById('backToRooms').addEventListener('click',()=>{window.location.href='/chat/';document.getElementById('chatLayout').hidden=true;document.getElementById('connectionNotice').hidden=true;document.querySelector('.room-grid').hidden=false;document.querySelector('.section-heading').hidden=false;window.scrollTo({top:0,behavior:'smooth'});});
 
 
-document.getElementById('safetyInfo').addEventListener('click',()=>alert('Your nickname is generated automatically. Your student account and profile are not linked to this anonymous chat identity. Never share personal details. Report or block users who behave badly.'));
+document.getElementById('safetyInfo').addEventListener('click',()=>alert('Your chat nickname is assigned by Hapn and stays separate from your public display name. Your account is used only for secure access, moderation and blocking. Never share personal details. Report or block users who behave badly.'));
 const manageBlocks=document.getElementById('manageBlocks');
 const blockedUsersDialog=document.getElementById('blockedUsersDialog');
 const blockedUsersList=document.getElementById('blockedUsersList');
@@ -197,6 +198,37 @@ async function maybeEchoReply(studentMessage){
  }catch(err){console.error('Echo reply failed',err);}
 }
 form.addEventListener('submit',async e=>{e.preventDefault();if(currentRoom==='help')return;if(!currentUser||sending)return;const body=input.value.trim();if(!body)return;if(!checkSafeText(body))return;sending=true;sendButton.disabled=true;let error;if(currentRoom==='campus'){if(!privateConversation){showNotice('Start Chatting and wait for a match first.');sending=false;sendButton.disabled=false;return;}({error}=await supabase.from('chat_private_messages').insert({conversation_id:privateConversation,sender_id:currentUser.id,nickname,body}));}else{({error}=await supabase.from('chat_messages').insert({room_id:roomIds[currentRoom],user_id:currentUser.id,nickname,body,...(currentRoom==='group'&&replyTo?{reply_to_id:replyTo.id,reply_to_nickname:replyTo.nickname,reply_to_body:replyTo.body}:{})}));}sending=false;sendButton.disabled=false;if(error){showNotice(error.code==='23514'?'Message was rejected by chat safety rules.':(error.message&&error.message.toLowerCase().includes('rate')?'Please slow down before sending another message.':'Message not sent. Please wait a moment and try again.'));return;}input.value='';if(currentRoom==='group'){clearReplyTarget();if(nickname!=='Echo')void maybeEchoReply(body);}});
-(async()=>{try{const {data,error}=await supabase.auth.getSession();if(error)throw error;const existing=data.session;if(existing&&existing.user&&existing.user.is_anonymous===true){currentUser=existing.user;}else{if(existing)await supabase.auth.signOut();const sign=await supabase.auth.signInAnonymously();if(sign.error)throw sign.error;currentUser=sign.data.user;if(!currentUser||currentUser.is_anonymous!==true)throw new Error('Anonymous session was not created');}await loadBlockedUsers();input.disabled=false;sendButton.disabled=false;input.placeholder='Write a message…';status.textContent='Connecting…';setRoomView();if(currentRoom==='campus'){randomUi();const box=document.getElementById('messages');box.replaceChildren();const n=document.createElement('div');n.className='sample-note';n.textContent='Campus Lounge is private. Press Start Chatting to be matched.';box.append(n);status.textContent='Ready for private matching';}else if(currentRoom==='help'){await loadCommunity();}else{await joinRoom();}randomUi();status.textContent=currentRoom==='campus'?'Ready to match':(currentRoom==='help'?'Community ready':'Connected');}catch(e){console.error('[Hapn Chat] initialization failed:',e);status.textContent='Offline';showNotice('Chat could not connect: '+(e?.message||'unknown error')+'. Check Supabase Anonymous Sign-Ins and js/config.js, then reload.');input.disabled=true;sendButton.disabled=true;startRandomButton.disabled=false;}})();
+(async()=>{try{
+ if(!window.sb||!window.sb.auth)throw new Error('Hapn account service is unavailable.');
+ const primary=await window.sb.auth.getSession();
+ if(primary.error)throw primary.error;
+ if(primary.data&&primary.data.session&&primary.data.session.user){
+  supabase=window.sb;
+  currentUser=primary.data.session.user;
+ }else{
+  // Compatibility only: continue an already-existing legacy anonymous session.
+  // New anonymous Auth users are never created by this page.
+  const legacy=await legacyChatClient.auth.getSession();
+  if(legacy.error)throw legacy.error;
+  if(legacy.data&&legacy.data.session&&legacy.data.session.user&&legacy.data.session.user.is_anonymous===true){
+   supabase=legacyChatClient;
+   currentUser=legacy.data.session.user;
+  }else{
+   const next=location.pathname+location.search;
+   location.replace('/login/?next='+encodeURIComponent(next));
+   return;
+  }
+ }
+ const identity=await supabase.rpc('get_or_create_chat_nickname');
+ if(identity.error)throw identity.error;
+ if(!identity.data||typeof identity.data!=='string')throw new Error('Could not load your private chat nickname.');
+ nickname=identity.data;
+ await loadBlockedUsers();
+ input.disabled=false;sendButton.disabled=false;input.placeholder='Write a message…';status.textContent='Connecting…';setRoomView();
+ if(currentRoom==='campus'){randomUi();const box=document.getElementById('messages');box.replaceChildren();const n=document.createElement('div');n.className='sample-note';n.textContent='Campus Lounge is private. Press Start Chatting to be matched.';box.append(n);status.textContent='Ready for private matching';}
+ else if(currentRoom==='help'){await loadCommunity();}
+ else{await joinRoom();}
+ randomUi();status.textContent=currentRoom==='campus'?'Ready to match':(currentRoom==='help'?'Community ready':'Connected');
+ }catch(e){console.error('[Hapn Chat] initialization failed:',e);status.textContent='Offline';showNotice('Chat could not connect: '+(e?.message||'unknown error')+'. Sign in to your Hapn account and reload.');input.disabled=true;sendButton.disabled=true;startRandomButton.disabled=false;}})();
 
 })();
