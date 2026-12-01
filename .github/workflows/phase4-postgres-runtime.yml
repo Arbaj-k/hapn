@@ -16,7 +16,7 @@ on:
       - "tests/inbox-rpc-postgres-runtime.sql"
       - "tests/inbox-rpc-postgres-concurrency.sh"
   pull_request:
-    branches: ["main"]
+    branches: ["main", "test/inbox-rpc-error-contract"]
     paths:
       - "supabase/migrations/20261130190000_phase4_college_verification_student_profiles.sql"
       - "supabase/migrations/20261130200000_phase4_finalize_student_verification.sql"
@@ -25,6 +25,9 @@ on:
       - "supabase/migrations/20261201180000_phase4_public_student_profile_ids.sql"
       - "tests/phase4-postgres-runtime.sql"
       - ".github/workflows/phase4-postgres-runtime.yml"
+      - "supabase/migrations/20261130180000_inbox_turnstile_server_verification.sql"
+      - "tests/inbox-rpc-postgres-runtime.sql"
+      - "tests/inbox-rpc-postgres-concurrency.sh"
   workflow_dispatch:
 
 permissions:
