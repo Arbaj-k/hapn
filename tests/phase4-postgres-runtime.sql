@@ -212,6 +212,8 @@ end $$;
 update public.admin_invitations set expires_at=now()-interval '1 second' where email='invited@hapn.test';
 update auth.users set email_confirmed_at=now()+interval '1 second'
 where id='20000000-0000-4000-8000-000000000004';
+update auth.users set email_confirmed_at=now()+interval '1 second'
+where id='20000000-0000-4000-8000-000000000004';
 do $$ begin
   if not exists(select 1 from public.profiles where user_id='20000000-0000-4000-8000-000000000004' and role='student') then
     raise exception 'expired invitation account was not safely provisioned on confirmation';
