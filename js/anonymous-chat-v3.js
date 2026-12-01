@@ -10,7 +10,6 @@ const blockedUsers=new Set();
 const roomIds={group:"group",help:"help"};
 // Cache room controls before any room-selection handler can call setRoomView.
 const communityTools=document.getElementById('communityTools'),communityList=document.getElementById('communityList'),postTitle=document.getElementById('postTitle'),postBody=document.getElementById('postBody'),publishPost=document.getElementById('publishPost'),communityFeedToolbar=document.getElementById('communityFeedToolbar'),openCreatePost=document.getElementById('openCreatePost');
-function makeNickname(){const a=["Blue","Quiet","Happy","Swift","Bright","Cosmic","Silver","Sunny","Clever","Misty"];const b=["Mango","Tiger","Comet","Panda","Fox","Falcon","Pixel","Cedar","Otter","Star"];return a[Math.floor(Math.random()*a.length)]+b[Math.floor(Math.random()*b.length)]+String(Math.floor(10+Math.random()*90));}
 nickname='';
 const rooms={
  campus:{title:'Campus Lounge',description:'Random private one-to-one chat',icon:'🏫',messages:[['BlueMango','Anyone going to the next campus fest?'],['You','I’m thinking about it! What time does it start?']]},
