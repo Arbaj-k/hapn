@@ -19,7 +19,7 @@ No package installation or external test dependency was added.
 
 The new Node suite is a source-level regression guard. It checks that security-critical SQL patterns and contracts remain present in the committed migration source. It is not a PostgreSQL execution test and cannot prove that the migrations apply cleanly against a complete Supabase schema, that trigger ordering is valid at runtime, or that concurrent Auth events behave correctly.
 
-The GitHub Actions workflow is committed. Its successful execution must be confirmed from the run result before marking CI green.
+The GitHub Actions workflow completed successfully on 2026-12-01. Run: [Phase 4 migration regression #46682694398](https://github.com/Arbaj-k/hapn/actions/runs/46682694398), commit: `9d459fc5e5d823f778481f4b501f9f89949e4c48`. The Phase 4 source regression, public student profile privacy/linking, and college-selector regression steps all passed.
 
 ## Required disposable PostgreSQL / Supabase staging sequence
 
@@ -54,4 +54,4 @@ The GitHub Actions workflow is committed. Its successful execution must be confi
 
 ## Phase 27 decision
 
-**Regression source checks and CI wiring are committed; PostgreSQL staging execution and production activation remain blocked.** Do not apply these migrations to production until the Phase 25 provenance issue is resolved and the complete chain passes isolated PostgreSQL/Supabase staging, including backfill, RLS, concurrency, and rollback checks.
+**Regression source checks and CI are green; PostgreSQL/Supabase staging execution and production activation remain blocked.** Do not apply these migrations to production until the Phase 25 provenance issue is resolved and the complete chain passes isolated PostgreSQL/Supabase staging, including backfill, RLS, concurrency, and rollback checks.
