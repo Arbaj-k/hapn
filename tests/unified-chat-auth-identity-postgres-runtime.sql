@@ -206,9 +206,83 @@ $server_nickname$;
 
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000005","is_anonymous":true}',false);
 do $legacy_identity$
+declare assigned_name text;
 begin
- if public.get_or_create_chat_nickname()<>'QuietPanda77' then
-  raise exception 'Legacy anonymous nickname was not preserved';
+ assigned_name:=public.get_or_create_chat_nickname();
+ if assigned_name !~ '^[A-Z][a-z]{2,10}[A-Z][a-z]{2,10}[0-9]{2}
+
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","is_anonymous":false}',false);
+select * from public.chat_match_start('ClientSpoof123');
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000002","is_anonymous":false}',false);
+select * from public.chat_match_start('AnotherSpoof123');
+do $match_nicknames$
+declare n1 text; n2 text;
+begin
+ select nickname into n1 from public.chat_match_queue where user_id='10000000-0000-4000-8000-000000000001';
+ select nickname into n2 from public.chat_match_queue where user_id='10000000-0000-4000-8000-000000000002';
+ if n1 is null or n2 is null or n1 like '%Spoof%' or n2 like '%Spoof%' then
+  raise exception 'Matchmaking accepted a client-controlled nickname';
+ end if;
+ if not exists(select 1 from public.chat_private_conversations where user_a in ('10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002') and user_b in ('10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002')) then
+  raise exception 'Normal Hapn accounts did not match';
+ end if;
+end
+$match_nicknames$;
+
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000003","is_anonymous":false}',false);
+select * from public.chat_match_start('SpoofThird');
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000004","is_anonymous":false}',false);
+insert into public.chat_user_blocks(blocker_id,blocked_id,blocked_nickname)
+values ('10000000-0000-4000-8000-000000000004','10000000-0000-4000-8000-000000000003','BlockedThree');
+select * from public.chat_match_start('SpoofFourth');
+do $blocked_pair$
+begin
+ if exists(
+  select 1 from public.chat_match_queue a join public.chat_match_queue b
+   on a.conversation_id=b.conversation_id
+  where a.user_id='10000000-0000-4000-8000-000000000003'
+    and b.user_id='10000000-0000-4000-8000-000000000004'
+    and a.conversation_id is not null
+ ) then raise exception 'Blocked accounts were matched'; end if;
+end
+$blocked_pair$;
+
+-- A participant can report a message only while their private conversation is open.
+reset role;
+set role authenticated;
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","is_anonymous":false}',false);
+insert into public.chat_private_reports(reporter_id,message_id,reason)
+values ('10000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','harassment');
+reset role;
+update public.chat_private_conversations
+set ended_at=now()
+where id='20000000-0000-4000-8000-000000000001';
+set role authenticated;
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","is_anonymous":false}',false);
+do $closed_report$
+declare denied boolean:=false;
+begin
+ begin
+  insert into public.chat_private_reports(reporter_id,message_id,reason)
+  values ('10000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','spam');
+ exception when others then denied:=true;
+ end;
+ if not denied then raise exception 'A report was accepted after the conversation ended'; end if;
+end
+$closed_report$;
+reset role;
+
+select 'Unified chat Auth identity PostgreSQL runtime passed.' as result;
+
+    or assigned_name='QuietPanda77' then
+  raise exception 'Legacy anonymous account did not receive a fresh server-owned nickname';
+ end if;
+ if not exists(
+   select 1 from public.chat_messages
+   where user_id='10000000-0000-4000-8000-000000000005'
+     and nickname='QuietPanda77' and body='legacy message'
+ ) then
+  raise exception 'Legacy chat history was altered while migrating identity';
  end if;
 end
 $legacy_identity$;
