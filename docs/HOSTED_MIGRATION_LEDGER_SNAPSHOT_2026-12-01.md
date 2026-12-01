@@ -231,3 +231,25 @@ The historical commit's email regex and phone regex are escaped differently from
 ### Production and execution status
 
 No migrations were applied. The fresh production catalog check in the preceding section still shows no event-submission triggers and no Phase 3/5 guard functions. Existing live Hapn Inbox tables/RPCs and policies are not evidence that every later hardening step is active. Keep the Turnstile replacement and later report-routing/permission guards separately gated until their live state is independently checked.
+
+
+## Event poster, event visibility, event-submission and FCM follow-up — 1 December 2026
+
+### Historical source and live-effect findings
+
+- The hosted alias `event_visibility_scope` maps to current-main `20261124000100_event_visibility_scope.sql`; hosted ledger version is `20261124131649`. The live `public.events.visibility_scope` column exists. Treat this as a strong source/effect mapping, not byte-identical proof absent the original hosted SQL export.
+- The older hosted aliases `event_submissions_moderation`, `event_submission_poster_uploads`, `harden_event_submission_validation`, and `harden_event_submission_rules_v2` remain without exact source-body mapping. Live effects are present in part: `event_submissions.poster_url`, college/status fields, scoped review policies, and the event poster storage policies. Those effects do not prove the original SQL bodies.
+- The hosted alias `restrict_push_delivery_tables_to_service_role` has a strong live-effect match for `fcm_device_tokens`: RLS enabled, no browser-role table grants/policies, and only service_role table grants observed. The exact hosted SQL source remains unverified.
+- Live `events` and `event_submissions` both have RLS enabled. Event submissions policies currently allow anon/authenticated INSERT only for pending, unreviewed submissions tied to an active college; authenticated College Admin SELECT/UPDATE are scoped to their college; Super Admin has ALL. Events policies separately scope College Admin writes to their college and public anon SELECT to published events.
+- The live event poster storage policies include public read, public submission upload restricted to the `submissions` folder and UUID image filenames/extensions, College Admin uploads/updates/deletes scoped by college folder, and Super Admin management.
+- Live `fcm_device_tokens` is RLS-enabled; `anon` and `authenticated` have no table grants returned; service_role has the expected operational grants.
+
+### Newly noted privilege hygiene item
+
+The live information_schema role-grant view reports broad table-level grants (including DELETE/UPDATE/TRUNCATE) to anon and authenticated on `event_submissions`, while RLS policies currently expose only INSERT to anon and scoped SELECT/UPDATE to authenticated. RLS blocks the disallowed row operations under the observed policy set, but these excess grants are unnecessary privilege surface. Do not revoke them ad hoc: first confirm the complete app/Edge Function access paths and canonical migration history, then include a narrowly scoped grant correction in the reconciled least-privilege migration chain.
+
+### Event submission guard remains inactive
+
+The fresh production checks still find no `limit_event_submission_rate()` function and no user-defined trigger on `event_submissions`. The Phase 3 AAL2/live-session helper functions are also absent. Therefore the newer 3/hour rate-limit trigger and MFA/live-session UPDATE/DELETE guard migrations are not production-active, notwithstanding their presence on current main. Apply only after Phase 3 dependencies, admin MFA enrollment, staging validation and migration-ledger reconciliation are complete.
+
+No production schema, data, grants, storage policies, Auth settings, or Edge Functions were changed by this follow-up.
