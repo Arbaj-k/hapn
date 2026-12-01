@@ -78,6 +78,25 @@ create table public.campus_members(
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+create table public.campus_posts(
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id),
+  college_id uuid not null references public.colleges(id),
+  display_name text,
+  academic_year text,
+  post_type text,
+  custom_type text,
+  body text,
+  image_url text,
+  status text,
+  expires_at timestamptz,
+  created_at timestamptz not null default now(),
+  visibility text not null default 'college'
+);
+create table public.campus_post_reports(
+  id uuid primary key default gen_random_uuid(),
+  post_id uuid not null references public.campus_posts(id)
+);
 create table public.campus_member_private(
   user_id uuid primary key references auth.users(id) on delete cascade,
   college_id uuid references public.colleges(id) on delete cascade,
@@ -143,6 +162,7 @@ values ('20000000-0000-4000-8000-000000000002','existing@college.edu','10000000-
 \ir ../supabase/migrations/20261130200000_phase4_finalize_student_verification.sql
 \ir ../supabase/migrations/20261130210000_phase4_verification_request_cancellation_status.sql
 \ir ../supabase/migrations/20261130220000_phase4_atomic_email_verification_rate_limit.sql
+\ir ../supabase/migrations/20261202100000_phase4_public_student_profile_ids.sql
 
 do $test$
 begin
