@@ -33,8 +33,8 @@ create unique index if not exists chat_user_identities_nickname_ci
 alter table public.chat_user_identities enable row level security;
 revoke all on table public.chat_user_identities from public, anon, authenticated;
 
--- The server, not localStorage or a request parameter, assigns each account its
--- stable anonymous display nickname. Existing chat names are reused when safe.
+-- The server, not localStorage or a request parameter, assigns each account a
+-- stable anonymous display nickname. Legacy message history is not rewritten.
 create or replace function public.get_or_create_chat_nickname()
 returns text
 language plpgsql
@@ -66,31 +66,8 @@ begin
     return v_candidate;
   end if;
 
-  -- Prefer a nickname already used by this account in the legacy chat tables.
-  select prior.nickname into v_candidate
-  from (
-    select q.nickname, q.queued_at as used_at
-    from public.chat_match_queue q where q.user_id = v_uid
-    union all
-    select m.nickname, m.created_at
-    from public.chat_messages m where m.user_id = v_uid
-    union all
-    select m.nickname, m.created_at
-    from public.chat_private_messages m where m.sender_id = v_uid
-  ) prior
-  where prior.nickname ~ '^[A-Z][a-z]{2,10}[A-Z][a-z]{2,10}[0-9]{2}
-  order by prior.used_at desc
-  limit 1;
-
-  if v_candidate is not null then
-    begin
-      insert into public.chat_user_identities(user_id, nickname)
-      values (v_uid, v_candidate)
-      on conflict (user_id) do nothing;
-    exception when unique_violation then
-      v_candidate := null;
-    end;
-  end if;
+  -- Do not trust client-controlled names stored by the legacy chat client.
+  -- A fresh server-generated nickname protects old accounts from impersonation.
 
   if v_candidate is null or not exists (
     select 1 from public.chat_user_identities i where i.user_id = v_uid
