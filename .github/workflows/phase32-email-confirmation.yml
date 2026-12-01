@@ -48,6 +48,17 @@ jobs:
       - name: Start local Supabase with Inbucket mail catcher
         working-directory: /tmp/hapn-phase32
         run: supabase start -x studio,imgproxy,realtime,storage-api,edge-runtime,logflare,vector,supavisor
+      - name: Inspect local mail service network alias for SMTP diagnostics
+        run: |
+          docker ps --format '{{.Names}} {{.Ports}}' | grep -E 'inbucket|mailpit|auth'
+          mail_container="$(docker ps -q --filter name=inbucket | head -n1)"
+          if [ -n "$mail_container" ]; then
+            docker inspect "$mail_container" --format '{{json .NetworkSettings.Networks}}'
+          fi
+          auth_container="$(docker ps -q --filter name=auth_hapn-phase32 | head -n1)"
+          if [ -n "$auth_container" ]; then
+            docker logs "$auth_container" 2>&1 | tail -n 30
+          fi
       - name: Apply disposable legacy schema and exact Phase 4 migrations
         working-directory: /tmp/hapn-phase32
         run: |
