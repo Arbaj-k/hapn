@@ -497,7 +497,7 @@ The leaked-password-protection advisor warning remains intentionally unchanged p
 
 ## 14. Fresh exact migration-ledger inventory and source-recovery pass — 1 December
 
-A new read-only Supabase list_migrations call and current-main migration-directory listing were compared directly (normalizing the full numeric prefix and .sql suffix). The hosted ledger currently returns **68 rows**, **67 distinct names**, with the duplicate `remove_fest_activity_limit` still present at versions `20261020212123` and `20261020212316`. Current main has 87 SQL migration files. Exactly 42 hosted rows have no exact current-main filename.
+A new read-only Supabase list_migrations call and current-main migration-directory listing were compared directly (normalizing the full numeric prefix and .sql suffix). The hosted ledger currently returns **69 rows**, **68 distinct names**, with the duplicate `remove_fest_activity_limit` still present at versions `20261020212123` and `20261020212316`. Current main has 87 SQL migration files. Exactly 42 hosted rows have no exact current-main filename.
 
 The 42 hosted rows are enumerated below. This is a complete filename mismatch list, not a claim that all 42 effects are absent or that their SQL bodies have been recovered:
 
@@ -556,7 +556,7 @@ The 42 hosted rows are enumerated below. This is a complete filename mismatch li
 
 ### Count reconciliation note
 
-The currently authoritative live ledger result is 68 rows, not 69. Any earlier summary saying 69 should be treated as stale; refresh the ledger again immediately before any CLI dry-run or migration activation.
+The currently authoritative live ledger result is **69 rows and 68 distinct names**. Earlier 68-row / 67-name figures were stale. The duplicate `remove_fest_activity_limit` remains; refresh the ledger again immediately before any CLI dry-run or migration activation.
 ## 15. Historical PR source-provenance recovery — additional pass
 
 An additional scan of the repository's historical PR pages recovered original SQL patch artifacts and their PR provenance for several security/schema areas. These are useful source candidates for understanding hosted effects, but most filenames and timestamps do **not** match the 42 unmatched hosted ledger rows exactly. They are not authorization to repair history or substitute a migration.
