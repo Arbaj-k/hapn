@@ -862,13 +862,18 @@ begin
       set public_avatar_path=new.avatar_path
     where user_id=new.user_id;
   end if;
+  if new.full_name is distinct from old.full_name then
+    update public.campus_posts
+      set display_name=new.full_name
+    where user_id=new.user_id;
+  end if;
   return new;
 end
 $function$;
 revoke all on function public.sync_student_avatar_to_campus_posts() from public, anon, authenticated;
 drop trigger if exists profiles_sync_campus_post_avatar on public.profiles;
-create trigger profiles_sync_campus_post_avatar
-after update of avatar_path on public.profiles
+create trigger profiles_sync_campus_post_public_identity
+after update of avatar_path,full_name on public.profiles
 for each row execute function public.sync_student_avatar_to_campus_posts();
 
 drop function if exists public.get_public_campus_board_posts(uuid);
