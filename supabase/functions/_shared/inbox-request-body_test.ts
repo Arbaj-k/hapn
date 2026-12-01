@@ -262,7 +262,11 @@ Deno.test("releases request stream reader locks after success and failure paths"
       throw new Error("private cancellation failure");
     },
   });
-  assertEquals((await readInboxJsonBody(oversizedStream, 4)).status, 413);
+  assertEquals(await readInboxJsonBody(oversizedStream, 4), {
+    ok: false,
+    status: 413,
+    error: "Request is too large.",
+  });
   assertEquals(oversizedStream.locked, false);
 
   const erroredStream = new ReadableStream<Uint8Array>({
@@ -270,6 +274,10 @@ Deno.test("releases request stream reader locks after success and failure paths"
       controller.error(new Error("private stream failure"));
     },
   });
-  assertEquals((await readInboxJsonBody(erroredStream)).status, 400);
+  assertEquals(await readInboxJsonBody(erroredStream), {
+    ok: false,
+    status: 400,
+    error: "Invalid request body.",
+  });
   assertEquals(erroredStream.locked, false);
 });
