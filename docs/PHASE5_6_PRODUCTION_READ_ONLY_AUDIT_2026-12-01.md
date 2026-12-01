@@ -700,3 +700,31 @@ The live-effect documentation in the existing reconciliation records that Realti
 **Classification:** historical manual-application evidence and live-effect corroboration recovered; exact hosted SQL bodies for `create_anonymous_chat_tables`, `enable_realtime_for_anonymous_chat_messages`, `restrict_chat_policies_to_anonymous_sessions`, `hapn_random_private_chat`, and related early chat ledger entries remain unrecovered. The `dev/` SQL drafts are not exact production sources and must not be replayed.
 
 No production SQL, migration ledger, data, policies, or functions were changed.
+
+
+## Event-submission and poster-storage provenance follow-up — 1 December 2026
+
+A targeted search of the early repository bootstrap, README instructions, tracked storage-policy changes, and later admin-security migrations recovered additional **poster-storage provenance**, but not the original hosted event-submission table/moderation SQL bodies.
+
+### Poster bucket bootstrap evidence
+
+- The repository's original `supabase/schema.sql` contains an explicit bootstrap block for `storage.buckets`: it inserts bucket `event-posters` as public, with a 5 MiB file-size limit and allowed MIME types `image/jpeg`, `image/png`, and `image/webp`. It creates public-read access and initial admin-only insert/update/delete policies on `storage.objects`.
+- The README's setup instructions explicitly say that `schema.sql` already creates the `event-posters` bucket and its policies, and tell an operator to run the schema script / inspect Storage in the dashboard. This is strong evidence that the initial bucket provisioning was part of the manual bootstrap workflow, rather than a recovered standalone hosted migration file.
+- The original bootstrap storage policy is broad at the role level: any account accepted by the original `public.is_admin()` helper can upload, replace, or delete objects in the bucket. The README confirms intended public viewing and admin-only writes; it does not prove the exact SQL body of hosted ledger entry `event_submission_poster_uploads`.
+- `20261112_multi_college_platform.sql` is a recovered tracked follow-up. It drops the original generic admin write policies and replaces them with separate Super Admin policies plus College Admin policies constrained to the first folder segment matching `public.current_college_id()::text`. This is a concrete source for the later college-folder-scoping behavior, not the initial bucket creation or original hosted migration body.
+- `20261020_admin_mfa_hardening.sql` is another recovered tracked follow-up: it replaces generic event-poster write policies with MFA-gated upload/update/delete policies using `public.is_admin_mfa()`. This is a later security layer, not evidence that the original bootstrap policies were AAL2-gated.
+- Current Phase 3 migrations add database triggers on `storage.objects` for `event-posters` to require AAL2 and a live admin session on privileged writes. Those source migrations are not production-applied, as separately recorded in the Phase 3 activation audit.
+
+### Event-submission table and moderation bootstrap
+
+- The early README/schema bootstrap recovered here documents the original `events` table and event-poster bucket; it does not recover an exact original `CREATE TABLE public.event_submissions` body or the original moderation-policy SQL.
+- The earliest event-submission admin page/client ancestry establishes that the table and bucket were already in use before later tracked migrations. PR #40 is a subsequent rate-limit change; later tracked migrations add college association/review scoping, nullable dates, and Phase 3 rate-limit/AAL2 controls. These later files cannot be substituted for the original bootstrap SQL.
+- The four early hosted rows — `event_submissions_moderation`, `event_submission_poster_uploads`, `harden_event_submission_validation`, and `harden_event_submission_rules_v2` — therefore remain **unrecovered exact SQL bodies**. The poster bucket's bootstrap source and later policy evolution are now better documented, but the exact hosted row-to-file mapping is still unproven.
+
+### Safe reconciliation outcome
+
+- Classify the initial `event-posters` bucket and generic public-read/admin-write policies as **repository bootstrap source recovered; manual-application provenance supported by README; exact hosted ledger body unproven**.
+- Classify the college-folder scoping and MFA policy changes as **tracked later source recovered**, with their own production activation status checked separately.
+- Do not replay `supabase/schema.sql` against production: it is a broad bootstrap script, not a forward-only migration, and contains policy/bucket upsert operations.
+- Do not infer that the four early hosted event-submission rows are safe to mark applied from the current bucket/schema effects alone.
+- No production SQL, storage bucket, storage object, policy, migration ledger, or event-submission data was changed during this follow-up.
