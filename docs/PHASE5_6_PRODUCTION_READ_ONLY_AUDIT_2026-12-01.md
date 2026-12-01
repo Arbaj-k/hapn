@@ -462,3 +462,16 @@ A fresh aggregate-only query joined the nine `campus_members` rows to `auth.user
 This is a clean identity-mapping starting point for a staging dry run: all nine Campus Board rows map to existing Auth users, with no duplicate UUID/email values or existing profile-role collisions detected in this aggregate. It does not yet prove that the Phase 4 migration's profile backfill is safe against every production constraint/trigger; those must be checked in staging before any production write.
 
 No migration was applied, repaired, or marked as executed. No user/profile rows were modified.
+
+## Phase 4 profile-schema compatibility review — read-only — 1 December 2026
+
+The current production profile schema was compared with the ordered Phase 4 base migration.
+
+- Production currently permits only `super_admin` and `college_admin` roles. The Phase 4 base migration explicitly replaces both role constraints to admit `student` before inserting student rows. This ordering is correct in the reviewed migration source; the present constraint is not, by itself, a blocker.
+- The current `profiles` primary key is `user_id`; its email index is non-unique, so the nine Auth-linked Campus Board rows do not encounter a profile-email uniqueness constraint from this schema.
+- `campus_members.user_id` is the primary key and references `auth.users(id)`; `college_id` references `colleges(id)` with RESTRICT. Its lower(email) unique index is present, and the aggregate check found nine distinct member emails.
+- `college_email_domains.domain` is unique and its existing domain-format check is present.
+- The only current profile trigger observed is the Phase 2 security-audit trigger for insert/update/delete. The Phase 4 migration adds its own profile guards/synchronization triggers and does not replace this audit trigger.
+- Existing `profiles` rows remain admin profiles; the Phase 4 campus-member insert uses `ON CONFLICT (user_id) DO NOTHING`, and the general Auth backfill excludes existing profile rows and pending admin invitations.
+
+This supports compatibility at the catalog/constraint level, but is not a staging migration test. Before activation, the complete ordered Phase 4 chain still needs to run on a disposable staging database with the same baseline schema and data shape. Validate the audit trigger behavior for the nine inserted student profiles, all Phase 4 constraints/triggers/RPC grants, and the existing Campus Board policies/storage dependencies. Do not apply the chain to production on the basis of this read-only review alone.
