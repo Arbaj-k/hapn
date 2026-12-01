@@ -660,3 +660,14 @@ Read-only production catalog inspection confirms the following RLS-enabled table
 ### Important boundary
 
 These findings recover historical source and verify selected live object footprints. They do **not** resolve all 42 unmatched hosted rows. No production migration write, ledger repair, or SQL replay was performed.
+
+### Follow-up production verification: storage, signup trigger and realtime
+
+Additional read-only catalog checks now confirm:
+
+- `campus-post-images` bucket exists, is public for reads, has a 5 MiB file limit, and permits JPEG/PNG/WebP/GIF. Its public-read policy is present; upload/update/delete policies require a real campus user and the caller's own UID folder. This verifies the core PR #75 storage effects, with later privacy hardening applied.
+- Auth user trigger `on_auth_user_created_campus_member` exists and invokes `handle_campus_member_signup()`. This verifies the signup-trigger wiring associated with the anonymous-chat signup migration. The trigger function body still needs an exact final-source comparison before marking the migration body exact.
+- `supabase_realtime` includes `campus_posts`, `chat_messages`, and `chat_private_messages`. `campus_connect_requests` is not currently published. Do not infer that it should be published unless the app's realtime client actually subscribes to it.
+- `event-posters` bucket exists and is public-read with 5 MiB limit and JPEG/PNG/WebP MIME types.
+
+These checks promote the Campus Board image-storage and chat-realtime rows from source-only to effect-verified for the listed objects. They still do not establish exact SQL-body equivalence for any unmatched hosted migration row.
