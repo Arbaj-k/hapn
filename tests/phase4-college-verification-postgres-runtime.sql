@@ -270,6 +270,28 @@ begin
 end
 $test$;
 
+update public.profiles
+set full_name='Updated Member',avatar_path='profile/updated-avatar.webp'
+where user_id='20000000-0000-4000-8000-000000000002';
+do $test$
+begin
+  if not exists(
+    select 1 from public.campus_posts
+    where user_id='20000000-0000-4000-8000-000000000002'
+      and display_name='Updated Member'
+      and public_avatar_path='profile/updated-avatar.webp'
+  ) then
+    raise exception 'Campus Board post identity did not follow the public profile name/avatar update';
+  end if;
+  if not exists(
+    select 1 from public.public_profiles
+    where full_name='Updated Member' and avatar_url='profile/updated-avatar.webp'
+  ) then
+    raise exception 'Public profile view did not expose the updated public name/avatar';
+  end if;
+end
+$test$;
+
 -- Unapproved primary email domains can still create normal Hapn accounts.
 insert into auth.users(id,email,is_anonymous,email_confirmed_at,raw_user_meta_data)
 values ('20000000-0000-4000-8000-000000000003','student@gmail.com',false,now(),'{"full_name":"Gmail Student"}');
