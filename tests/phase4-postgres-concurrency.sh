@@ -39,14 +39,14 @@ SQL
 cat > "$tmp/issue-a.sql" <<'SQL'
 set role service_role;
 select public.issue_college_verification_token(
- repeat('a',64),'30000000-0000-4000-8000-000000000004',
+ repeat('c',64),'30000000-0000-4000-8000-000000000004',
  'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','race-a@college-b.edu','/profile/',now()+interval '30 minutes'
 );
 SQL
 cat > "$tmp/issue-b.sql" <<'SQL'
 set role service_role;
 select public.issue_college_verification_token(
- repeat('b',64),'30000000-0000-4000-8000-000000000004',
+ repeat('d',64),'30000000-0000-4000-8000-000000000004',
  'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','race-b@college-b.edu','/profile/',now()+interval '30 minutes'
 );
 SQL
