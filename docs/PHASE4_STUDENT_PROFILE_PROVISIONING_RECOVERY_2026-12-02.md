@@ -1,6 +1,6 @@
 # Phase 4 student profile provisioning recovery
 
-Date: 2026-12-02
+Date: 2026-12-01
 
 ## Production diagnosis (read-only)
 
@@ -57,4 +57,4 @@ Before production application:
 
 ## Test status
 
-The static regression test is included at `tests/phase4-profile-provisioning-recovery.test.cjs`. The PR's latest CI run completed successfully: edge-function typecheck, PostgreSQL MFA runtime, smoke checks, admin-MFA browser runtime, and Supabase Auth MFA runtime all passed. These checks do not substitute for production Phase 4 end-to-end validation. A production signup/OAuth/college-verification/Campus Board test cannot pass until the canonical migration chain is safely applied and the Phase 4 verification dependencies are active. No production database changes were made by this PR.
+The static regression test is included at `tests/phase4-profile-provisioning-recovery.test.cjs`. The PR's latest CI run (`46651351388`) completed successfully: edge-function typecheck, PostgreSQL MFA runtime, smoke checks, admin-MFA browser runtime, and Supabase Auth MFA runtime all passed. These checks do not substitute for production Phase 4 end-to-end validation. A production signup/OAuth/college-verification/Campus Board test cannot pass until the canonical migration chain is safely applied and the Phase 4 verification dependencies are active. No production database changes were made by this PR.
