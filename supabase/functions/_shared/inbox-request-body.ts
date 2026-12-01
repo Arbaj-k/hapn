@@ -25,6 +25,7 @@ export async function readInboxJsonBody(stream: ReadableStream<Uint8Array> | nul
       const { done, value } = await reader.read();
       if (done) break;
       if (!(value instanceof Uint8Array)) {
+        try { await reader.cancel(); } catch { /* best-effort cancellation */ }
         return { ok: false, status: 400, error: "Invalid request body." };
       }
       if (totalBytes + value.byteLength > maxBytes) {
