@@ -20,7 +20,7 @@ assert.match(selector, /window\.sbPublic/,
 
 for (const page of ['index.html', 'events/index.html']) {
   const html = fs.readFileSync(page, 'utf8');
-  assert.match(html, /college-selection\.js\?v=20261201loadingfix1/,
+  assert.match(html, /college-selection\.js\?v=20261201loadingfix2/,
     page + ' must load the latest selector asset');
   assert.match(html, /data-college-selector/,
     page + ' must contain the shared college selector');
