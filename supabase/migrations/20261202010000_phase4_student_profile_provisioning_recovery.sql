@@ -173,6 +173,35 @@ create trigger profiles_guard_student_update
   before update on public.profiles
   for each row execute function public.guard_student_profile_update();
 
+
+-- College changes revoke the previous membership projection as well as the
+-- verification state. This is deliberately separate from the ordinary-field
+-- guard so the cleanup runs with a narrowly scoped SECURITY DEFINER function.
+create or replace function public.reset_student_verification_on_college_change()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+begin
+  if new.college_id is distinct from old.college_id then
+    new.college_email := null;
+    new.college_email_verified := false;
+    new.verified_campus_badge := false;
+    new.campus_verified_at := null;
+    new.verification_method := null;
+    delete from public.campus_members where user_id=old.user_id;
+    delete from public.campus_member_private where user_id=old.user_id;
+  end if;
+  return new;
+end
+$function$;
+revoke all on function public.reset_student_verification_on_college_change() from public,anon,authenticated;
+drop trigger if exists profiles_reset_verification_on_college_change on public.profiles;
+create trigger profiles_reset_verification_on_college_change
+  before update of college_id on public.profiles
+  for each row execute function public.reset_student_verification_on_college_change();
+
 drop policy if exists "Students update own profile" on public.profiles;
 create policy "Students update own profile"
   on public.profiles for update to authenticated
