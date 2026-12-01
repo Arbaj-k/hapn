@@ -493,3 +493,66 @@ The same broad default entries also appear under the `storage` schema. Do not bl
 The public-schema defaults are covered by current-main least-privilege migrations, but the production migration-history mismatch still prevents safe application. The storage-schema defaults are a separate investigation item and are not included in the current public-schema migration batch.
 
 The leaked-password-protection advisor warning remains intentionally unchanged per the project scope decision to skip that option. No production settings or grants were changed during this query.
+
+## 14. Fresh exact migration-ledger inventory and source-recovery pass — 1 December
+
+A new read-only Supabase list_migrations call and current-main migration-directory listing were compared directly (normalizing the full numeric prefix and .sql suffix). The hosted ledger currently returns **68 rows**, **67 distinct names**, with the duplicate `remove_fest_activity_limit` still present at versions `20261020212123` and `20261020212316`. Current main has 87 SQL migration files. Exactly 42 hosted rows have no exact current-main filename.
+
+The 42 hosted rows are enumerated below. This is a complete filename mismatch list, not a claim that all 42 effects are absent or that their SQL bodies have been recovered:
+
+| Hosted version | Hosted name |
+|---|---|
+| `20261013144751` | `restrict_security_definer_function_execution` |
+| `20261013145355` | `move_admin_helper_to_private_schema` |
+| `20261018092215` | `event_submissions_moderation` |
+| `20261018092242` | `event_submission_poster_uploads` |
+| `20261019131753` | `harden_event_submission_validation` |
+| `20261019133145` | `harden_event_submission_rules_v2` |
+| `20261026113915` | `create_anonymous_chat_tables` |
+| `20261026114553` | `enable_realtime_for_anonymous_chat_messages` |
+| `20261026115406` | `restrict_chat_policies_to_anonymous_sessions` |
+| `20261026115754` | `add_admin_moderation_policies_for_chat` |
+| `20261026120912` | `chat_admin_read_messages_policy` |
+| `20261028122724` | `hapn_random_private_chat` |
+| `20261028122758` | `hapn_private_chat_realtime` |
+| `20261028123005` | `hapn_private_chat_reports` |
+| `20261028123115` | `hapn_random_chat_queue_stability` |
+| `20261028145405` | `hapn_chat_community_and_expiry` |
+| `20261029182131` | `add_group_chat_message_replies` |
+| `20261115063034` | `fix_ensure_campus_member_user_id_ambiguity` |
+| `20261115065644` | `campus_board_post_image_storage` |
+| `20261115065714` | `campus_connect_security_fixes` |
+| `20261115171720` | `allow_anonymous_chat_signup_without_campus_email` |
+| `20261117043409` | `campus_board_college_scoped_push_deliveries` |
+| `20261118220926` | `correct_campus_rpc_nullif_coalesce_calls` |
+| `20261126072237` | `safe_public_campus_board_feed` |
+| `20261126110700` | `share_n_care_college_scoped_public_feed` |
+| `20261126111855` | `create_hapn_inbox_and_college_scoped_moderation` |
+| `20261126112152` | `route_campus_post_reports_to_hapn_inbox` |
+| `20261126112345` | `rate_limit_public_hapn_inbox_submissions` |
+| `20261126112444` | `tighten_hapn_inbox_validation_and_admin_updates` |
+| `20261126112723` | `enforce_event_report_college_routing` |
+| `20261126113628` | `complete_hapn_central_report_routing` |
+| `20261127204959` | `fix_campus_member_profile_trim_function` |
+| `20261129132713` | `fix_public_event_poster_upload_filename_policy` |
+| `20261129132746` | `fix_event_submission_email_validation_constraint` |
+| `20261130065308` | `create_fcm_device_tokens` |
+| `20261130070455` | `harden_security_definer_trigger_search_paths` |
+| `20261130070542` | `restrict_push_delivery_tables_to_service_role` |
+| `20261130070828` | `restrict_public_campus_posts_to_public_visibility` |
+| `20261130071034` | `strengthen_hapn_inbox_abuse_limits` |
+| `20261130071051` | `harden_anonymous_chat_matching_rate_limits` |
+| `20261130071120` | `remove_unneeded_anon_table_privileges` |
+| `20261130071303` | `preserve_next_chat_flow_with_abuse_limits` |
+
+### Recovery attempts and current classification
+
+- Queried GitHub commit search for nine representative hosted migration names; only the central report-routing source had a discoverable matching commit (`61e974718801c5350d1414ae178ee26fe74c3f00`). The exact hosted source body still needs to be fetched from its original commit/PR before any equivalence decision.
+- Queried GitHub commit history by exact legacy path for representative missing files (early SECURITY DEFINER helper, event moderation, anonymous chat schema, and latest inbox abuse-limit rows); those exact path-history lookups returned no commits.
+- The prior audit's evidence-based candidate aliases remain candidates/effect-verifications only. In particular, the 4 late inbox/chat abuse-control rows are confirmed in the hosted ledger and live behavior, but the original per-version SQL bodies are not present under those exact filenames in current main.
+- Therefore, this pass recovered **zero additional complete SQL bodies**. Do not claim source recovery complete or mark any history row applied/repairable based only on schema effects.
+- Keep the known duplicate hosted history row unchanged. Do not delete, rename, repair, or manually insert history entries.
+
+### Count reconciliation note
+
+The currently authoritative live ledger result is 68 rows, not 69. Any earlier summary saying 69 should be treated as stale; refresh the ledger again immediately before any CLI dry-run or migration activation.
