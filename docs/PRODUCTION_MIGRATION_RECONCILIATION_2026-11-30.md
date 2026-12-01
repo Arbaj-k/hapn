@@ -110,6 +110,7 @@ The following was checked using read-only catalog queries.
 ### Present
 
 - Core `events`, `fests`, `profiles`, `event_submissions`, Campus Board and anonymous/private chat tables.
+- **Phase 2 security foundation is applied in production** under hosted ledger row `20261130213826 / phase2_security_audit_and_feature_flags`. Both `admin_audit_log` and `college_feature_flags` exist with RLS enabled. `admin_audit_log` has 8 columns, 4 indexes and 3 constraints; `college_feature_flags` has 8 columns, 4 indexes and 5 constraints. Live policies match Super Admin-only audit reads and enabled-flag public reads/Super Admin management. Audit triggers are present on profiles, colleges, Inbox updates and feature flags. Both audit helper functions use empty `search_path`; the feature-flag setter is SECURITY DEFINER with empty `search_path` and authenticated-only EXECUTE. Browser roles have no direct table-write grants; service-role audit access is present.
 - `events` already has `end_date`, `end_time`, `is_featured`, `is_pinned`, `college_id`, and `visibility_scope`.
 - `fests` already has `activities`, `registration_link`, `carousel_order`, and `college_id`. The base `20261121_create_fests.sql` source was recovered from Git history; the live table matches its expected base columns, constraints, `fests_start_date_idx`, `fests_set_updated_at` trigger, RLS enablement, and public-read/admin-write policy model, plus later multi-college additions. The migration name is not in the hosted ledger, so this is strong schema evidence of manual SQL Editor application, not a migration-history match.
 - `event_submissions` already has `college_id`; current RLS includes public INSERT, College Admin college-scoped read/update, and Super Admin review. Its scoped index/policies match the 20261129 migration; `date` is nullable as expected. Read-only catalog inspection found no event-submission rate-limit trigger/function or normalized-email/time index; the table currently has 2 rows. The College Admin UPDATE/DELETE review path also has no AAL2/live-session trigger. Several overlapping legacy CHECK constraints exist (e.g. duplicate HTTPS and length checks); do not drop them until their source migrations are reconciled.
@@ -613,3 +614,11 @@ A further historical PR scan recovered these original SQL artifacts. These impro
 - **Multi-college migration history is now traceable across #66, #67 and #68**, but the final migration body must be reconstructed before any exact-content comparison.
 
 None of these findings authorizes `migration repair`, a production SQL write, a migration push, or a manual replay. The hosted ledger remains unchanged.
+
+### Phase 2 migration: exact hosted alias resolved
+
+- Current `main` contains `supabase/migrations/20261130213826_phase2_security_audit_and_feature_flags.sql` (blob SHA `959dfe7cace13bb749dcde7fce5012afebeea003`).
+- Hosted ledger contains the matching normalized name at version `20261130213826`. This row is **not** one of the 42 unmatched hosted rows; it was already among the 27 same-name matches.
+- PR #141 was merged at `8723890b138810ddc7ec2389bb0d82060c2586d4`. The merged migration's SQL source and the live catalog agree on the two tables, their column/index/constraint counts, RLS policies, audit triggers, and helper function security configuration. Classify Phase 2 as **applied and live-verified**, not pending.
+- This corrects the older report wording that listed Phase 2 audit tables as absent. The Phase 2 row in the 'Missing or not activated' table has been replaced with the live-applied status.
+- The migration ledger is now confirmed at 69 rows / 68 distinct names, latest version `20261130213826`, with the duplicate `remove_fest_activity_limit` name still present twice. The current `main` tree contains 87 SQL migrations; 42 hosted rows still have no exact normalized filename match. Phase 2 does not change those 42 unmatched rows.
