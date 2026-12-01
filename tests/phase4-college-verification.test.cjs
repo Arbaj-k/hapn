@@ -21,6 +21,7 @@ const connect = read('connect/index.html');
 const profilePage = read('profile/index.html');
 const eventsPage = read('events/index.html');
 const campusBoardPage = read('connect/board/index.html');
+const notificationsPage = read('connect/notifications/index.html');
 const adminPage = read('admin/college-verifications.html');
 const adminJs = read('js/admin-college-verifications.js');
 const postgresRuntime = read('tests/phase4-college-verification-postgres-runtime.sql');
@@ -150,6 +151,15 @@ assert.ok(boardIdentity.indexOf("DB.rpc('ensure_campus_member')") < boardIdentit
 assert.doesNotMatch(boardIdentity, /update_campus_member_profile/, "Opening Campus Board must not overwrite the student profile from editable Auth metadata");
 assert.match(boardIdentity, /S\.me\.name=String\(m\.full_name\|\|accountName\)/, 'Campus Board display name must come from the canonical member profile');
 
+
+const notificationIdentityStart = notificationsPage.indexOf(' async me(){');
+const notificationIdentityEnd = notificationsPage.indexOf(' async updateMe(p){', notificationIdentityStart);
+assert.ok(notificationIdentityStart >= 0 && notificationIdentityEnd > notificationIdentityStart, 'Campus notifications identity loader must remain testable');
+const notificationIdentity = notificationsPage.slice(notificationIdentityStart, notificationIdentityEnd);
+assert.ok(notificationIdentity.indexOf("DB.rpc('ensure_campus_member')") >= 0, 'Notifications must validate campus membership through the database');
+assert.ok(notificationIdentity.indexOf("DB.rpc('ensure_campus_member')") < notificationIdentity.indexOf("DB.from('campus_members')"), 'Notifications must validate membership before reading it');
+assert.doesNotMatch(notificationIdentity, /update_campus_member_profile/, "Opening notifications must not overwrite the student's saved profile name");
+assert.match(notificationsPage, /location\.replace\('\/profile\/\?next='/, 'Unverified students must be returned to profile verification from notifications');
 assert.match(profile, /await loadColleges\(\);[\s\S]*await refreshProfile\(\)/, 'College catalogue must load independently before profile lookup');
 assert.match(profile, /showProvisioningPending\(error\)/, 'Missing student profile must show a clear recoverable pending state');
 assert.match(profile, /Colleges could not be loaded\. Please refresh\./, 'College catalogue failures must not leave a permanent loading placeholder');
