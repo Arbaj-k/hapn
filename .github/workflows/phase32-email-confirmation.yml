@@ -40,7 +40,7 @@ jobs:
 
           [auth.email.smtp]
           enabled = true
-          host = "supabase_inbucket"
+          host = "supabase_inbucket_hapn-phase32-email-confirmation"
           port = 54325
           user = "fake_mail_user"
           pass = "fake_mail_password"
