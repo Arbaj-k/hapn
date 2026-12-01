@@ -13,12 +13,19 @@ export async function readInboxJsonBody(stream: ReadableStream<Uint8Array> | nul
       if (done) break;
       totalBytes += value.byteLength;
       if (totalBytes > maxBytes) {
-        await reader.cancel();
+        // A failed underlying cancellation must not turn an oversized request into an uncaught error.
+        try { await reader.cancel(); } catch { /* best-effort cancellation */ }
         return { ok: false, status: 413, error: "Request is too large." };
       }
       chunks.push(value);
     }
-  } finally { reader.releaseLock(); }
+  } catch {
+    // Treat transport/stream failures as malformed input; do not expose stream internals.
+    try { await reader.cancel(); } catch { /* best-effort cancellation */ }
+    return { ok: false, status: 400, error: "Invalid request body." };
+  } finally {
+    reader.releaseLock();
+  }
   const bytes = new Uint8Array(totalBytes);
   let offset = 0;
   for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
