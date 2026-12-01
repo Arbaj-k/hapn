@@ -26,6 +26,9 @@ done
 message="$(curl -fsS "$MAILPIT_API/message/$message_id")"
 echo "Mailpit message top-level keys: $(jq -r 'keys|join(",")' <<<"$message")"
 echo "Mailpit Text type: $(jq -r '.Text|type' <<<"$message"), HTML type: $(jq -r '.HTML|type' <<<"$message")"
+echo "Mailpit subject: $(jq -r '.Subject' <<<"$message")"
+echo "Mailpit text (long credential-like strings redacted):"
+jq -r '.Text // ""' <<<"$message" | sed -E 's/[A-Za-z0-9_-]{24,}/[REDACTED]/g' | head -c 2500
 links="$(jq -r '..|strings|select(test("token(_hash)?="))' <<<"$message" | head -n1)"
 if [[ -z "$links" ]]; then
   echo "Captured email link diagnostics (tokens redacted):"
