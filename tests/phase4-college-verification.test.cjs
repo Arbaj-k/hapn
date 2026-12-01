@@ -5,6 +5,7 @@ const path = require('node:path');
 const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 
 const migration = read('supabase/migrations/20261130190000_phase4_college_verification_student_profiles.sql');
+const publicIdsMigration = read('supabase/migrations/20261202100000_phase4_public_student_profile_ids.sql');
 const verificationFinalization = read('supabase/migrations/20261130200000_phase4_finalize_student_verification.sql');
 const verificationCancellation = read('supabase/migrations/20261130210000_phase4_verification_request_cancellation_status.sql');
 const atomicIssuance = read('supabase/migrations/20261130220000_phase4_atomic_email_verification_rate_limit.sql');
@@ -62,6 +63,9 @@ assert.match(migration, /create trigger profiles_close_stale_verification_reques
 assert.match(verificationCancellation, /status = 'cancelled'/);
 assert.match(migration, /delete from public\.campus_members where user_id = old\.user_id/);
 assert.match(migration, /create or replace view public\.public_profiles/);
+assert.match(publicIdsMigration, /add column if not exists public_id uuid not null default gen_random_uuid\(\)/);
+assert.match(publicIdsMigration, /new\.public_id is distinct from old\.public_id/);
+assert.match(publicIdsMigration, /p\.public_id as id/);
 assert.match(migration, /add column if not exists public_id uuid not null default gen_random_uuid\(\)/);
 assert.match(migration, /p\.public_id as id/);
 assert.doesNotMatch(migration, /p\.user_id as id/);
