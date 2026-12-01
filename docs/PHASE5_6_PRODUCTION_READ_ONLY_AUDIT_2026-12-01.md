@@ -728,3 +728,34 @@ A targeted search of the early repository bootstrap, README instructions, tracke
 - Do not replay `supabase/schema.sql` against production: it is a broad bootstrap script, not a forward-only migration, and contains policy/bucket upsert operations.
 - Do not infer that the four early hosted event-submission rows are safe to mark applied from the current bucket/schema effects alone.
 - No production SQL, storage bucket, storage object, policy, migration ledger, or event-submission data was changed during this follow-up.
+
+
+## Event submission live-catalog reconciliation — read-only refresh, 1 December 2026
+
+A fresh read-only production catalog query compared the live `storage.objects` policies for `event-posters` and all CHECK/FK/PK constraints on `public.event_submissions`.
+
+### Live poster policy set confirmed
+
+- Public SELECT is limited to `bucket_id = 'event-posters'`.
+- Public INSERT is not general bucket upload: it requires the first folder segment to be `submissions`, an allowed JPG/JPEG/PNG/WebP extension, and a UUID-shaped filename with matching image extension.
+- College Admin INSERT/UPDATE/DELETE is limited to the first folder segment matching `current_college_id()::text`.
+- Super Admin INSERT/UPDATE/DELETE policies are separate.
+- This confirms the intended least-privilege outcome of the later poster-storage evolution. It does not recover the exact SQL body of hosted migration `fix_public_event_poster_upload_filename_policy`, nor prove the original body of `event_submission_poster_uploads`.
+
+### Live event-submission constraints
+
+The current catalog includes HTTPS poster and registration-link checks, submitter email format and length checks, submitter-name/title length checks, content length checks, allowed status values, college foreign key, and nullable end-date ordering. Several overlapping constraints remain, including:
+- Three equivalent registration-link HTTPS checks under different names.
+- Two description length checks (5,000 and 10,000 characters).
+- Two short-description length checks (200 and 500 characters).
+- Two submitter-name length checks (1–100 and trimmed 2–100).
+- Two title length checks (1–120 and trimmed 3–120).
+
+These overlaps are live facts, not a recommendation to drop any constraint. Their exact migration provenance remains unresolved. The hosted name `fix_event_submission_email_validation_constraint` has a live email format constraint candidate, but exact source/body and whether it introduced or only repaired the check remain unproven.
+
+### Decision
+
+- The public poster-upload policy is currently constrained to a dedicated `submissions/` path and UUID filenames; this is materially safer than the original public-read/admin-write bootstrap.
+- The four original event-submission hosted SQL bodies remain unrecovered. The two later hosted names `fix_public_event_poster_upload_filename_policy` and `fix_event_submission_email_validation_constraint` also lack exact source files in the current repository inventory.
+- Preserve all overlapping constraints and storage policies until their historical source is mapped and a reviewed forward migration explicitly addresses them.
+- This was a read-only catalog inspection. No production SQL, policies, constraints, bucket settings, migration ledger, or event-submission rows were changed.
