@@ -623,3 +623,31 @@ The earliest recovered event-submission PR ancestry shows the admin review page 
 - No exact original source SQL for the early hosted chat bootstrap or event-submission bootstrap names was located in those sources.
 - Do not convert manual-application notes or current catalog state into fabricated migration files. Preserve the distinction between (1) ledger row exists, (2) historical note says manually applied, (3) current live effects observed, and (4) exact SQL body recovered.
 - Remaining recovery avenue, if exact bodies are required, is a historical Supabase SQL editor export/backup or a pre-migration database snapshot. The Git repository search path has reached a defensible stopping point for these missing original bodies.
+
+## Follow-up source reconciliation — additional renamed migration candidates — 1 December 2026
+
+A second pass compared the live hosted ledger names against the current main-branch migration tree and the Git commit that first introduced several semantically matching SQL files. Four additional candidate source mappings were located:
+
+| Hosted ledger name | Candidate repository migration | First source commit | Assessment |
+|---|---|---|---|
+| `allow_anonymous_chat_signup_without_campus_email` | `supabase/migrations/20261115173000_allow_anonymous_chat_signup.sql` | [`07501d5`](https://github.com/Arbaj-k/hapn/commit/07501d579fe893d6b53a4ace71a5cf7d3db56d30) | Strong semantic candidate; filename omits the hosted suffix `without_campus_email`. |
+| `campus_board_college_scoped_push_deliveries` | `supabase/migrations/20261117000100_campus_board_college_push_deliveries.sql` | [`d36258c`](https://github.com/Arbaj-k/hapn/commit/d36258c3a08b7c286afff7e4dd59ce3d13ebf0f1) | Strong candidate; hosted and source names differ only by `scoped` wording. |
+| `harden_security_definer_trigger_search_paths` | `supabase/migrations/20261119001300_harden_security_definer_trigger_search_path.sql` | [`642667f`](https://github.com/Arbaj-k/hapn/commit/642667f801b6c524a0f143c4da4ab1ad1353817b) | Strong semantic candidate; singular/plural filename difference. |
+| `restrict_push_delivery_tables_to_service_role` | `supabase/migrations/20261119000200_lock_down_campus_push_deliveries.sql` | [`ca70041`](https://github.com/Arbaj-k/hapn/commit/ca7004107f2ca626b815d04d2c96391321fee92d) | Strong semantic candidate; source commit title explicitly says campus push deliveries restricted to service role. |
+
+The candidate files and their introducing commits are real repository evidence. They do **not** prove that the hosted ledger row was generated from that exact SQL body: the hosted migration ledger contains version/name metadata, not a SQL-body checksum or stored original body. Therefore these four mappings are recorded as **candidate provenance**, not exact-body recovery and not permission to replay the migrations.
+
+The source commit history also shows that the candidate files were introduced in the following commits:
+- Anonymous chat signup: PR #83 commit `07501d5`.
+- College-scoped Campus Board push delivery: `d36258c`.
+- SECURITY DEFINER trigger search-path hardening: `642667f`.
+- Service-role-only Campus Board push delivery: `ca70041`.
+
+The hosted production ledger was queried read-only for this pass. No ledger rows were inserted, updated, or deleted; no migration was applied; no production data or configuration was changed.
+
+### Updated recovery count
+
+- 15 historical SQL source bodies remain recovered from the earlier exact-commit inspection.
+- Four additional repository files now have plausible hosted-name candidates with first-introducing commit evidence.
+- These four are not promoted to exact hosted-body provenance without a body checksum, historical SQL export, backup, or other independent evidence.
+- The early event-submission bootstrap and anonymous/private-chat bootstrap SQL bodies remain unrecovered; their manual-application documentation and later live-effect checks are still separate evidence classes.
