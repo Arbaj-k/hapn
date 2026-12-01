@@ -227,6 +227,16 @@ begin
   end if;
 end
 $leave_rejoin$;
+
+-- Re-form a match after leave so the ended-conversation stale-row path is exercised.
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000003","is_anonymous":true}',false);
+update public.chat_match_rate_limits
+set last_join_at=now()-interval '16 seconds'
+where user_id=auth.uid();
+select * from public.chat_match_start('Charlie789');
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000002","is_anonymous":true}',false);
+select * from public.chat_match_start('Bravo890');
+
 update public.chat_private_conversations c
 set ended_at=now()
 where c.id=(select q.conversation_id from public.chat_match_queue q where q.user_id=auth.uid());
