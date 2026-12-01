@@ -651,3 +651,37 @@ The hosted production ledger was queried read-only for this pass. No ledger rows
 - Four additional repository files now have plausible hosted-name candidates with first-introducing commit evidence.
 - These four are not promoted to exact hosted-body provenance without a body checksum, historical SQL export, backup, or other independent evidence.
 - The early event-submission bootstrap and anonymous/private-chat bootstrap SQL bodies remain unrecovered; their manual-application documentation and later live-effect checks are still separate evidence classes.
+
+
+## Phase 4 production compatibility and backfill preflight — 1 December 2026
+
+A read-only production catalog/data inspection was performed against the Phase 4 migration chain before considering any hosted migration execution.
+
+### Current production state
+
+- `public.profiles` currently contains 4 rows: 1 `super_admin` and 3 `college_admin` rows.
+- The production `profiles.role` check currently permits only `super_admin` and `college_admin`; the Phase 4 base migration explicitly replaces this constraint to add `student`.
+- The production `profile_college_role_check` currently permits only the two admin-role shapes; the Phase 4 base migration replaces it with a student-compatible check.
+- The existing `profiles` table has only the original identity/admin columns. The Phase 4 student fields and `public_id` are absent.
+- `public.campus_members` contains 9 rows. All 9 have a matching Auth user, a valid lower-case email, and an active college. No duplicate member user IDs or duplicate member emails were found.
+- Production has 13 non-anonymous Auth users with email: the 4 already-profiled admins plus 9 existing Campus Board students. There are 98 anonymous Auth users, which the Phase 4 backfill correctly excludes.
+- No active pending admin invitations were found in the backfill preview.
+- The Phase 4 objects `college_verification_requests`, `college_verification_tokens`, `public_profiles`, and the `profile-avatars` bucket are absent.
+- The existing `ensure_campus_member()` return signature matches the Phase 4 replacement signature. Existing student self-update policy and membership update policy are present and are explicitly replaced/revoked by the Phase 4 migration.
+- One existing Auth signup trigger, `on_auth_user_created_campus_member`, is replaced by the Phase 4 migration; the email-confirmation trigger is added as a second path.
+- All existing profile role/college values satisfy the Phase 4 target constraints. The existing Campus Board membership rows satisfy the proposed backfill's Auth-user and active-college joins.
+
+### Backfill preview — no writes performed
+
+The Phase 4 base migration's two insert paths would create exactly 9 student profile rows from the existing 9 Campus Board members / non-anonymous Auth identities. The four existing admin profile rows remain untouched because the inserts use the existing user IDs and `ON CONFLICT DO NOTHING`. The second Auth-user insert does not create duplicate student rows for those same nine users.
+
+The Phase 4 public-ID follow-up would then assign opaque UUIDs to the resulting profile rows and link existing Campus Board posts through their existing `user_id`. This was assessed from the migration SQL and current catalog/data counts; no public IDs or profile rows were written in production.
+
+### Safety and rollout decision
+
+- **Compatibility preflight:** passed for the currently inspected profile roles, profile constraints, Campus Board/Auth linkage, active-college references, and expected backfill counts.
+- **Production Phase 4 activation:** not performed. The migration chain includes schema, trigger, RPC, RLS, storage, and profile-backfill changes; it still requires a controlled rollout window and final full-chain review.
+- **No production changes:** no SQL migration, DDL, DML, Auth change, storage bucket change, migration-ledger edit, or policy change was performed during this preflight.
+- **Remaining rollout gate:** Phase 3 admin MFA is not fully enrolled (2 of 4 active admins have verified TOTP). Do not enable AAL2 enforcement or proceed with dependent admin workflow rollout until the remaining admins enroll and complete a verified AAL2 sign-in.
+
+This preflight is a snapshot of the inspected production state on 1 December 2026. Re-run it immediately before any future migration application because production data and catalog state may change.
