@@ -1,5 +1,7 @@
 -- Enforce least-privilege grants for anonymous browser access.
 -- RLS is still mandatory; table ACLs are an independent defense-in-depth boundary.
+-- This migration runs as postgres. It intentionally does not alter supabase_admin
+-- default ACLs: postgres is not a member of that role in the hosted project.
 begin;
 
 -- Existing public endpoints need only these narrowly-scoped anonymous grants.
@@ -21,25 +23,17 @@ to anon;
 
 grant insert on table public.event_submissions to anon;
 
--- Future tables and sequences created by either migration owner must not
--- inherit broad anonymous privileges. Intended public access must be granted
--- explicitly by the migration that creates the endpoint.
+-- Future objects created by postgres must not inherit broad browser access.
+-- Intended public access must be granted explicitly by the owning migration.
 alter default privileges for role postgres in schema public
   revoke all on tables from anon;
-alter default privileges for role supabase_admin in schema public
-  revoke all on tables from anon;
-
 alter default privileges for role postgres in schema public
-  revoke all on sequences from anon;
-alter default privileges for role supabase_admin in schema public
   revoke all on sequences from anon;
 
 -- PostgreSQL grants EXECUTE on new functions to PUBLIC by default.
 -- Revoke that default as well as role-specific browser access; browser-facing
 -- RPCs must opt in with explicit grants in their owning migration.
 alter default privileges for role postgres in schema public
-  revoke execute on functions from public, anon, authenticated;
-alter default privileges for role supabase_admin in schema public
   revoke execute on functions from public, anon, authenticated;
 
 commit;
