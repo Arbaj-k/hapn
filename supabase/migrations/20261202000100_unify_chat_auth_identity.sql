@@ -491,4 +491,31 @@ grant execute on function public.chat_match_start(text) to authenticated;
 revoke all on function public.chat_match_leave() from public, anon;
 grant execute on function public.chat_match_leave() to authenticated;
 
+-- Browser clients need only the operations used by the chat UI. Queue changes,
+-- conversation lifecycle, moderation updates and destructive report actions
+-- remain inside reviewed SECURITY DEFINER/service-role workflows.
+revoke insert, update, delete, truncate on public.chat_match_queue
+  from public, anon, authenticated;
+grant select on public.chat_match_queue to authenticated;
+
+revoke update, delete, truncate on public.chat_messages
+  from public, anon, authenticated;
+grant select, insert on public.chat_messages to authenticated;
+
+revoke update, delete, truncate on public.chat_private_messages
+  from public, anon, authenticated;
+grant select, insert on public.chat_private_messages to authenticated;
+
+revoke insert, update, delete, truncate on public.chat_private_conversations
+  from public, anon, authenticated;
+grant select on public.chat_private_conversations to authenticated;
+
+revoke update, delete, truncate on public.chat_reports
+  from public, anon, authenticated;
+grant select, insert on public.chat_reports to authenticated;
+
+revoke update, delete, truncate on public.chat_private_reports
+  from public, anon, authenticated;
+grant select, insert on public.chat_private_reports to authenticated;
+
 commit;
