@@ -179,3 +179,18 @@ Deno.test("rejects a partial JSON body when the stream fails after delivering by
     error: "Invalid request body.",
   });
 });
+
+
+Deno.test("rejects an already locked request body stream without throwing", async () => {
+  const stream = streamOf(new TextEncoder().encode('{"ok":true}'));
+  const heldReader = stream.getReader();
+  try {
+    assertEquals(await readInboxJsonBody(stream), {
+      ok: false,
+      status: 400,
+      error: "Invalid request body.",
+    });
+  } finally {
+    heldReader.releaseLock();
+  }
+});
