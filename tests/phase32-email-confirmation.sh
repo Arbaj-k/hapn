@@ -27,7 +27,12 @@ message="$(curl -fsS "$MAILPIT_API/message/$message_id")"
 echo "Mailpit message top-level keys: $(jq -r 'keys|join(",")' <<<"$message")"
 echo "Mailpit Text type: $(jq -r '.Text|type' <<<"$message"), HTML type: $(jq -r '.HTML|type' <<<"$message")"
 links="$(jq -r '..|strings|select(test("token(_hash)?="))' <<<"$message" | head -n1)"
-[[ -n "$links" ]] || { echo "Captured confirmation email did not contain a verification token URL." >&2; exit 1; }
+if [[ -z "$links" ]]; then
+  echo "Captured email link diagnostics (tokens redacted):"
+  jq -r '..|strings|select(test("http"))' <<<"$message" | python3 -c 'import sys,html,urllib.parse; [print((lambda u: (u.scheme,u.netloc,u.path,sorted(urllib.parse.parse_qs(u.query).keys())))(urllib.parse.urlparse(html.unescape(s.strip())))) for s in sys.stdin if s.strip()]'
+  echo "Captured confirmation email did not contain a recognized verification token URL." >&2
+  exit 1
+fi
 token_hash="$(python3 -c 'import sys,urllib.parse; u=urllib.parse.urlparse(sys.argv[1]); q=urllib.parse.parse_qs(u.query); print(q.get("token_hash",[""])[0])' "$links")"
 otp="$(python3 -c 'import sys,urllib.parse; u=urllib.parse.urlparse(sys.argv[1]); q=urllib.parse.parse_qs(u.query); print(q.get("token",[""])[0])' "$links")"
 type="$(python3 -c 'import sys,urllib.parse; u=urllib.parse.urlparse(sys.argv[1]); print(urllib.parse.parse_qs(u.query).get("type",["signup"])[0])' "$links")"
