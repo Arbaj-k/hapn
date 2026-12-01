@@ -22,7 +22,7 @@ The original flow removed the token from the verification URL but then reintrodu
 - It immediately replaces the URL with the clean verification path.
 - Signed-out visitors are redirected to /login/?next=/verify-college-email/ with no token in the URL.
 - After password login or the OAuth callback, the clean verification page resumes using the tab-scoped token.
-- The token is cleared after successful confirmation or a definitive invalid/expired response.
+- The token is cleared after successful confirmation, a definitive invalid/expired response, or a Supabase SIGNED_OUT event (registered by the shared client bootstrap).
 - Existing server-side expiry, user binding and single-use checks remain unchanged. No token is moved into localStorage.
 
 ## Regression coverage added
@@ -30,7 +30,7 @@ The original flow removed the token from the verification URL but then reintrodu
 The browser smoke test now includes:
 - Signed-out verification link -> clean login URL -> password sign-in -> verification confirmation.
 - OAuth login initiation -> callback return to the clean verification path -> verification confirmation.
-- Assertions that the raw token is absent from the page URL and that the sessionStorage token is cleared after successful confirmation.
+- Assertions that the raw token is absent from the page URL, the sessionStorage token is cleared after successful confirmation, and sign-out clears any pending token.
 
 The test uses a mocked Supabase client and simulated OAuth callback. It is regression coverage, not proof of real Google OAuth, deployed Edge Function behavior, database integration or email delivery. GitHub returned no workflow run for the latest test commit, so execution is not yet verified.
 
@@ -45,3 +45,4 @@ The test uses a mocked Supabase client and simulated OAuth callback. It is regre
 
 - Token handoff source fix: 28043cdc
 - Password/OAuth regression coverage: 564dc388
+- Sign-out cleanup and regression coverage: 7d3ab9c3 / 4ab99696
