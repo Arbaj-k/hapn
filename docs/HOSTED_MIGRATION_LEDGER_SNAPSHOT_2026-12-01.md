@@ -75,6 +75,22 @@ The 61 current-main files without same-name ledger entries are not evidence that
 - Early event-submission and anonymous-chat hosted migrations: resulting live objects/policies were inspected, but exact historical SQL bodies remain unrecovered. Development-only drafts are not safe replay sources.
 - `campus_board_post_image_storage`: exact standalone SQL source remains unrecovered; do not infer its body from the current image URL column or current storage policy effects.
 
+## Duplicate fest migration: additional Git history evidence (1 December)
+
+GitHub commit history was searched for `remove_fest_activity_limit`, and both same-message commits were fetched and their diffs inspected:
+
+- Commit `7b63eccf3066decd833d097f5d7402e1690c81f8` adds `supabase/migrations/20261021_remove_fest_activity_limit.sql` with the exact one-statement body:
+  ```sql
+  alter table public.fests drop constraint if exists fests_activities_array_max_20;
+  ```
+- Commit `dd5e6c0fbd653fccced867e094b7473ab9ce76a0` changes `js/admin-fest-activities.js` to remove the UI's 20-activity cap; it contains no SQL migration file.
+
+This recovers the original migration file body and distinguishes the adjacent UI commit from the migration commit. It does **not** establish why the hosted ledger contains two records with the same name at versions `20261020212123` and `20261020212316`, nor prove which deployment event created each record. The available Git history shows one migration-file addition, not two independently versioned SQL bodies. Classify the SQL source as **recovered once; duplicate ledger-row provenance unresolved**. Do not map the same source to both ledger versions without deployment logs or a historical migration backup, and do not delete, rename, repair, or replay either row.
+
+Evidence:
+- [SQL migration commit](https://github.com/Arbaj-k/hapn/commit/7b63eccf3066decd833d097f5d7402e1690c81f8)
+- [Adjacent UI commit](https://github.com/Arbaj-k/hapn/commit/dd5e6c0fbd653fccced867e094b7473ab9ce76a0)
+
 ## Safety decision
 
 **No production changes are authorized by this inventory.** Do not run `db push --include-all`, `apply_migration`, manual SQL replay, or migration-ledger edits based on names, timestamps, or matching live effects alone.
