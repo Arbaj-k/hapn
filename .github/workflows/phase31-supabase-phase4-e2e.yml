@@ -36,7 +36,15 @@ jobs:
         run: |
           mkdir -p /tmp/hapn-phase31/supabase
           cp tests/supabase-local-auth/config.toml /tmp/hapn-phase31/supabase/config.toml
-          cp -R supabase/migrations /tmp/hapn-phase31/supabase/migrations
+          mkdir -p /tmp/hapn-phase31/supabase/migrations
+          for migration in \
+            20261130190000_phase4_college_verification_student_profiles.sql \
+            20261130200000_phase4_finalize_student_verification.sql \
+            20261130210000_phase4_verification_request_cancellation_status.sql \
+            20261130220000_phase4_atomic_email_verification_rate_limit.sql \
+            20261201180000_phase4_public_student_profile_ids.sql; do
+            cp "supabase/migrations/$migration" /tmp/hapn-phase31/supabase/migrations/
+          done
       - name: Start local Supabase Auth, PostgREST and PostgreSQL
         working-directory: /tmp/hapn-phase31
         run: supabase start -x studio,imgproxy,realtime,storage-api,edge-runtime,logflare,vector,supavisor
