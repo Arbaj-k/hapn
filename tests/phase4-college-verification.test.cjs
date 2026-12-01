@@ -67,7 +67,7 @@ assert.match(migration, /add column if not exists public_id uuid not null defaul
 assert.match(migration, /p\.public_id as id/);
 assert.doesNotMatch(migration, /p\.user_id as id/);
 assert.match(migration, /create trigger campus_posts_sync_public_profile_id/);
-assert.match(migration, /create trigger profiles_sync_campus_post_avatar/);
+assert.match(migration, /create trigger profiles_sync_campus_post_public_identity/);
 assert.match(migration, /public_profile_id uuid/);
 assert.match(migration, /public_avatar_path text/);
 assert.match(migration, /grant execute on function public\.get_public_campus_board_posts\(uuid\) to anon/);
