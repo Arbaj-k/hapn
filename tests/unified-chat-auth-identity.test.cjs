@@ -11,6 +11,8 @@ const room = read('chat/room/index.html');
 assert.match(migration, /create table if not exists public\.chat_user_identities/);
 assert.match(migration, /references auth\.users\(id\) on delete cascade/);
 assert.match(migration, /public\.get_or_create_chat_nickname\(\)/);
+assert.match(migration, /A-Z\]\[a-z\]\{2,10\}\[A-Z\]\[a-z\]\{2,10\}\[0-9\]\{2\}/);
+assert.match(migration, /admin\|moderator\|support\|staff\|hapn\|echo\|official/);
 assert.match(migration, /new\.nickname := public\.get_or_create_chat_nickname\(\)/);
 assert.match(migration, /hapn_assign_chat_message_identity/);
 assert.match(migration, /hapn_assign_private_chat_message_identity/);
