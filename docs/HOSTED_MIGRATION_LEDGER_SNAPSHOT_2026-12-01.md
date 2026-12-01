@@ -253,3 +253,35 @@ The live information_schema role-grant view reports broad table-level grants (in
 The fresh production checks still find no `limit_event_submission_rate()` function and no user-defined trigger on `event_submissions`. The Phase 3 AAL2/live-session helper functions are also absent. Therefore the newer 3/hour rate-limit trigger and MFA/live-session UPDATE/DELETE guard migrations are not production-active, notwithstanding their presence on current main. Apply only after Phase 3 dependencies, admin MFA enrollment, staging validation and migration-ledger reconciliation are complete.
 
 No production schema, data, grants, storage policies, Auth settings, or Edge Functions were changed by this follow-up.
+
+
+## Phase 6–9 and unified-chat identity dependency review — 1 December 2026
+
+Reviewed current-main SQL for Phase 6, Phase 7 staff/Clubs, Phase 8 event registration, Phase 9 QR attendance, and the 2 December unified-chat identity migration. This is source-level dependency analysis only; no migration was run.
+
+### Dependency chain and gates
+
+1. **Phase 2 foundation → Phase 6 Super Admin controls.** The Phase 6 preflight explicitly requires `public.admin_audit_log`, `public.profiles`, and `auth.sessions`. It then adds maintenance-mode configuration and AAL2/live-session Super Admin controls, plus audit triggers on events and admin invitations. Do not run it against a database missing the Phase 2 audit foundation.
+2. **Phase 4 student profile provisioning → Phase 7 staff/Clubs and verified-student join requests.** Phase 7 uses active profiles, college membership, and AAL2/live-session checks for College Admin operations. Invitation acceptance also requires a signed-in, verified-email account and an active Hapn profile. Student join-request logic is tied to profiles and approved clubs. Validate Phase 4 backfill and role/college invariants before Phase 7.
+3. **Phase 8 event registration → Phase 9 QR attendance.** Phase 8 requires active, college-verified student profiles, active colleges, and published event/visibility state. Phase 9 depends on event registrations, attendance sessions/challenges, and the same verified-student/college boundary; QR check-in rejects users without an active verified student profile and valid event registration.
+4. **Unified chat identity migration (2 Dec) depends on the existing chat feature schema.** It creates/uses `chat_user_blocks` and `chat_user_identities`, and rewrites policies/triggers/RPCs across group and private chat tables. It must be validated against the Phase 5 block controls and actual deployed chat schema; it is not a substitute for the earlier Phase 5 migration chain.
+
+### Production readiness decision
+
+- Phase 4 remains absent in production: legacy `profiles` schema and no verification tables were confirmed in the preceding live catalog check. Therefore Phase 7 verified-student flows, Phase 8 registration, and Phase 9 attendance are **not ready for production activation**.
+- Phase 5 `chat_user_blocks` was absent in the preceding live check. The unified-chat migration contains a create-if-missing path for the block table, but that alone does not establish that its complete Phase 5 policies, matchmaking semantics, report guards, and audit dependencies are installed. Keep it gated until the entire chat migration sequence is simulated and tested.
+- Phase 6 must independently verify the Phase 2 audit foundation and live Auth session relation in staging before activation.
+- Phase 8/9 should be validated as one feature chain, including event visibility, capacity locking, registration cancellation, attendance window, QR expiry/replay resistance, college isolation, and AAL2 organizer checks.
+
+### Safe execution order for staging
+
+1. Reconcile the historical hosted migration ledger and obtain a disposable restore.
+2. Apply and test the Phase 2 audit foundation, then Phase 3 MFA/live-session guards.
+3. Validate Phase 4 provisioning/backfill and college-verification separation.
+4. Validate Phase 5 chat block, abuse, report, and retention migrations.
+5. Apply Phase 6 controls only after Phase 2/3 dependencies pass.
+6. Apply Phase 7 staff/Clubs sequence and verify all role/college scoping.
+7. Apply Phase 8 event registration, then Phase 9 QR attendance and run end-to-end checks.
+8. Validate the unified-chat identity migration against the resulting deployed chat schema and current client compatibility.
+
+The staging order above is a proposed dependency-aware sequence, not an authorization to apply production migrations. No production schema, data, migration ledger, Auth settings, storage policies, or Edge Functions were changed.
