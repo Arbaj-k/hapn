@@ -1,0 +1,3 @@
+# Phase 32 email confirmation lifecycle — validation notes
+
+The first isolated test attempts exposed two harness assumptions, not application defects: GoTrue returns the unconfirmed signup identity at the top-level `id` (not nested under `user.id`), and the local Auth SMTP transport must be explicitly pointed at Supabase's Inbucket service. The test now reads the top-level identity, queries Mailpit's REST API, and the workflow explicitly configures local SMTP. The phase is not marked complete until the CI job verifies captured confirmation email, token exchange, session issuance, student profile visibility, and single-use token rejection.
