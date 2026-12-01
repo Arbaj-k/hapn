@@ -31,7 +31,14 @@ async function load(){
   ]);
   if(registrations.error)throw registrations.error;
   render(Array.isArray(registrations.data)?registrations.data:[],attendance.error?[]:(Array.isArray(attendance.data)?attendance.data:[]));
- }catch(error){root.innerHTML='<p class="account-small">We could not load your registrations. Please refresh and try again.</p>';notice(error?.message||'Could not load registrations.','error');}
+ }catch(error){
+  if(isMissingRegistrationsRpc(error)){
+   root.innerHTML='<div class="registrations-empty"><strong>My Registrations is temporarily unavailable</strong><p>Hapn event-registration services are not enabled on the database yet. Your sign-in is safe. Please try again after the database update.</p><a class="account-btn" href="/events/">Explore events</a></div>';
+   notice('Event registration services are awaiting a database update.','error');
+   return;
+  }
+  root.innerHTML='<p class="account-small">We could not load your registrations. Please refresh and try again.</p>';notice(error?.message||'Could not load registrations.','error');
+ }
 }
 async function cancel(eventId,button){
  if(!window.confirm('Cancel your registration for this event? The seat will be released.'))return;
