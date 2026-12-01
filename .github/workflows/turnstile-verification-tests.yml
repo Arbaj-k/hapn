@@ -9,7 +9,7 @@ on:
       - "supabase/functions/_shared/turnstile-siteverify-response.ts"
       - "supabase/functions/_shared/turnstile-siteverify-response_test.ts"
       - "supabase/functions/_shared/inbox-request-body.ts"
-      - "supabase/functions/_shared/inbox-request-body_test.ts supabase/functions/_shared/inbox-auth_test.ts"
+      - "supabase/functions/_shared/inbox-request-body_test.ts"
       - "supabase/functions/_shared/inbox-auth.ts"
       - "supabase/functions/_shared/inbox-auth_test.ts"
       - "supabase/functions/submit-hapn-inbox/index.ts"
@@ -41,4 +41,6 @@ jobs:
         with:
           deno-version: v2.x
       - name: Test Turnstile response validation
-        run: deno test supabase/functions/_shared/turnstile-verification_test.ts supabase/functions/_shared/turnstile-siteverify-response_test.ts supabase/functions/_shared/inbox-request-body_test.ts
+        run: deno test supabase/functions/_shared/turnstile-verification_test.ts supabase/functions/_shared/turnstile-siteverify-response_test.ts supabase/functions/_shared/inbox-request-body_test.ts supabase/functions/_shared/inbox-auth_test.ts
+      - name: Type-check public inbox Edge Function
+        run: deno check supabase/functions/submit-hapn-inbox/index.ts
