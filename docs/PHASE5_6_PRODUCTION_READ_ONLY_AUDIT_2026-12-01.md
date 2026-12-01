@@ -311,3 +311,10 @@ The corrective PR now includes `tests/phase5-matchmaking-postgres-runtime.sql` a
 The PostgreSQL runtime job passed on PR #221 head `8f44437647ba28d539d203eb88c25322118219a4`. Pages build, smoke, and Edge Function typecheck also passed on that head. The remaining MFA runtime checks were still running at the time of this update.
 
 This is an isolated PostgreSQL functional test, not a live production test. It does not yet stress two independent concurrent sessions racing to match or block the same pair. No production SQL was executed, no production data or migration ledger was changed, and PR #221 remains open/unmerged.
+
+
+### Two-session matchmaking/block race test
+
+PR #221 additionally adds `tests/phase5-matchmaking-concurrency-postgres.sql`. It uses two independent PostgreSQL connections (via `dblink`) and holds the shared advisory lock while both a matchmaking poll and a block insert are submitted concurrently. After releasing the lock, the test asserts that the block committed and that no open conversation remains between the blocked pair. The dedicated PostgreSQL 16 CI job passed this race test on PR head `7ade3e64eb85404be27b9df1bf0f27c48f4d1f30`.
+
+The race test demonstrates the required serializable outcome for this tested interleaving; it is not a broad load/stress test across many concurrent users. A later workflow path-filter-only commit is `5bbf0377c78c7e142e64425766566397ce80b8ef`; its full CI suite was still running when this note was written. No production SQL or data was touched.
