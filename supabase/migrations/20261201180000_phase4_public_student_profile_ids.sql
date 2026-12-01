@@ -1,3 +1,5 @@
+begin;
+
 -- Phase 4 follow-up: opaque public student IDs and privacy-safe Campus Board links.
 -- Kept separate from the original Phase 4 migration so current mainline history is preserved.
 alter table public.profiles
@@ -182,3 +184,4 @@ $function$;
 revoke all on function public.get_public_campus_board_posts(uuid) from public, authenticated;
 grant execute on function public.get_public_campus_board_posts(uuid) to anon;
 
+commit;
