@@ -417,3 +417,209 @@ The linked production project has no Supabase development branches. The Supabase
 - Preserve the nine existing Campus Board/Auth identities; profile backfill must map existing Auth UUIDs and must not create duplicate Auth users.
 
 This checkpoint is metadata/source inventory only. No production DDL, DML, migration-ledger repair, project branching, Edge Function deployment, or website deployment was performed.
+
+## Historical migration source recovery — 1 December 2026
+
+Git history was inspected through the migration-directory commit history (including older commits, not just the current directory). Full SQL file contents were successfully retrieved at their historical commit refs for these 15 migration files:
+
+| Historical migration file | Source commit |
+|---|---|
+| `20261002_event_end_featured.sql` | `fe41bb521d99680973986d83a3a485570b582f28` |
+| `20261003_allow_multiple_categories.sql` | `853eb4b05336c00ab83b69755d5b04e33fe7ad7f` |
+| `20261010_optional_event_date_time.sql` | `526e552748c34a9d76c8a5091b8d68eace189698` |
+| `20261010_all_event_fields_optional.sql` | `342397ecbd0bcb6e16f22f293b814e326cc6804f` |
+| `20261020_event_submission_rate_limit.sql` | `5c9730fc8e5e4c3c238b3bfb720850fcfbe59167` |
+| `20261020_admin_mfa_hardening.sql` | `1945670047289cd9eb70411c58d9c27b527ded44` |
+| `20261021_create_fests.sql` (original table/RLS definition) | `55ab83b1961acff10837f3f1e2a359a2d8fad7b4` |
+| `20261021_add_fest_activities.sql` | `8ed5e0ff7ac8ef2254cade3332eb9cde8c4367e2` |
+| `20261021_add_fest_registration_link.sql` | `a6a3229fa176b5c7febbd8cd917b96786dcaf1a6` |
+| `20261021_remove_fest_activity_limit.sql` | `7b63eccf3066decd833d097f5d7402e1690c81f8` |
+| `20261115000000_campus_board_email_domains.sql` | `5c88f77d36b8d7d3ad689b88d0d342c8fae856b8` |
+| `20261115000100_campus_board_posts.sql` | `ea2969b1fd5669eedb892ef3ad3ef45a69c211d5` |
+| `20261115000500_privacy_hardening_campus_board.sql` | `2a61124278f2b0c656e6663042cff136369a0233` |
+| `20261126000100_public_campus_board_preview.sql` | `54dc4306c99f9d679de21533c224ee490cd5961b` |
+| `20261126000400_hapn_inbox.sql` | `df2a7689dc935d9460e5481120c8786cc2d1aca7` |
+
+This is source recovery, not an execution ledger. Seven of these files have names that directly correspond to hosted ledger migration names after normalizing timestamps and underscores: the three fest changes, Campus Board email domains, Campus Board posts, Campus Board privacy hardening, and public Campus Board preview. The Hapn Inbox source file is a candidate source for the differently named hosted inbox migration, but that mapping still needs exact provenance confirmation. The other recovered files are historical repository artifacts and must not be presumed applied merely because their source exists.
+
+A notable history hazard was found: `20261021_create_fests.sql` was later edited in place. Its original table/RLS body is preserved at commit `55ab83b...`; a later commit `9cb2091...` leaves the file containing only the `is_admin()` helper. Therefore, the current file at a later ref is not a reliable substitute for the original migration body. Do not rewrite or replay that history.
+
+### Existing Campus Board identity backfill — read-only integrity result
+
+A fresh aggregate-only query joined the nine `campus_members` rows to `auth.users` and `profiles` by UUID:
+
+| Integrity check | Result |
+|---|---:|
+| Campus members | 9 |
+| Linked Auth users | 9 |
+| Orphan Campus Board rows | 0 |
+| Existing profiles for those members | 0 |
+| Missing profiles | 9 |
+| Non-student profile collisions | 0 |
+| Distinct member UUIDs | 9 |
+| Distinct member emails | 9 |
+
+This is a clean identity-mapping starting point for a staging dry run: all nine Campus Board rows map to existing Auth users, with no duplicate UUID/email values or existing profile-role collisions detected in this aggregate. It does not yet prove that the Phase 4 migration's profile backfill is safe against every production constraint/trigger; those must be checked in staging before any production write.
+
+No migration was applied, repaired, or marked as executed. No user/profile rows were modified.
+
+## Phase 4 profile-schema compatibility review — read-only — 1 December 2026
+
+The current production profile schema was compared with the ordered Phase 4 base migration.
+
+- Production currently permits only `super_admin` and `college_admin` roles. The Phase 4 base migration explicitly replaces both role constraints to admit `student` before inserting student rows. This ordering is correct in the reviewed migration source; the present constraint is not, by itself, a blocker.
+- The current `profiles` primary key is `user_id`; its email index is non-unique, so the nine Auth-linked Campus Board rows do not encounter a profile-email uniqueness constraint from this schema.
+- `campus_members.user_id` is the primary key and references `auth.users(id)`; `college_id` references `colleges(id)` with RESTRICT. Its lower(email) unique index is present, and the aggregate check found nine distinct member emails.
+- `college_email_domains.domain` is unique and its existing domain-format check is present.
+- The only current profile trigger observed is the Phase 2 security-audit trigger for insert/update/delete. The Phase 4 migration adds its own profile guards/synchronization triggers and does not replace this audit trigger.
+- Existing `profiles` rows remain admin profiles; the Phase 4 campus-member insert uses `ON CONFLICT (user_id) DO NOTHING`, and the general Auth backfill excludes existing profile rows and pending admin invitations.
+
+This supports compatibility at the catalog/constraint level, but is not a staging migration test. Before activation, the complete ordered Phase 4 chain still needs to run on a disposable staging database with the same baseline schema and data shape. Validate the audit trigger behavior for the nine inserted student profiles, all Phase 4 constraints/triggers/RPC grants, and the existing Campus Board policies/storage dependencies. Do not apply the chain to production on the basis of this read-only review alone.
+
+## Migration candidate matrix refinement — hosted ledger row-level check — 1 December 2026
+
+A row-by-row comparison was rerun against all 69 hosted ledger rows and the current `main` migration directory. This refines the earlier 26-match summary: there are **27 hosted ledger rows with one normalized-basename candidate file**, because both hosted rows named `remove_fest_activity_limit` point to the same single repository candidate. There are 42 hosted rows with no normalized-basename candidate.
+
+The 27 candidate mappings (candidate filenames are not proof of exact SQL body or execution provenance):
+
+| Hosted version | Hosted name | Candidate repository file |
+|---|---|---|
+| `20261020203653` | `add_fest_activities` | `20261021_add_fest_activities.sql` |
+| `20261020210045` | `add_fest_registration_link` | `20261021_add_fest_registration_link.sql` |
+| `20261020212123` | `remove_fest_activity_limit` | `20261021_remove_fest_activity_limit.sql` |
+| `20261020212316` | `remove_fest_activity_limit` | `20261021_remove_fest_activity_limit.sql` |
+| `20261112084941` | `multi_college_platform` | `20261112_multi_college_platform.sql` |
+| `20261113190526` | `fest_carousel_order` | `20261114_fest_carousel_order.sql` |
+| `20261113190954` | `fests_college_admin_permissions` | `20261114_fests_college_admin_permissions.sql` |
+| `20261115052100` | `campus_board_email_domains` | `20261115000000_campus_board_email_domains.sql` |
+| `20261115052106` | `campus_board_posts` | `20261115000100_campus_board_posts.sql` |
+| `20261115065431` | `campus_connect_original_backend` | `20261115000300_campus_connect_original_backend.sql` |
+| `20261115081250` | `security_function_grants` | `20261115000400_security_function_grants.sql` |
+| `20261115082820` | `privacy_hardening_campus_board` | `20261115000500_privacy_hardening_campus_board.sql` |
+| `20261115084023` | `disable_event_archive` | `20261115000600_disable_event_archive.sql` |
+| `20261115175231` | `sharencare_home_carousel` | `20261115190000_sharencare_home_carousel.sql` |
+| `20261118220258` | `add_missing_foreign_key_indexes` | `20261119_add_missing_foreign_key_indexes.sql` |
+| `20261118220320` | `optimize_rls_auth_initplans` | `20261119_optimize_rls_auth_initplans.sql` |
+| `20261118220604` | `harden_chat_match_leave_identity_check` | `20261119_harden_chat_match_leave_identity_check.sql` |
+| `20261118220839` | `harden_campus_profile_and_request_rpcs` | `20261119_harden_campus_profile_and_request_rpcs.sql` |
+| `20261124131649` | `event_visibility_scope` | `20261124000100_event_visibility_scope.sql` |
+| `20261126072215` | `public_campus_board_preview` | `20261126000100_public_campus_board_preview.sql` |
+| `20261126072359` | `revoke_anon_private_campus_reads` | `20261126000200_revoke_anon_private_campus_reads.sql` |
+| `20261126113553` | `centralize_chat_reports_and_protect_private_chats` | `20261126000900_centralize_chat_reports_and_protect_private_chats.sql` |
+| `20261126113835` | `limit_chat_admin_access_to_reported_messages` | `20261126001000_limit_chat_admin_access_to_reported_messages.sql` |
+| `20261126115003` | `student_in_app_notifications` | `20261126001100_student_in_app_notifications.sql` |
+| `20261129114004` | `allow_undated_event_submissions` | `20261129090000_allow_undated_event_submissions.sql` |
+| `20261129133941` | `scope_event_submissions_to_college_admins` | `20261129000100_scope_event_submissions_to_college_admins.sql` |
+| `20261130213826` | `phase2_security_audit_and_feature_flags` | `20261130213826_phase2_security_audit_and_feature_flags.sql` |
+
+The duplicate hosted fest name has two distinct version entries but only one current candidate file. The original source body is recovered in Git history, but the ledger does not establish whether the second hosted row represents a second execution of identical SQL, a renamed/edited source, or another historical event. This remains a manual provenance item.
+
+The other 42 unmatched hosted names still require source recovery or explicit "unrecoverable" classification. Candidate file content must be compared with the exact historical Git blob at the likely migration commit before any row can be upgraded from "name candidate" to "body provenance verified".
+
+### CI snapshot for PR #222
+
+At this checkpoint, the documentation PR's GitHub Actions had smoke/build checks passing, while the admin MFA browser runtime and Supabase Auth MFA runtime jobs were still in progress. The GitHub Pages workflow's deploy job was skipped. No production migration or deployment action was requested or run as part of this audit.
+
+## Additional historical candidate paths from migration commit diffs — 1 December 2026
+
+A second pass over the migration-directory commit history identified additional historical SQL paths for several hosted names that do not match current basenames. These are **candidate source mappings based on exact commit file-change metadata**, not proof that the hosted row ran that exact body. The candidate files were identified in the following commits:
+
+| Hosted ledger name | Historical candidate path | Commit establishing path |
+|---|---|---|
+| `share_n_care_college_scoped_public_feed` | `supabase/migrations/20261126000300_share_n_care_college_scoping.sql` | `e205fe4c73e719f63fff9d5f58ea839d231fa5bd` |
+| `create_hapn_inbox_and_college_scoped_moderation` | `supabase/migrations/20261126000400_hapn_inbox.sql` | `df2a7689dc935d9460e5481120c8786cc2d1aca7` |
+| `route_campus_post_reports_to_hapn_inbox` | `supabase/migrations/20261126000500_route_campus_reports_to_inbox.sql` | `c595ce01662588db28cc225f92ac65d89604f6cd` |
+| `rate_limit_public_hapn_inbox_submissions` | `supabase/migrations/20261126000600_hapn_inbox_rate_limit.sql` | `f26d2ab7a8b77d2b8d807c289a6bd74df01d9d46` |
+| `tighten_hapn_inbox_validation_and_admin_updates` | `supabase/migrations/20261126000700_hapn_inbox_column_permissions.sql` | `d5a203fc712794f95fdd9aafdf5a215e3e882520` |
+| `enforce_event_report_college_routing` | `supabase/migrations/20261126000800_enforce_event_report_routing.sql` | `41946bc0b59466dbb593c37b4051e6ba5bc12f6f` |
+| `centralize_chat_reports_and_protect_private_chats` | `supabase/migrations/20261126000900_centralize_chat_reports_and_protect_private_chats.sql` | `1344ab8f25dd3d57e187746ef22fa7494afa4741` |
+| `limit_chat_admin_access_to_reported_messages` | `supabase/migrations/20261126001000_limit_chat_admin_access_to_reported_messages.sql` | `31122812f4ba5f2110029aa648317935106dd47b` |
+| `student_in_app_notifications` | `supabase/migrations/20261126001100_student_in_app_notifications.sql` | `8ce4512de211c548123b05f259db86dd6f2ff086` |
+| `chat_moderator_role_scope` (historical related control) | `supabase/migrations/20261119001000_chat_moderator_role_scope.sql` | `95e55c302975b896ab09dc5e5ec42fa1d5f14c10` |
+| `security_definer_trigger_search_paths` (historical related control) | `supabase/migrations/20261119001300_harden_security_definer_trigger_search_path.sql` | `642667f801b6c524a0f143c4da4ab1ad1353817b` |
+| `campus_profile_and_request_rpcs` (historical related control) | `supabase/migrations/20261119_harden_campus_profile_and_request_rpcs.sql` | `6856babb95e78295d8490f9ea967dbcd6e3e0a38` |
+
+The last three rows are related historical control migrations, not exact hosted-name matches; they must not be substituted for an exact migration body without comparing the full SQL and the relevant hosted version. Similarly, the Inbox sequence has multiple incremental revisions: a hosted name such as `tighten_hapn_inbox_validation_and_admin_updates` may include code from more than one historical commit. Preserve the commit chain and compare complete blobs/patches before assigning a confirmed provenance status.
+
+This commit-history pass does not yet recover all remaining unmatched rows. Several older anonymous-chat bootstrap names and other incremental fix names remain unresolved and need targeted branch/PR/tag history review. No ledger rows were changed and no SQL was executed.
+
+### PR #222 CI final status
+
+For PR #222 head `8b56b3d700b871d56d79cb85ebf2edfff212aa50`, the latest workflow run completed successfully: smoke, PostgreSQL MFA runtime, Edge Function typecheck, admin MFA browser runtime, and Supabase Auth MFA runtime all passed. The separate GitHub Pages workflow build also passed and its deploy job was skipped. This is CI evidence only; PR #222 remains open and unmerged.
+## Anonymous-chat historical source recovery — development branch artifacts — 1 December 2026
+
+A targeted search of retained Git branches and PR history found three earlier SQL artifacts on branch `anonymous-chat-dev` (branch tip `030f066bcf59ba446519820afd808d16be28a315`):
+
+| Artifact | Historical commit | Classification |
+|---|---|---|
+| `dev/anonymous-chat-schema.sql` | `44de21f22532333aa465e711b8cb84f60e24db7f` | Development-only baseline for `chat_rooms`, `chat_messages`, `chat_reports`, their initial RLS and grants |
+| `dev/anonymous-chat-random-match-migration.sql` | `b51b954d1ee3a09af201ede5cb54e7af96b50e6c` | Development migration draft for `chat_match_queue`, `chat_private_conversations`, `chat_private_messages`, matching/leave RPCs and initial participant policies |
+| `dev/anonymous-chat-admin-read-policy.sql` | `d94e167690805878a32aab9a522a5d3f23baf915` | Development-only admin SELECT policy draft for group chat messages |
+
+These are real, recoverable historical source artifacts, but they are explicitly stored under `dev/` and contain development/manual-application warnings. They are **not proven to be the exact SQL bodies** for hosted ledger entries `create_anonymous_chat_tables`, `hapn_random_private_chat`, `add_admin_moderation_policies_for_chat`, or any other hosted migration. Later production migrations substantially changed chat policies and replaced raw admin message access with report-only moderation. Do not replay these drafts or treat their existence as proof that the hosted migrations ran.
+
+The older hosted chat migration effects are documented in the merged PR #170 reconciliation: the live chat schema, anonymous-only matching, realtime publication, current participant policies, expiry job, and later moderation restrictions were checked read-only. The old raw admin-read policies are superseded by the later report-only moderation design. This is **live effect verification**, not recovery of original hosted SQL bodies.
+
+### Historical event/admin source status
+
+The older `event_submissions_moderation`, `event_submission_poster_uploads`, `harden_event_submission_validation`, and `harden_event_submission_rules_v2` hosted names still have no exact source-body mapping in the current migration directory or the recovered development-only chat branch. Their live effects (current event submission schema, poster bucket and policies, and admin review posture) were inspected in the merged PR #170 report, but that does not establish exact historical SQL provenance.
+
+### Result and safe next step
+
+- Recovered: three historical anonymous-chat SQL drafts, each with exact Git commit provenance.
+- Not recovered: exact production SQL bodies for the hosted anonymous-chat ledger entries.
+- Superseded: raw chat admin SELECT policy drafts; current moderation uses report-only access.
+- Not authorized: replaying development SQL, editing the production migration ledger, or applying reconstructed SQL.
+
+Next validation should compare each recovered draft with the schema and policy state at the time of the original hosted migration, then search the original PR/branch commit ancestry for any production-ready migration conversion. If that exact source is absent, classify the hosted SQL body as unrecoverable while retaining the verified live-effect evidence.
+## Event-submission migration ancestry review — 1 December 2026
+
+A targeted review of historical PR file lists, merge commits and migration patches establishes the following source chain for later event-submission changes:
+
+| Evidence | Source | What it proves |
+|---|---|---|
+| PR #40 | `supabase/migrations/20261020_event_submission_rate_limit.sql` | A later rate-limit migration was added through a reviewed PR; it does not recover the earlier hosted moderation/poster/validation SQL bodies. |
+| PR #108 / merge commit `d6cf0c8fa7f2669b60a95e740ffba72c1800efcd` | `20261119001600_scope_event_submission_moderation_to_super_admin.sql` | Exact source for a later Super Admin-only review-policy change. |
+| PR #133 / merge commit `d734c152d9ddad3920630e70f1d6b989a798e701` | `20261129000100_scope_event_submissions_to_college_admins.sql` and `20261129120000_college_scoped_event_submission_review.sql` | Exact source for later college-scoped submission review and UI handling; not the original table/bootstrap migration. |
+| PR #131 / merge commit `adb6a8866fbb8ae21ddb8cb7349b08bca157a76a` | `20261129090000_allow_undated_event_submissions.sql` | Exact source for the later nullable-date behavior and submitter-side validation/upload cleanup changes. |
+| PR #180 / merge commit head `f8f2cc9e6031e07f9646ad827319bdcf476604b4` | `20261201100000_phase_event_submission_rate_limit.sql`, `20261201110000_phase3_event_submission_review_mfa_guard.sql` | Later security hardening was merged to the PR's base branch; this is not evidence that the older hosted migration bodies have been recovered. |
+
+PR #172 was closed without merge. Its two migration filenames overlap PR #180's later security work, so PR #172 must not be treated as the applied source. PR #180 is the merged lineage for those later files.
+
+### Remaining historical gaps
+
+The original hosted names `event_submissions_moderation`, `event_submission_poster_uploads`, `harden_event_submission_validation`, and `harden_event_submission_rules_v2` still do not have exact historical SQL body provenance in the recovered current migration history. The PR ancestry confirms later UI, review-scope, date, rate-limit and MFA changes, but does not supply the original initial CREATE TABLE / storage bucket / validation migration bodies. The current live schema and poster bucket/RLS inspection remains evidence of resulting effects only.
+
+Similarly, the recovered anonymous-chat SQL files are development/manual-application artifacts and cannot be upgraded to exact hosted migration provenance. The initial hosted chat bootstrap and subsequent private-chat changes remain unresolved at SQL-body level.
+
+### PR #222 latest CI check
+
+At head `735baf47c45b733d58ca6982938382c9e95cd9b9`, the commit-associated `Multi-college platform smoke checks` workflow completed successfully, and the `Deploy Hapn to GitHub Pages` workflow completed successfully. These are the workflows associated with this docs-only commit; the Pages deploy workflow's result is a workflow success and does not imply a production site deployment. The PR remains open and unmerged.
+
+### Classification after this pass
+
+- Recovered exact historical source bodies: 15 migration files from prior work; plus three anonymous-chat development SQL drafts (not production migration sources).
+- Confirmed later event-submission lineage: PRs #40, #108, #131, #133 and #180.
+- Not recovered: original hosted SQL bodies for the four early event-submission names and the initial anonymous-chat/private-chat bootstrap names.
+- No production SQL, migration ledger, Auth/profile data, Edge Functions, secrets, or Cloudflare settings changed.
+## Final targeted source-search result — manual Supabase setup evidence — 1 December 2026
+
+PR #63's retained `dev/anonymous-chat-setup.md` provides direct historical documentation that the initial public chat tables, RLS, rate-limit trigger and Realtime publication, plus the random private-chat tables/RPCs and `chat_admin_read_messages` policy, were applied manually to the Hapn Supabase project. It also records live verification of the queue function privileges and the admin-read policy. The same document explicitly labels the SQL artifacts under `dev/` as development branch files and states that the original public-chat setup SQL is not present in that artifact list.
+
+This resolves an important distinction for the hosted names `create_anonymous_chat_tables`, `enable_realtime_for_anonymous_chat_messages`, `restrict_chat_policies_to_anonymous_sessions`, `add_admin_moderation_policies_for_chat`, `hapn_random_private_chat`, and related early chat entries:
+
+- **Historical application evidence:** yes — the development setup note says the structures/policies were manually applied to the correct Hapn Supabase project.
+- **Exact original hosted SQL bodies:** no — the setup note does not include those original SQL bodies. The three recovered `.sql` files remain development/manual-application drafts and are not safe replay sources.
+- **Later live effect evidence:** yes — the read-only production reconciliation documented in PR #170 observed the resulting chat tables, policies, functions, publication and subsequent hardening. This does not reconstruct the original DDL.
+
+### Event-submission bootstrap evidence
+
+The earliest recovered event-submission PR ancestry shows the admin review page and client code already querying/inserting `public.event_submissions` and uploading to the `event-posters` bucket before the later tracked security migrations. PR #40 adds only a subsequent rate-limit migration; later PRs add college association, role scoping, optional-date handling and MFA/rate-limit guards. No exact original CREATE TABLE, initial moderation-policy or poster-bucket provisioning SQL was found in the searched commit/PR ancestry. Therefore the four early hosted event-submission names remain **live-effect verified where inspected, but exact original SQL-body provenance unrecovered**.
+
+### Search boundary and final classification
+
+- Searched retained anonymous-chat development branch artifacts, PR #63/#64 and later chat security PR ancestry; reviewed `dev/anonymous-chat-setup.md` and its manual-application statements.
+- Searched event-submission PR ancestry including #40, #49, #108, #131, #133, #172 and #180, and the associated migration commits.
+- No exact original source SQL for the early hosted chat bootstrap or event-submission bootstrap names was located in those sources.
+- Do not convert manual-application notes or current catalog state into fabricated migration files. Preserve the distinction between (1) ledger row exists, (2) historical note says manually applied, (3) current live effects observed, and (4) exact SQL body recovered.
+- Remaining recovery avenue, if exact bodies are required, is a historical Supabase SQL editor export/backup or a pre-migration database snapshot. The Git repository search path has reached a defensible stopping point for these missing original bodies.
