@@ -150,3 +150,38 @@ The `multi-college-smoke.yml` workflow includes Phase 3, Phase 4 and Phase 5 sta
 ## Current decision
 
 **Not production-ready for execution.** Migration provenance is unresolved, only 2/4 active admins have verified MFA, and a staging clone run has not been demonstrated. The plan is now explicit and testable; the next safe action is to resolve these gates, not to mutate production.
+
+
+## 7. Admin MFA self-enrollment readiness — refreshed 1 December 2026
+
+A second read-only check of `auth.mfa_factors` confirms **2 of 4** active administrators currently have a verified TOTP factor: one College Admin and the Super Admin. Two College Admin accounts have no verified factor. No user IDs, email addresses, factor secrets, QR payloads, or authentication tokens are included in this runbook.
+
+### Existing enrollment UI verified in current main
+
+- Page: `/admin/mfa.html`
+- Client: `js/admin-mfa.js`
+- The page checks the signed-in Auth user and active admin profile, lists verified TOTP factors, and challenges an existing factor.
+- If no TOTP factor exists, the page starts TOTP enrollment and displays a QR code/manual setup key; it verifies the first six-digit code before redirecting.
+- A pending/unverified factor is not silently replaced; the page asks for Super Admin assistance rather than creating a second setup.
+- Super Admin login and several protected admin pages redirect AAL1 sessions to this MFA page. This UI-level behavior does **not** mean the production database AAL2 write guards are active; the live database check found both guard functions absent.
+
+### Required steps for the two admins without verified TOTP
+
+1. Each College Admin opens Hapn's normal admin login in their own browser and signs in using their own account.
+2. When redirected to `/admin/mfa.html`, they scan the QR code using an authenticator app they control, or enter the displayed setup key manually.
+3. They enter the current six-digit code into the Hapn page and wait for the success confirmation.
+4. They sign out, sign back in, and complete the authenticator challenge. They should reach their own role-appropriate dashboard.
+5. A Super Admin or authorized operator repeats the read-only aggregate factor check. It must show four active admins and four verified TOTP factors before Phase 3 write guards are considered for activation.
+
+**Never** send the QR code, manual setup key, six-digit code, session cookie, recovery material, or password to Hapn support or this chat. Each admin must complete their own setup. If setup is interrupted and a pending factor remains, stop and have the platform Super Admin use the documented safe account-recovery process; do not delete factors directly in SQL.
+
+### Fresh production guard state
+
+- Verified TOTP factors: 2/4 active admins.
+- `public.require_admin_aal2_for_sensitive_writes()`: absent.
+- `public.require_live_admin_session_for_sensitive_writes()`: absent.
+- `public.is_live_auth_session(uuid,uuid)`: absent.
+- No non-internal triggers exist on `public.event_submissions` at this snapshot.
+- `auth.sessions` exposes `id`, `user_id`, and `aal`, among other fields, for the planned live-session check.
+
+This confirms the production DB guards are not partially active at this snapshot. Keep all Phase 3 dependent migrations and protected Edge Function deployments blocked until the four-admin enrollment gate, exact migration provenance, and staging acceptance are complete.
