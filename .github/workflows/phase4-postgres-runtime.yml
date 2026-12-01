@@ -10,6 +10,7 @@ on:
       - "supabase/migrations/20261130220000_phase4_atomic_email_verification_rate_limit.sql"
       - "supabase/migrations/20261201180000_phase4_public_student_profile_ids.sql"
       - "tests/phase4-postgres-runtime.sql"
+      - "tests/phase4-postgres-concurrency.sh"
       - ".github/workflows/phase4-postgres-runtime.yml"
   pull_request:
     branches: ["main"]
