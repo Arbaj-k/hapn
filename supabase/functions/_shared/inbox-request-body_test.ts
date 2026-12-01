@@ -434,3 +434,40 @@ Deno.test("rejects request chunks with throwing byteLength getters safely", asyn
   });
   assertEquals(stream.locked, false);
 });
+
+
+Deno.test("rejects proxied byte chunks whose prototype inspection throws", async () => {
+  const hostileChunk = new Proxy(new Uint8Array([0x7b, 0x7d]), {
+    getPrototypeOf() { throw new Error("private prototype trap failure"); },
+  });
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(hostileChunk as unknown as Uint8Array);
+      controller.close();
+    },
+  });
+  assertEquals(await readInboxJsonBody(stream), {
+    ok: false,
+    status: 400,
+    error: "Invalid request body.",
+  });
+  assertEquals(stream.locked, false);
+});
+
+Deno.test("rejects detached Uint8Array request chunks safely", async () => {
+  const buffer = new ArrayBuffer(2);
+  const detachedView = new Uint8Array(buffer);
+  structuredClone(buffer, { transfer: [buffer] });
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(detachedView);
+      controller.close();
+    },
+  });
+  assertEquals(await readInboxJsonBody(stream), {
+    ok: false,
+    status: 400,
+    error: "Invalid request body.",
+  });
+  assertEquals(stream.locked, false);
+});
