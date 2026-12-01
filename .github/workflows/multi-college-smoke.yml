@@ -50,6 +50,8 @@ jobs:
         run: node tests/anonchat-header-ui.test.cjs
       - name: Run Phase 4 student profile and college verification checks
         run: node tests/phase4-college-verification.test.cjs
+      - name: Run Phase 2–4 production preflight object-name checks
+        run: node tests/phase2-4-preflight-object-names.test.cjs
       - name: Run Cloudflare Worker smoke checks
         run: node tests/cloudflare-worker-smoke.cjs
       - name: Run public inbox Turnstile enforcement checks
