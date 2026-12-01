@@ -27,6 +27,7 @@ on:
       - "tests/phase4-college-verification.test.cjs"
       - "js/student-profile.js"
       - "connect/board/index.html"
+      - "connect/notifications/index.html"
       - ".github/workflows/phase4-migration-regression.yml"
 
 permissions:
