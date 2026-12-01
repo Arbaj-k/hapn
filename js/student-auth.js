@@ -50,6 +50,18 @@ async function googleLogin(button){
 }
 async function init(){
  if(!sb){notice(window.CE?.setupProblem?.()||'Hapn account service is unavailable.','error');return;}
+ // Reuse an existing Supabase session instead of prompting an already signed-in
+ // visitor to authenticate again. Protected destinations still enforce their own
+ // profile/verification checks in continueToNext and on the destination itself.
+ if(page==='login'||page==='signup'){
+  try{
+   const {data,error}=await sb.auth.getSession();
+   if(error)throw error;
+   if(data?.session){await continueToNext(getNext());return;}
+  }catch(error){
+   notice('We could not confirm your saved session. You can still sign in again.','error');
+  }
+ }
  if(page==='login'){
   $('google-login')?.addEventListener('click',e=>googleLogin(e.currentTarget));
   $('login-form')?.addEventListener('submit',async e=>{
