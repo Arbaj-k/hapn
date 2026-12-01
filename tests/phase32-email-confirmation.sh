@@ -52,7 +52,7 @@ pcode="$(tail -n1 <<<"$profile")"; pbody="$(sed '$d' <<<"$profile")"
 # A confirmation token is one-time: replay must fail.
 replay="$(curl -sS -o /tmp/phase32-replay.json -w '%{http_code}' -X POST "$API_URL/auth/v1/verify" \
   -H "apikey: $ANON_KEY" -H "Content-Type: application/json" \
-  -d "$(jq -nc --arg t "$token_hash" --arg type "$type" '{token_hash:$t,type:$type}')")"
+  -d "$verify_body")"
 [[ "$replay" != "200" ]] || { echo "Confirmation token replay unexpectedly succeeded." >&2; exit 1; }
 
 echo "Phase 32 email-confirmation lifecycle passed: GoTrue signup without session, email captured by local Inbucket, token_hash extracted and confirmed, authenticated session issued, student profile provisioned and readable through PostgREST, college verification remains separate, and confirmation token replay rejected. Test user: $uid"
