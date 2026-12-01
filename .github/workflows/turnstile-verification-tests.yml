@@ -14,6 +14,8 @@ on:
       - "supabase/functions/_shared/inbox-auth_test.ts"
       - "supabase/functions/_shared/inbox-security-pipeline.ts"
       - "supabase/functions/_shared/inbox-security-pipeline_test.ts"
+      - "supabase/functions/_shared/inbox-payload.ts"
+      - "supabase/functions/_shared/inbox-payload_test.ts"
       - "supabase/functions/submit-hapn-inbox/index.ts"
       - ".github/workflows/turnstile-verification-tests.yml"
   push:
@@ -45,6 +47,6 @@ jobs:
         with:
           deno-version: v2.x
       - name: Test Turnstile response validation
-        run: deno test supabase/functions/_shared/turnstile-verification_test.ts supabase/functions/_shared/turnstile-siteverify-response_test.ts supabase/functions/_shared/inbox-request-body_test.ts supabase/functions/_shared/inbox-auth_test.ts supabase/functions/_shared/inbox-security-pipeline_test.ts
+        run: deno test supabase/functions/_shared/turnstile-verification_test.ts supabase/functions/_shared/turnstile-siteverify-response_test.ts supabase/functions/_shared/inbox-request-body_test.ts supabase/functions/_shared/inbox-auth_test.ts supabase/functions/_shared/inbox-security-pipeline_test.ts supabase/functions/_shared/inbox-payload_test.ts
       - name: Type-check public inbox Edge Function
         run: deno check supabase/functions/submit-hapn-inbox/index.ts
