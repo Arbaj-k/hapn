@@ -2,7 +2,7 @@ name: Turnstile verification behavior tests
 
 on:
   pull_request:
-    branches: ["main", "test/inbox-rpc-error-contract", "test/inbox-rpc-postgres-runtime", "test/inbox-body-stream-boundaries", "test/inbox-body-utf8-byte-accounting", "test/inbox-body-stream-failure-handling", "fix/inbox-request-body-bounded-buffer", "test/inbox-body-midstream-failure", "fix/inbox-request-reader-acquisition", "test/inbox-body-invalid-chunk-type", "test/inbox-body-zero-byte-limit", "test/inbox-body-cancel-failure"]
+    branches: ["main", "test/inbox-rpc-error-contract", "test/inbox-rpc-postgres-runtime", "test/inbox-body-stream-boundaries", "test/inbox-body-utf8-byte-accounting", "test/inbox-body-stream-failure-handling", "fix/inbox-request-body-bounded-buffer", "test/inbox-body-midstream-failure", "fix/inbox-request-reader-acquisition", "test/inbox-body-invalid-chunk-type", "test/inbox-body-zero-byte-limit", "test/inbox-body-cancel-failure", "test/inbox-body-reader-lock-cleanup"]
     paths:
       - "supabase/functions/_shared/turnstile-verification.ts"
       - "supabase/functions/_shared/turnstile-verification_test.ts"
