@@ -450,3 +450,35 @@ The Phase 4 migration creates the `public_profiles` view and the `avatars` bucke
 7. Apply migrations in dependency order only after explicit approval; verify each phase before proceeding to the next. Edge Function deployment, secret changes, and Cloudflare deployment remain separate approval gates.
 
 No production SQL, data, migration history, Edge Functions, secrets, Cloudflare routes, or Worker settings were changed during this checkpoint.
+
+
+## 12. 1 December live privilege recheck — merged code versus production state
+
+A fresh read-only catalog query was run after checking the current PR states and current-main migration files.
+
+### Repository / PR state
+
+- PR #171 (Phase 5 chat report retention and privilege hardening) is merged (merge commit `a8b99993670a3366053f7ed952f061b370fcf0d3`). Its current-main migrations are `20261130170000_restore_chat_moderation_security.sql` and `20261130245000_phase5_chat_report_retention_and_privilege_hardening.sql`.
+- PR #173 (revoke browser-role TRUNCATE) is merged (merge commit `55ac9247c1cb3150efec9b4f3e8102b6e77582fe`). Its current-main migration is `20261201120000_revoke_browser_truncate_public.sql`.
+- PR #176 is closed without merge. However, current `main` contains `20261201150000_harden_internal_function_execute.sql`; its provenance is separate from PR #176 and must be treated as a current-main migration file, not as evidence that PR #176 merged.
+- PR #227 is merged (merge commit `9be20ba0e9e26098b09a00ce36a0f2c863fdff23`); its anonymous least-privilege migration is also current-main.
+- None of these merge states establishes production application. The hosted migration-history mismatch remains a hard stop for applying them.
+
+### Fresh live catalog result
+
+The production query returned the following browser-role TRUNCATE grants:
+
+- `anon`: 6 table grants — `chat_rooms`, `college_email_domains`, `colleges`, `event_archive`, `event_submissions`, and `fests`.
+- `authenticated`: 23 table grants — the six tables above plus `admin_invitations`, `campus_connect_requests`, `campus_member_private`, `campus_members`, `campus_notifications`, `campus_post_reports`, `campus_post_saves`, `campus_posts`, `chat_community_comments`, `chat_community_posts`, `chat_match_queue`, `chat_messages`, `chat_private_conversations`, `chat_private_messages`, `chat_private_reports`, `chat_reports`, and `profiles`.
+
+The same query confirmed that both `anon` and `authenticated` still have EXECUTE on `public.hapn_cleanup_expired_chat()` and `public.set_updated_at()`.
+
+**Assessment:** the merged TRUNCATE migration and the current-main internal-function migration have not taken effect in production. These are confirmed live privilege exposures, not merely stale draft notes. Do not claim these controls are live until the exact migrations are safely reconciled, applied in a reviewed sequence, and rechecked in the catalog.
+
+### Phase 5 migration dependency / safety notes
+
+- The Phase 5 retention migration explicitly requires `chat_moderation_audit` to exist before it runs. It also aborts if stale `chat_match_queue.conversation_id` references exist.
+- The immediately preceding moderation migration creates `chat_moderation_audit` with an append-only trigger. The following retention migration then removes the incompatible actor FK, adds `actor_role`, preserves report/message snapshots, and applies browser/service-role privilege restrictions.
+- The two Phase 5 migrations must be treated as a dependency-ordered unit. The moderation migration must not be run alone and left in its initial actor-FK state.
+- The retention migration is not a substitute for recovering the missing historical prerequisite `20261119000350_preserve_private_chat_report_evidence.sql` for the older `20261119000900_snapshot_chat_report_evidence_on_message_delete.sql`; the old migration still requires separate disposition.
+- No production SQL, migration history, data, Edge Functions, secrets, or Cloudflare settings were changed during this recheck.
