@@ -84,6 +84,25 @@ create table public.campus_member_private(
   whatsapp_phone text,
   updated_at timestamptz not null default now()
 );
+create table public.campus_posts(
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id),
+  college_id uuid not null references public.colleges(id),
+  display_name text,
+  academic_year text,
+  post_type text,
+  custom_type text,
+  body text,
+  image_url text,
+  status text,
+  expires_at timestamptz,
+  created_at timestamptz not null default now(),
+  visibility text not null default 'college'
+);
+create table public.campus_post_reports(
+  id uuid primary key default gen_random_uuid(),
+  post_id uuid not null references public.campus_posts(id)
+);
 
 create or replace function public.is_real_campus_user()
 returns boolean language sql stable
@@ -207,6 +226,47 @@ begin
     where user_id='20000000-0000-4000-8000-000000000002'
       and role='student' and college_email_verified and verified_campus_badge
   ) then raise exception 'Existing campus member was not backfilled as a verified student'; end if;
+end
+$test$;
+
+-- Public profile IDs are opaque and distinct from Auth UUIDs. Existing posts
+-- receive the public reference, and the scoped public preview returns no Auth ID.
+insert into public.campus_posts(
+ user_id,college_id,display_name,academic_year,post_type,body,status,visibility
+) values (
+ '20000000-0000-4000-8000-000000000002',
+ '10000000-0000-4000-8000-000000000001',
+ 'Existing Member','1st Year','Help','Public profile link test','active','all'
+);
+do $test$
+declare
+  v_auth_id uuid := '20000000-0000-4000-8000-000000000002';
+  v_public_id uuid;
+  v_post_public_id uuid;
+  v_column_count integer;
+begin
+  select id into v_public_id from public.public_profiles where full_name='Existing Member';
+  if v_public_id is null or v_public_id=v_auth_id then
+    raise exception 'Public profile ID is missing or exposes the Auth UUID';
+  end if;
+  select public_profile_id into v_post_public_id
+    from public.campus_posts where user_id=v_auth_id;
+  if v_post_public_id is distinct from v_public_id then
+    raise exception 'Campus post did not receive its opaque public profile ID';
+  end if;
+  select public_profile_id into v_post_public_id
+    from public.get_public_campus_board_posts('10000000-0000-4000-8000-000000000001')
+    where display_name='Existing Member';
+  if v_post_public_id is distinct from v_public_id then
+    raise exception 'Public Campus Board preview did not return the public profile ID';
+  end if;
+  select count(*) into v_column_count
+  from information_schema.columns
+  where table_schema='public' and table_name='public_profiles'
+    and column_name in ('user_id','email','phone','roll_number','college_email');
+  if v_column_count<>0 then
+    raise exception 'Public profile view exposes a private or internal identifier column';
+  end if;
 end
 $test$;
 
