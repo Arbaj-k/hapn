@@ -147,7 +147,7 @@ assert.ok(boardIdentityStart >= 0 && boardIdentityEnd > boardIdentityStart, 'Cam
 const boardIdentity = campusBoardPage.slice(boardIdentityStart, boardIdentityEnd);
 assert.ok(boardIdentity.indexOf("DB.rpc('ensure_campus_member')") >= 0, 'Campus Board must validate membership through the database');
 assert.ok(boardIdentity.indexOf("DB.rpc('ensure_campus_member')") < boardIdentity.indexOf("DB.from('campus_members')"), 'Membership validation must happen before reading the membership projection');
-assert.doesNotMatch(boardIdentity, /update_campus_member_profile/, 'Opening Campus Board must not overwrite the student's profile from editable Auth metadata');
+assert.doesNotMatch(boardIdentity, /update_campus_member_profile/, "Opening Campus Board must not overwrite the student profile from editable Auth metadata");
 assert.match(boardIdentity, /S\.me\.name=String\(m\.full_name\|\|accountName\)/, 'Campus Board display name must come from the canonical member profile');
 
 assert.match(profile, /await loadColleges\(\);[\s\S]*await refreshProfile\(\)/, 'College catalogue must load independently before profile lookup');
