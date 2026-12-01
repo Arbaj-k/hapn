@@ -3,6 +3,8 @@ export type InboxBodyResult =
   | { ok: false; status: 400 | 413; error: "Invalid request body." | "Request is too large." };
 
 const MAX_INBOX_BODY_BYTES = 16000;
+// Bound CPU work even when a peer streams an unbounded number of empty chunks.
+const MAX_INBOX_BODY_CHUNKS = 32768;
 const TYPED_ARRAY_BYTE_LENGTH_GETTER = Object.getOwnPropertyDescriptor(
   Object.getPrototypeOf(Uint8Array.prototype),
   "byteLength",
@@ -24,10 +26,16 @@ export async function readInboxJsonBody(stream: ReadableStream<Uint8Array> | nul
   }
 
   let totalBytes = 0;
+  let totalChunks = 0;
   try {
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
+      totalChunks++;
+      if (totalChunks > MAX_INBOX_BODY_CHUNKS) {
+        try { await reader.cancel(); } catch { /* best-effort cancellation */ }
+        return { ok: false, status: 400, error: "Invalid request body." };
+      }
       if (!(value instanceof Uint8Array)) {
         try { await reader.cancel(); } catch { /* best-effort cancellation */ }
         return { ok: false, status: 400, error: "Invalid request body." };
