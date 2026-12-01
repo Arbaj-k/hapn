@@ -510,3 +510,21 @@ Deno.test("rejects streams exceeding the request chunk-count ceiling", async () 
   assertEquals(cancelCalled, true);
   assertEquals(stream.locked, false);
 });
+
+
+Deno.test("does not let a shadowed byteLength bypass the inbox body size limit", async () => {
+  const oversizedChunk = new Uint8Array(new TextEncoder().encode("{\"ok\":true}"));
+  Object.defineProperty(oversizedChunk, "byteLength", { value: 1 });
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(oversizedChunk);
+      controller.close();
+    },
+  });
+  assertEquals(await readInboxJsonBody(stream, 4), {
+    ok: false,
+    status: 413,
+    error: "Request is too large.",
+  });
+  assertEquals(stream.locked, false);
+});
