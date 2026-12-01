@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { classifyTurnstileResponse } from "../_shared/turnstile-siteverify-response.ts";
+import { readInboxJsonBody } from "../_shared/inbox-request-body.ts";
 
 const ALLOWED_ORIGINS = new Set(["https://hapn.info", "https://www.hapn.info"]);
 const SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
@@ -27,33 +28,9 @@ Deno.serve(async (req: Request) => {
   if (!ALLOWED_ORIGINS.has(origin)) return json({ error: "Origin not allowed" }, 403);
 
   try {
-    // Enforce the body limit while reading the stream. Content-Length is optional
-    // and can be omitted by chunked requests, so it must never be the only guard.
-    const maxBodyBytes = 16000;
-    const reader = req.body?.getReader();
-    if (!reader) return json({ error: "Invalid request body." }, 400);
-    const chunks: Uint8Array[] = [];
-    let totalBytes = 0;
-    try {
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        totalBytes += value.byteLength;
-        if (totalBytes > maxBodyBytes) {
-          await reader.cancel();
-          return json({ error: "Request is too large." }, 413);
-        }
-        chunks.push(value);
-      }
-    } finally {
-      reader.releaseLock();
-    }
-    const bodyBytes = new Uint8Array(totalBytes);
-    let bodyOffset = 0;
-    for (const chunk of chunks) {
-      bodyBytes.set(chunk, bodyOffset);
-      bodyOffset += chunk.byteLength;
-    }
+    const parsedBody = await readInboxJsonBody(req.body, 16000);
+    if (!parsedBody.ok) return json({ error: parsedBody.error }, parsedBody.status);
+    const body = parsedBody.body;
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
