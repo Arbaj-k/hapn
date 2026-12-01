@@ -1,0 +1,59 @@
+name: Phase 4 PostgreSQL runtime simulation
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "supabase/migrations/20261130190000_phase4_college_verification_student_profiles.sql"
+      - "supabase/migrations/20261130200000_phase4_finalize_student_verification.sql"
+      - "supabase/migrations/20261130210000_phase4_verification_request_cancellation_status.sql"
+      - "supabase/migrations/20261130220000_phase4_atomic_email_verification_rate_limit.sql"
+      - "supabase/migrations/20261201180000_phase4_public_student_profile_ids.sql"
+      - "tests/phase4-postgres-runtime.sql"
+      - ".github/workflows/phase4-postgres-runtime.yml"
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "supabase/migrations/20261130190000_phase4_college_verification_student_profiles.sql"
+      - "supabase/migrations/20261130200000_phase4_finalize_student_verification.sql"
+      - "supabase/migrations/20261130210000_phase4_verification_request_cancellation_status.sql"
+      - "supabase/migrations/20261130220000_phase4_atomic_email_verification_rate_limit.sql"
+      - "supabase/migrations/20261201180000_phase4_public_student_profile_ids.sql"
+      - "tests/phase4-postgres-runtime.sql"
+      - ".github/workflows/phase4-postgres-runtime.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-runtime:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: hapn_phase4_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d hapn_phase4_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: hapn_phase4_test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Apply exact Phase 4 migrations and run disposable Auth/profile scenarios
+        run: psql -v ON_ERROR_STOP=1 -f tests/phase4-postgres-runtime.sql
