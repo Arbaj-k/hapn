@@ -7,6 +7,7 @@ on:
       - "supabase/migrations/20261130230000_phase5_anonymous_chat_block_controls.sql"
       - "supabase/migrations/20261201170000_phase5_restore_matchmaking_rate_limits.sql"
       - "tests/phase5-matchmaking-postgres-runtime.sql"
+      - "tests/phase5-matchmaking-concurrency-postgres.sql"
       - ".github/workflows/phase5-matchmaking-postgres.yml"
   push:
     branches: ["main"]
@@ -53,4 +54,6 @@ jobs:
           sudo apt-get install -y postgresql-client
 
       - name: Run Phase 5 matchmaking transactional runtime checks
-        run: psql -v ON_ERROR_STOP=1 -f tests/phase5-matchmaking-postgres-runtime.sql
+        run: |
+          psql -v ON_ERROR_STOP=1 -f tests/phase5-matchmaking-postgres-runtime.sql
+          psql -v ON_ERROR_STOP=1 -f tests/phase5-matchmaking-concurrency-postgres.sql
