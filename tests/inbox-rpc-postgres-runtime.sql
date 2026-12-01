@@ -26,7 +26,15 @@ create table public.hapn_inbox (
 );
 \ir ../supabase/migrations/20261130180000_inbox_turnstile_server_verification.sql
 
-do $$
+-- Execute a real RPC call while operating as service_role.
+set role service_role;
+select public.submit_hapn_inbox(
+  null,null,'Role','Check','service-role@example.test',null,
+  'Called with SET ROLE service_role','message',null,null
+);
+reset role;
+
+do $
 declare
   v_rpc regprocedure := 'public.submit_hapn_inbox(uuid,uuid,text,text,text,text,text,text,uuid,text)'::regprocedure;
   v_id uuid;
