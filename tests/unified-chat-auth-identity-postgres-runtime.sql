@@ -26,6 +26,10 @@ grant usage on schema auth to authenticated;
 grant execute on function auth.jwt(), auth.uid() to authenticated;
 
 create table public.chat_rooms(id text primary key,is_open boolean not null default true);
+alter table public.chat_rooms enable row level security;
+create policy "Chat rooms readable by visitors"
+on public.chat_rooms for select to anon,authenticated using (is_open=true);
+grant select on public.chat_rooms to anon,authenticated;
 create table public.chat_messages(
  id uuid primary key default gen_random_uuid(),
  room_id text not null references public.chat_rooms(id),
