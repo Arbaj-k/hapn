@@ -417,3 +417,61 @@ The linked production project has no Supabase development branches. The Supabase
 - Preserve the nine existing Campus Board/Auth identities; profile backfill must map existing Auth UUIDs and must not create duplicate Auth users.
 
 This checkpoint is metadata/source inventory only. No production DDL, DML, migration-ledger repair, project branching, Edge Function deployment, or website deployment was performed.
+
+## Historical migration source recovery — 1 December 2026
+
+Git history was inspected through the migration-directory commit history (including older commits, not just the current directory). Full SQL file contents were successfully retrieved at their historical commit refs for these 15 migration files:
+
+| Historical migration file | Source commit |
+|---|---|
+| `20261002_event_end_featured.sql` | `fe41bb521d99680973986d83a3a485570b582f28` |
+| `20261003_allow_multiple_categories.sql` | `853eb4b05336c00ab83b69755d5b04e33fe7ad7f` |
+| `20261010_optional_event_date_time.sql` | `526e552748c34a9d76c8a5091b8d68eace189698` |
+| `20261010_all_event_fields_optional.sql` | `342397ecbd0bcb6e16f22f293b814e326cc6804f` |
+| `20261020_event_submission_rate_limit.sql` | `5c9730fc8e5e4c3c238b3bfb720850fcfbe59167` |
+| `20261020_admin_mfa_hardening.sql` | `1945670047289cd9eb70411c58d9c27b527ded44` |
+| `20261021_create_fests.sql` (original table/RLS definition) | `55ab83b1961acff10837f3f1e2a359a2d8fad7b4` |
+| `20261021_add_fest_activities.sql` | `8ed5e0ff7ac8ef2254cade3332eb9cde8c4367e2` |
+| `20261021_add_fest_registration_link.sql` | `a6a3229fa176b5c7febbd8cd917b96786dcaf1a6` |
+| `20261021_remove_fest_activity_limit.sql` | `7b63eccf3066decd833d097f5d7402e1690c81f8` |
+| `20261115000000_campus_board_email_domains.sql` | `5c88f77d36b8d7d3ad689b88d0d342c8fae856b8` |
+| `20261115000100_campus_board_posts.sql` | `ea2969b1fd5669eedb892ef3ad3ef45a69c211d5` |
+| `20261115000500_privacy_hardening_campus_board.sql` | `2a61124278f2b0c656e6663042cff136369a0233` |
+| `20261126000100_public_campus_board_preview.sql` | `54dc4306c99f9d679de21533c224ee490cd5961b` |
+| `20261126000400_hapn_inbox.sql` | `df2a7689dc935d9460e5481120c8786cc2d1aca7` |
+
+This is source recovery, not an execution ledger. Seven of these files have names that directly correspond to hosted ledger migration names after normalizing timestamps and underscores: the three fest changes, Campus Board email domains, Campus Board posts, Campus Board privacy hardening, and public Campus Board preview. The Hapn Inbox source file is a candidate source for the differently named hosted inbox migration, but that mapping still needs exact provenance confirmation. The other recovered files are historical repository artifacts and must not be presumed applied merely because their source exists.
+
+A notable history hazard was found: `20261021_create_fests.sql` was later edited in place. Its original table/RLS body is preserved at commit `55ab83b...`; a later commit `9cb2091...` leaves the file containing only the `is_admin()` helper. Therefore, the current file at a later ref is not a reliable substitute for the original migration body. Do not rewrite or replay that history.
+
+### Existing Campus Board identity backfill — read-only integrity result
+
+A fresh aggregate-only query joined the nine `campus_members` rows to `auth.users` and `profiles` by UUID:
+
+| Integrity check | Result |
+|---|---:|
+| Campus members | 9 |
+| Linked Auth users | 9 |
+| Orphan Campus Board rows | 0 |
+| Existing profiles for those members | 0 |
+| Missing profiles | 9 |
+| Non-student profile collisions | 0 |
+| Distinct member UUIDs | 9 |
+| Distinct member emails | 9 |
+
+This is a clean identity-mapping starting point for a staging dry run: all nine Campus Board rows map to existing Auth users, with no duplicate UUID/email values or existing profile-role collisions detected in this aggregate. It does not yet prove that the Phase 4 migration's profile backfill is safe against every production constraint/trigger; those must be checked in staging before any production write.
+
+No migration was applied, repaired, or marked as executed. No user/profile rows were modified.
+
+## Phase 4 profile-schema compatibility review — read-only — 1 December 2026
+
+The current production profile schema was compared with the ordered Phase 4 base migration.
+
+- Production currently permits only `super_admin` and `college_admin` roles. The Phase 4 base migration explicitly replaces both role constraints to admit `student` before inserting student rows. This ordering is correct in the reviewed migration source; the present constraint is not, by itself, a blocker.
+- The current `profiles` primary key is `user_id`; its email index is non-unique, so the nine Auth-linked Campus Board rows do not encounter a profile-email uniqueness constraint from this schema.
+- `campus_members.user_id` is the primary key and references `auth.users(id)`; `college_id` references `colleges(id)` with RESTRICT. Its lower(email) unique index is present, and the aggregate check found nine distinct member emails.
+- `college_email_domains.domain` is unique and its existing domain-format check is present.
+- The only current profile trigger observed is the Phase 2 security-audit trigger for insert/update/delete. The Phase 4 migration adds its own profile guards/synchronization triggers and does not replace this audit trigger.
+- Existing `profiles` rows remain admin profiles; the Phase 4 campus-member insert uses `ON CONFLICT (user_id) DO NOTHING`, and the general Auth backfill excludes existing profile rows and pending admin invitations.
+
+This supports compatibility at the catalog/constraint level, but is not a staging migration test. Before activation, the complete ordered Phase 4 chain still needs to run on a disposable staging database with the same baseline schema and data shape. Validate the audit trigger behavior for the nine inserted student profiles, all Phase 4 constraints/triggers/RPC grants, and the existing Campus Board policies/storage dependencies. Do not apply the chain to production on the basis of this read-only review alone.
