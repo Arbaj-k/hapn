@@ -336,3 +336,33 @@ Coverage present:
 - Before production activation, run the complete migration chain against a disposable production restore, then run the exact PostgreSQL fixtures and browser smoke suite on the final candidate commit. Re-run the read-only production preflight immediately before any authorized activation.
 
 No source migrations, test fixtures, workflow definitions, production schema/data, migration ledger, Auth settings, or Edge Functions were changed in this pass; only this audit document is updated.
+
+
+## Hosted Phase 2–5 migration-order reconciliation — 1 December 2026
+
+A fresh read-only `list_migrations` of the hosted production project was compared with the current `main` migration directory. The hosted ledger currently contains `20261130213826_phase2_security_audit_and_feature_flags`, but none of the following candidate Phase 3–5 migrations:
+- Phase 3: `20261130000200`, `20261130000300`, `20261130000400`, `20261130000500`.
+- Phase 4: `20261130190000`, `20261130200000`, `20261130210000`, `20261130220000`, `20261201180000`.
+- Phase 5: `20261130230000`, `20261130245000`, `20261201160000`, `20261201170000`, `20261202000100`.
+- Event submission follow-on guards: `20261201100000` and `20261201110000`.
+
+### Ordering implications
+
+- The Phase 3 filenames sort before the already-recorded Phase 2 migration version. Phase numbering is therefore not the same as migration timestamp order. Phase 2 is already recorded remotely and must not be replayed just to make a numbered sequence.
+- Phase 3 migrations are a dependency chain: AAL2 guard -> inactive-admin guard -> live-session/revocation guard -> service-role live-session RPC.
+- Phase 4 provisioning base must precede its finalization, request-status/cancellation, and atomic email-verification rate-limit migrations. The public student-profile UUID migration follows the profile foundation.
+- Phase 5 block controls must precede matchmaking restoration, which explicitly preflights `chat_user_blocks`, `chat_match_rate_limits`, `chat_match_queue`, and `chat_private_conversations`.
+- Phase 5 report-retention hardening explicitly preflights the chat report/message/conversation/audit tables and aborts on stale queue conversation references; inspect and resolve those references in a disposable restore before it is run.
+- Community abuse/private-report guard requires the existing chat community/private-chat tables.
+- Unified chat identity is a behavior-changing forward migration from anonymous-only chat to authenticated Hapn identities; run it after the legacy Phase 5 fixtures and validate the final authenticated client flows.
+- Event submission rate limiting precedes its review MFA guard; the latter explicitly requires the Phase 3 AAL2 and live-session guard functions.
+
+### Rehearsal status and safety
+
+- Hosted migration ledger and Supabase branch list were read only. No development branches currently exist.
+- A Supabase development branch was not created: branch creation can incur hourly charges and requires explicit cost approval. No cost-bearing environment was provisioned.
+- This is therefore a source/ledger ordering reconciliation, **not** a completed disposable-restore rehearsal.
+- Production migration history remains incomplete relative to current main. Do not run `db push --include-all`, `migration repair`, manual replay, or `apply_migration` on production. Do not infer that a migration is safe to apply merely because its version is absent.
+- Next safe validation requires an approved disposable restore/branch or a separately provisioned staging database, exact hosted SQL provenance for unmatched historical migrations, full chain execution with `ON_ERROR_STOP`, and all PostgreSQL/browser/Auth tests against that isolated environment.
+
+No production schema, data, Auth configuration, Edge Functions, migration ledger, or branch resources were changed in this pass.
