@@ -17,6 +17,12 @@
     window.sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, {
       auth: { persistSession: true, storage: window.localStorage, autoRefreshToken: true, detectSessionInUrl: false, storageKey: 'hapn-auth-session' }
     });
+    // A pending college-verification token is tab-scoped and must not survive sign-out.
+    window.sb.auth.onAuthStateChange(function (event) {
+      if (event === 'SIGNED_OUT') {
+        try { window.sessionStorage.removeItem('hapn-college-verification-token'); } catch (_) { /* Storage may be unavailable. */ }
+      }
+    });
     // Public pages always use an anonymous client, even when a College Admin is signed in
     // in the same browser tab. This keeps public event discovery separate from tenant RLS.
     window.sbPublic = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, {

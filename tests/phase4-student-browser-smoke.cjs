@@ -26,7 +26,9 @@ const mockSupabase = `(() => {
   const record = entry => { window.__phase4Calls.push(entry); localStorage.setItem('phase4-browser-calls',JSON.stringify(window.__phase4Calls)); };
   const saveSession = value => { session=value; if(value)localStorage.setItem('phase4-browser-session',JSON.stringify(value)); else localStorage.removeItem('phase4-browser-session'); };
   const ok = data => ({data,error:null});
+  let authStateCallback = null;
   const auth = {
+    onAuthStateChange: callback => { authStateCallback=callback; return {data:{subscription:{unsubscribe(){}}}}; },
     getSession: async () => ok({session}),
     getUser: async () => ok({user:session?.user || null}),
     signUp: async args => { record(['signUp',args.email]); saveSession({user}); return ok({user,session}); },
@@ -36,7 +38,7 @@ const mockSupabase = `(() => {
     exchangeCodeForSession: async code => { record(['exchangeCodeForSession',code]); saveSession({user}); return {error:null}; },
     setSession: async tokens => { record(['setSession']); saveSession({user}); return {error:null}; },
     updateUser: async () => ({error:null}),
-    signOut: async () => { saveSession(null); return {error:null}; }
+    signOut: async () => { saveSession(null); authStateCallback?.('SIGNED_OUT',null); return {error:null}; }
   };
   const from = table => {
     const q = {
@@ -52,7 +54,8 @@ const mockSupabase = `(() => {
     return q;
   };
   const rpc = async name => { if(name==='request_manual_college_verification'){manualPending=true;return ok('request-test');} if(name==='get_my_college_verification_request')return ok(manualPending?[{status:'pending',admin_note:null}]:[]); return ok([]); };
-  const client = {auth,from,rpc,storage:{from:()=>({getPublicUrl:()=>({data:{publicUrl:'/avatar.png'}})})}};
+  const functions = {invoke: async (name,args) => { record(['invoke',name,args.body.action]); return ok({success:true,return_path:'/profile/'}); }};
+  const client = {auth,from,rpc,functions,storage:{from:()=>({getPublicUrl:()=>({data:{publicUrl:'/avatar.png'}})})}};
   window.supabase = {createClient:() => client};
 })();`;
 
@@ -77,6 +80,12 @@ async function run() {
     await page.waitForFunction(()=>document.querySelector('#manual-submit')?.disabled===true);
     assert.match(await page.locator('#account-notice').innerText(),/Manual verification request submitted/i);
 
+    // An active session should bypass the login form and continue to the requested page.
+    await page.goto(base+'/login/?next=%2Fprofile%2F');
+    await page.waitForURL('**/profile/');
+    assert.equal(await page.evaluate(()=>window.__phase4Calls.filter(call=>call[0]==='signInWithPassword').length),0);
+    await page.evaluate(()=>sb.auth.signOut());
+
     await page.goto(base+'/login/');
     await page.locator('#email').fill('student@example.test');
     await page.locator('#password').fill('test-password-123');
@@ -95,11 +104,40 @@ async function run() {
     assert.equal(await page.evaluate(()=>window.__phase4Calls.at(-1)[0]),'exchangeCodeForSession');
 
     await page.evaluate(()=>{localStorage.removeItem('phase4-browser-session');});
+    const verificationToken='a'.repeat(64);
+    await page.goto(base+'/verify-college-email/?token='+verificationToken);
+    await page.waitForURL('**/login/?next=%2Fverify-college-email%2F');
+    assert.equal(new URL(page.url()).searchParams.get('next'),'/verify-college-email/');
+    assert.equal(await page.evaluate(()=>location.href.includes('token=')),false);
+    assert.equal(await page.evaluate(()=>sessionStorage.getItem('hapn-college-verification-token')),verificationToken);
+    await page.locator('#email').fill('student@example.test');
+    await page.locator('#password').fill('test-password-123');
+    await page.locator('#login-submit').click();
+    await page.waitForURL('**/verify-college-email/');
+    await page.waitForFunction(()=>document.querySelector('#account-notice')?.textContent.includes('Your college email is verified'));
+    assert.equal(await page.evaluate(()=>location.href.includes('token=')),false);
+    assert.equal(await page.evaluate(()=>sessionStorage.getItem('hapn-college-verification-token')),null);
+    assert.equal(await page.evaluate(()=>window.__phase4Calls.at(-1)[0]),'invoke');
+
+    await page.evaluate(()=>{localStorage.removeItem('phase4-browser-session');sessionStorage.setItem('hapn-college-verification-token','b'.repeat(64));});
+    await page.goto(base+'/login/?next=%2Fverify-college-email%2F');
+    await page.locator('#google-login').click();
+    await page.waitForFunction(()=>window.__phase4Calls.some(call=>call[0]==='signInWithOAuth'));
+    await page.goto(base+'/auth/callback/?code=mock-google-code&next=%2Fverify-college-email%2F');
+    await page.waitForURL('**/verify-college-email/');
+    await page.waitForFunction(()=>document.querySelector('#account-notice')?.textContent.includes('Your college email is verified'));
+    assert.equal(await page.evaluate(()=>sessionStorage.getItem('hapn-college-verification-token')),null);
+    assert.equal(await page.evaluate(()=>location.href.includes('token=')),false);
+
+    await page.evaluate(()=>sessionStorage.setItem('hapn-college-verification-token','c'.repeat(64)));
+    await page.evaluate(()=>sb.auth.signOut());
+    assert.equal(await page.evaluate(()=>sessionStorage.getItem('hapn-college-verification-token')),null);
+
     await page.goto(base+'/profile/');
     await page.waitForURL('**/login/?next=*');
     assert.match(page.url(),/login\/\?next=/);
 
-    console.log('Phase 4 student browser smoke passed: signup, login, recovery request, OAuth/Auth callback session exchange, and unauthenticated profile redirect.');
+    console.log('Phase 4 student browser smoke passed: signup, login, recovery, callback, unauthenticated profile redirect, and token-safe signed-out email verification return.');
   } finally {
     await browser.close();
     server.close();

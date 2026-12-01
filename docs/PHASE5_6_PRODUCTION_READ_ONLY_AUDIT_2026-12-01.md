@@ -685,3 +685,195 @@ The Phase 4 public-ID follow-up would then assign opaque UUIDs to the resulting 
 - **Remaining rollout gate:** Phase 3 admin MFA is not fully enrolled (2 of 4 active admins have verified TOTP). Do not enable AAL2 enforcement or proceed with dependent admin workflow rollout until the remaining admins enroll and complete a verified AAL2 sign-in.
 
 This preflight is a snapshot of the inspected production state on 1 December 2026. Re-run it immediately before any future migration application because production data and catalog state may change.
+
+
+## Anonymous-chat bootstrap provenance follow-up — 1 December 2026
+
+A targeted GitHub search for the original chat schema and matchmaking definitions found the following:
+
+- `dev/anonymous-chat-schema.sql` (historical commit `44de21f22532333aa465e711b8cb84f60e24db7f`) is the development-only baseline for group chat tables, initial RLS and grants.
+- `dev/anonymous-chat-random-match-migration.sql` (historical commit `b51b954d1ee3a09af201ede5cb54e7af96b50e6c`) contains the development draft for `chat_match_queue`, `chat_private_conversations`, `chat_private_messages`, matching/leave RPCs and initial participant policies.
+- `dev/anonymous-chat-setup.md` records that the original public chat setup, Realtime publication, random private-chat schema/RPCs, and follow-up report policy were manually applied to the correct Supabase project. It also notes that the original production setup SQL was not included in the recovered artifacts.
+
+The live-effect documentation in the existing reconciliation records that Realtime currently includes `chat_messages` and `chat_private_messages`, and that current participant policies and later report-only moderation superseded the early raw-admin-read policy.
+
+**Classification:** historical manual-application evidence and live-effect corroboration recovered; exact hosted SQL bodies for `create_anonymous_chat_tables`, `enable_realtime_for_anonymous_chat_messages`, `restrict_chat_policies_to_anonymous_sessions`, `hapn_random_private_chat`, and related early chat ledger entries remain unrecovered. The `dev/` SQL drafts are not exact production sources and must not be replayed.
+
+No production SQL, migration ledger, data, policies, or functions were changed.
+
+
+## Event-submission and poster-storage provenance follow-up — 1 December 2026
+
+A targeted search of the early repository bootstrap, README instructions, tracked storage-policy changes, and later admin-security migrations recovered additional **poster-storage provenance**, but not the original hosted event-submission table/moderation SQL bodies.
+
+### Poster bucket bootstrap evidence
+
+- The repository's original `supabase/schema.sql` contains an explicit bootstrap block for `storage.buckets`: it inserts bucket `event-posters` as public, with a 5 MiB file-size limit and allowed MIME types `image/jpeg`, `image/png`, and `image/webp`. It creates public-read access and initial admin-only insert/update/delete policies on `storage.objects`.
+- The README's setup instructions explicitly say that `schema.sql` already creates the `event-posters` bucket and its policies, and tell an operator to run the schema script / inspect Storage in the dashboard. This is strong evidence that the initial bucket provisioning was part of the manual bootstrap workflow, rather than a recovered standalone hosted migration file.
+- The original bootstrap storage policy is broad at the role level: any account accepted by the original `public.is_admin()` helper can upload, replace, or delete objects in the bucket. The README confirms intended public viewing and admin-only writes; it does not prove the exact SQL body of hosted ledger entry `event_submission_poster_uploads`.
+- `20261112_multi_college_platform.sql` is a recovered tracked follow-up. It drops the original generic admin write policies and replaces them with separate Super Admin policies plus College Admin policies constrained to the first folder segment matching `public.current_college_id()::text`. This is a concrete source for the later college-folder-scoping behavior, not the initial bucket creation or original hosted migration body.
+- `20261020_admin_mfa_hardening.sql` is another recovered tracked follow-up: it replaces generic event-poster write policies with MFA-gated upload/update/delete policies using `public.is_admin_mfa()`. This is a later security layer, not evidence that the original bootstrap policies were AAL2-gated.
+- Current Phase 3 migrations add database triggers on `storage.objects` for `event-posters` to require AAL2 and a live admin session on privileged writes. Those source migrations are not production-applied, as separately recorded in the Phase 3 activation audit.
+
+### Event-submission table and moderation bootstrap
+
+- The early README/schema bootstrap recovered here documents the original `events` table and event-poster bucket; it does not recover an exact original `CREATE TABLE public.event_submissions` body or the original moderation-policy SQL.
+- The earliest event-submission admin page/client ancestry establishes that the table and bucket were already in use before later tracked migrations. PR #40 is a subsequent rate-limit change; later tracked migrations add college association/review scoping, nullable dates, and Phase 3 rate-limit/AAL2 controls. These later files cannot be substituted for the original bootstrap SQL.
+- The four early hosted rows — `event_submissions_moderation`, `event_submission_poster_uploads`, `harden_event_submission_validation`, and `harden_event_submission_rules_v2` — therefore remain **unrecovered exact SQL bodies**. The poster bucket's bootstrap source and later policy evolution are now better documented, but the exact hosted row-to-file mapping is still unproven.
+
+### Safe reconciliation outcome
+
+- Classify the initial `event-posters` bucket and generic public-read/admin-write policies as **repository bootstrap source recovered; manual-application provenance supported by README; exact hosted ledger body unproven**.
+- Classify the college-folder scoping and MFA policy changes as **tracked later source recovered**, with their own production activation status checked separately.
+- Do not replay `supabase/schema.sql` against production: it is a broad bootstrap script, not a forward-only migration, and contains policy/bucket upsert operations.
+- Do not infer that the four early hosted event-submission rows are safe to mark applied from the current bucket/schema effects alone.
+- No production SQL, storage bucket, storage object, policy, migration ledger, or event-submission data was changed during this follow-up.
+
+
+## Event submission live-catalog reconciliation — read-only refresh, 1 December 2026
+
+A fresh read-only production catalog query compared the live `storage.objects` policies for `event-posters` and all CHECK/FK/PK constraints on `public.event_submissions`.
+
+### Live poster policy set confirmed
+
+- Public SELECT is limited to `bucket_id = 'event-posters'`.
+- Public INSERT is not general bucket upload: it requires the first folder segment to be `submissions`, an allowed JPG/JPEG/PNG/WebP extension, and a UUID-shaped filename with matching image extension.
+- College Admin INSERT/UPDATE/DELETE is limited to the first folder segment matching `current_college_id()::text`.
+- Super Admin INSERT/UPDATE/DELETE policies are separate.
+- This confirms the intended least-privilege outcome of the later poster-storage evolution. It does not recover the exact SQL body of hosted migration `fix_public_event_poster_upload_filename_policy`, nor prove the original body of `event_submission_poster_uploads`.
+
+### Live event-submission constraints
+
+The current catalog includes HTTPS poster and registration-link checks, submitter email format and length checks, submitter-name/title length checks, content length checks, allowed status values, college foreign key, and nullable end-date ordering. Several overlapping constraints remain, including:
+- Three equivalent registration-link HTTPS checks under different names.
+- Two description length checks (5,000 and 10,000 characters).
+- Two short-description length checks (200 and 500 characters).
+- Two submitter-name length checks (1–100 and trimmed 2–100).
+- Two title length checks (1–120 and trimmed 3–120).
+
+These overlaps are live facts, not a recommendation to drop any constraint. Their exact migration provenance remains unresolved. The hosted name `fix_event_submission_email_validation_constraint` has a live email format constraint candidate, but exact source/body and whether it introduced or only repaired the check remain unproven.
+
+### Decision
+
+- The public poster-upload policy is currently constrained to a dedicated `submissions/` path and UUID filenames; this is materially safer than the original public-read/admin-write bootstrap.
+- The four original event-submission hosted SQL bodies remain unrecovered. The two later hosted names `fix_public_event_poster_upload_filename_policy` and `fix_event_submission_email_validation_constraint` also lack exact source files in the current repository inventory.
+- Preserve all overlapping constraints and storage policies until their historical source is mapped and a reviewed forward migration explicitly addresses them.
+- This was a read-only catalog inspection. No production SQL, policies, constraints, bucket settings, migration ledger, or event-submission rows were changed.
+
+
+## Campus Board unmatched hosted migrations — live-effect and source reconciliation, 1 December 2026
+
+A read-only production catalog refresh was paired with inspection of the current tracked Campus Board migration chain and browser usage.
+
+### Campus post image storage
+
+- Live bucket `campus-post-images` exists, is public, has a 5 MiB limit, and permits JPEG, PNG, WebP, and GIF.
+- Live storage policies allow public SELECT for this bucket. Authenticated INSERT/UPDATE/DELETE require `is_real_campus_user()` and the first folder segment of the object path to equal the caller's Auth UID.
+- The current Campus Board client uploads to `campus-post-images/{auth.uid()}/{timestamp}.jpg`, which is consistent with the live ownership-folder policy.
+- This verifies the current bucket and policy effect. It does not recover the original standalone hosted SQL body `campus_board_post_image_storage`; no exact migration source was found in current `main`. Do not reconstruct or replay that migration from the current state.
+
+### Campus Connect and member profile helpers
+
+- Live `ensure_campus_member()` is SECURITY DEFINER with an empty search_path. It requires a signed-in, email-confirmed user, excludes users already represented in `profiles`, maps the email domain to an active college/domain, and uses an upsert keyed by the campus-members primary key.
+- Live `update_campus_member_profile(text,text,text)` is SECURITY DEFINER with an empty search_path. It checks the caller's membership, trims the display name, validates academic year and optional WhatsApp phone, and updates the member/private-contact rows.
+- The current tracked source chain includes `20261115000000_campus_board_email_domains.sql`, `20261115000100_campus_board_posts.sql`, `20261115000300_campus_connect_original_backend.sql`, and `20261115000500_privacy_hardening_campus_board.sql`. These establish the later repository implementation and security posture. Their source/version names do not prove they are byte-identical to hosted entries such as `campus_connect_security_fixes`, `correct_campus_rpc_nullif_coalesce_calls`, or `fix_campus_member_profile_trim_function`.
+- The live helper definitions were inspected directly and do not show an ambiguous unqualified `user_id` reference in the current `ensure_campus_member()` body. This is a live-effect observation, not proof of the exact historical repair migration.
+
+### Public feed and visibility hardening
+
+- Live `get_public_campus_board_colleges()` returns active college IDs/names only; it is SECURITY DEFINER with an empty search_path.
+- Live `get_public_campus_board_posts(uuid)` is SECURITY DEFINER with an empty search_path and returns only the selected active college's active, non-expired posts with `visibility = 'all'`; it excludes posts present in `campus_post_reports`, orders newest first, and caps output at 100.
+- The tracked source chain includes a first global public-preview RPC (`20261126000100_public_campus_board_preview.sql`) followed by a college-scoped replacement (`20261126000300_share_n_care_college_scoping.sql`). The live function is stricter than that local college-scoping source because it additionally filters `visibility='all'` and excludes reported posts. Treat the hosted `safe_public_campus_board_feed`, `share_n_care_college_scoped_public_feed`, and `restrict_public_campus_posts_to_public_visibility` entries as a layered/hardened live effect; exact per-row SQL bodies remain unproven.
+- `20261126000200_revoke_anon_private_campus_reads.sql` is a tracked source for revoking anon table SELECT on private Campus Board tables; it is not itself proof of the original hosted row body.
+
+### Classification and safety decision
+
+- `campus_board_post_image_storage`: **live bucket/policies verified; exact original SQL source unrecovered**.
+- `campus_connect_security_fixes`, `correct_campus_rpc_nullif_coalesce_calls`, `fix_campus_member_profile_trim_function`: **live helper effects inspected; exact original hosted bodies unrecovered**.
+- `safe_public_campus_board_feed`, `share_n_care_college_scoped_public_feed`, `restrict_public_campus_posts_to_public_visibility`: **layered public-feed behavior verified; later tracked candidates exist, but exact hosted row-to-source mapping/body is not proven**.
+- No production bucket, object, policy, table, function, data, or migration-ledger row was changed. No historical draft or current migration was replayed.
+
+
+## Inbox, student notifications and event submission — fresh live reconciliation, 1 December 2026
+
+The hosted ledger was re-read from Supabase and the following current production catalog checks were performed. All checks were read-only.
+
+### Hapn Inbox
+
+- `hapn_inbox` exists with RLS enabled. Its only browser-facing policies are authenticated SELECT and UPDATE scoped to Super Admin or College Admin for `current_college_id()`.
+- Authenticated column privileges allow SELECT of inbox fields and UPDATE only of `status`, `admin_reply`, `replied_by`, `replied_at`, and `updated_at`; this matches the intended moderation write scope. Anon has no table policy/grant in the reviewed inventory.
+- Live `submit_hapn_inbox(uuid,text,text,text,text,text,text,uuid,text)` remains SECURITY DEFINER with an empty search_path and is the legacy 9-argument RPC. Its body validates message/source fields, derives event-report college from the event, and applies advisory-lock-backed email/account rolling quotas (3/hour + 8/day per normalized email; 5/hour + 12/day per authenticated user).
+- The Turnstile replacement is not active: the 10-argument RPC is absent, the migration `20261130180000_inbox_turnstile_server_verification.sql` is not in the hosted ledger, and the replacement Edge Function/secret activation has not been verified. Do not describe the public Inbox as Turnstile-protected yet.
+
+### Student in-app notifications
+
+- The hosted ledger contains `student_in_app_notifications` at `20261126115003`; current source candidate is `20261126001100_student_in_app_notifications.sql`.
+- Live `campus_notifications` has the expected `target_url` and `source_key` columns, and its notification type supports event, fest, connect and reply in addition to the original connection statuses.
+- Live triggers were confirmed for published college events, published college fests, new Connect posts, and community replies. Existing connection-request notification trigger is also present. The notification delivery helper and trigger functions use SECURITY DEFINER with an empty search_path; direct browser EXECUTE is revoked from the helper functions.
+- RLS on `campus_notifications` is enabled. Authenticated SELECT and UPDATE policies require a genuine Campus Board user and restrict rows to `auth.uid()`.
+- This is a strong live-effect match for the hosted student notification migration; the catalog confirms the schema/trigger behavior, not a byte-for-byte hosted SQL body.
+
+### Event submission moderation and security
+
+- Live `event_submissions` RLS includes public INSERT only for pending, unreviewed submissions tied to an active college; College Admin SELECT/UPDATE is scoped to `current_college_id()`; Super Admin retains the ALL policy. This matches the intended college-scoped moderation model.
+- The table remains date-optional and has its college FK. The live constraints still include overlapping URL and length checks previously recorded; do not drop duplicates without exact provenance.
+- Fresh catalog check: `limit_event_submission_rate()` is absent; there are zero user-defined triggers on `event_submissions`; Phase 3 AAL2 and live-session guard functions (`require_admin_aal2_for_sensitive_writes()`, `require_live_admin_session_for_sensitive_writes()`, `is_live_auth_session(uuid,uuid)`) are absent.
+- Therefore, the public event submission rate-limit and admin MFA/live-session enforcement migrations merged in PR #180 are still not production-active. Their source files are forward-only and depend on the Phase 3 security foundation; do not apply the event review guard ahead of those dependencies.
+- The older hosted event-submission validation/moderation rows remain only partially source-recovered. Current live constraints and policies show behavior, but cannot prove exact historical migration SQL.
+
+### Updated classification
+
+- `student_in_app_notifications`: **live behavior/schema/trigger effects verified; exact hosted body not independently compared**.
+- `create_hapn_inbox_and_college_scoped_moderation`, report-routing and inbox column-permission rows: **live table, RLS, trigger and column-grant effects verified; hosted source aliases are not exact-body proof**.
+- `strengthen_hapn_inbox_abuse_limits`: **live stronger rate limits verified; local weaker rate-limit candidate is superseded, not equivalent**.
+- `20261130180000_inbox_turnstile_server_verification`: **not in production ledger; 10-argument RPC absent; activation blocked**.
+- Event submission rate limit and MFA/live-session review guards: **not in production; explicit missing functions/triggers confirmed**.
+
+No production SQL, data, policies, constraints, Edge Functions, secrets, or migration-history rows were changed.
+
+
+## Final unmatched migration and legacy-collision pass — 1 December 2026
+
+### Ledger reconciliation totals
+
+A fresh Supabase migration-history read returned 69 rows and 68 distinct names. The current-main comparison recorded earlier remains:
+- 27 hosted rows with a normalized-basename candidate (26 distinct candidate names because `remove_fest_activity_limit` occurs twice).
+- 42 hosted rows without a same-name migration file in current `main`.
+- 61 current-main migration files without a same-name hosted row.
+- Only one exact version-plus-filename match in the prior row-level comparison.
+- The two hosted `remove_fest_activity_limit` versions remain unresolved as separate historical executions; one Git source blob was recovered, but it does not identify the body for each hosted row.
+
+These are inventory counts, not a list of migrations safe to replay. A candidate name, matching effect, or later replacement does not establish byte-identical SQL.
+
+### Push delivery and FCM token migration effects
+
+Fresh production catalog checks confirmed:
+- `fcm_device_tokens` exists with RLS enabled, unique FCM token, Auth-user FK with cascade, and a user index. No browser policies or anon/authenticated table grants were found; table privileges are limited to postgres and service_role.
+- `campus_push_deliveries` exists with RLS enabled, post primary key, college and post FKs, nonnegative recipient count, pending/sent status check, and college-created index. No browser policies or anon/authenticated table grants were found; table privileges are limited to postgres and service_role.
+- This corroborates the hosted `create_fcm_device_tokens` and `restrict_push_delivery_tables_to_service_role` security effects. It does not prove exact original hosted SQL bodies.
+
+### Event, fest and archive legacy behavior
+
+- Live `events` RLS has public read for published events, College Admin operations scoped to `current_college_id()`, and Super Admin policies.
+- Live `fests` RLS has public read for published fests, College Admin operations scoped to their college, and Super Admin management.
+- `event_archive` still exists with RLS enabled and a Super Admin-only management policy. The current archive-removal behavior is a UI/feature removal; 30 historical archive rows remain. No historical records were deleted.
+- These live catalog effects corroborate the multi-college, fest permission, event visibility and archive-disable lineage. They do not recover every hosted SQL body independently.
+
+### Remaining source-recovery boundary
+
+The repository/PR/commit history review and fresh live-effect checks do not recover exact SQL bodies for these older hosted entries:
+- Four early event-submission bootstrap/hardening entries: `event_submissions_moderation`, `event_submission_poster_uploads`, `harden_event_submission_validation`, `harden_event_submission_rules_v2`.
+- Later event repair entries: `fix_public_event_poster_upload_filename_policy`, `fix_event_submission_email_validation_constraint`.
+- Campus Board repair/storage entries: `fix_ensure_campus_member_user_id_ambiguity`, `campus_board_post_image_storage`, `campus_connect_security_fixes`, `correct_campus_rpc_nullif_coalesce_calls`, `fix_campus_member_profile_trim_function`, `safe_public_campus_board_feed`, `restrict_public_campus_posts_to_public_visibility`.
+- Early anonymous/private-chat bootstrap entries: `create_anonymous_chat_tables`, `enable_realtime_for_anonymous_chat_messages`, `restrict_chat_policies_to_anonymous_sessions`, `add_admin_moderation_policies_for_chat`, `chat_admin_read_messages_policy`, `hapn_random_private_chat`, and related early chat setup rows.
+- The standalone report-routing completion entry `complete_hapn_central_report_routing`; its live trigger/function effect is verified, but its standalone original body is not present in current migrations.
+- The duplicate `remove_fest_activity_limit` row's independent second body.
+
+Some later migrations supersede or harden these effects. Do not recreate old versions from live definitions or replay old SQL. Exact recovery now requires an external historical artifact not exposed by the repository or hosted ledger: original SQL Editor exports, migration backups, CI artifacts, or a database snapshot containing migration source. If those artifacts are unavailable, retain the explicit unrecovered classification.
+
+### Safe execution decision
+
+- No `migration repair`, `db push`, manual replay, `apply_migration`, or ledger-row deletion is authorized by this reconciliation.
+- No schema change should be applied solely to make the local migration directory resemble the hosted ledger.
+- Phase 3/4/5 activation remains dependency-gated as already recorded: Phase 3 AAL2/live-session foundation and verified admin enrollment precede dependent admin guards; Phase 4 student profile migration chain requires a staging dry run and production re-preflight; Phase 5 block controls require the Phase 4 identity prerequisites.
+- No production SQL, data, policy, bucket, Edge Function, secret, or migration-ledger state was changed during this pass.
