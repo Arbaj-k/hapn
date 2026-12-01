@@ -694,3 +694,30 @@ Read-only production verification now confirms the core live effects:
 - Both chat RPCs are executable by authenticated and service_role; neither is executable by PUBLIC or anon.
 
 Classification: **live-effect match** for the inbox rate-limit and anonymous matchmaking controls in PR #140. The exact hosted migration-ledger row/alias and full SQL-body provenance remain part of the 42-row reconciliation; this does not authorize replaying the migration or changing migration history. The production checks were read-only and did not submit test messages or mutate queue state.
+
+
+### Follow-up production verification: PR #196 chat community abuse and private-report guard
+
+Recovered current-main migration source:
+- `supabase/migrations/20261201160000_chat_community_abuse_and_private_report_guard.sql`
+- Blob SHA: `b594e47042ef9b29150124f17e21a4342c9f3ce9`
+- PR #196 merge commit: `b619af6b834a482c49723e949e5380f475639548`.
+
+The hosted migration ledger currently ends at `20261130213826`; it contains no `20261201160000` row. Read-only live catalog checks also show the PR #196 protections are **not fully installed**:
+- `enforce_chat_message_rate_limit()` and its `chat_message_rate_limit` trigger exist, but the live function is the older implementation: it does not reject a null `new.user_id`, does not overwrite client-supplied `created_at`, and does not serialize sends with a per-user advisory lock. Its 2-second and 20-per-minute checks are present.
+- No `enforce_chat_community_rate_limit()` function or matching rate-limit triggers were found on `chat_community_posts` / `chat_community_comments`.
+- No `hapn_guard_private_chat_report_insert()` function or corresponding `hapn_guard_private_chat_report_insert_trigger` was found on `chat_private_reports`.
+- RLS remains enabled on the inspected chat message/community/private-report tables. That is not a substitute for the missing trigger-side rate limits and active-participant report guard.
+
+Classification: **merged in GitHub, not present in hosted migration ledger, with missing live effects confirmed**. This is a concrete production security follow-up, not a reason to replay the migration out of order. Do not apply it until the migration-history mismatch is resolved and the migration's prerequisites/current live definitions are reconciled. No data writes were performed.
+
+### Follow-up production verification: PR #221 Phase 5 matchmaking rate-limit restoration
+
+Recovered current-main migration source:
+- `supabase/migrations/20261201170000_phase5_restore_matchmaking_rate_limits.sql`
+- Blob SHA: `48774761e83cfa9f32cefc6bacfae3fafdef3a43`
+- PR #221 merge commit: `b517fb25e1829aae557441eb3817cf70191b7452`.
+
+The hosted ledger has no `20261201170000` row. The live `chat_match_start(text)` and `chat_match_leave()` functions still contain the earlier PR #140-style rate-limit logic, but the live `chat_match_start` body does not include PR #221's Phase 5 block-aware partner exclusion (`chat_user_blocks`), stale matched-conversation cleanup, or active-conversation join to `chat_private_conversations`. Thus the old cooldown/attempt cap exists, but the later block-aware restoration is **not live-verified**. The `chat_match_rate_limits` table remains RLS-enabled and inaccessible to browser roles directly.
+
+Classification: **merged in GitHub, not present in hosted ledger, and PR #221's block-aware matchmaking update is not reflected in the live function definition**. Do not apply this migration independently: it explicitly requires `chat_user_blocks` and the Phase 5 table/function state. Resolve migration provenance and verify those prerequisites first. No production writes were performed.
