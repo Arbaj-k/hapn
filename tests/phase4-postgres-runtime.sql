@@ -200,10 +200,11 @@ begin
   if (select count(distinct public_id) from public.profiles)<>(select count(*) from public.profiles) then
     raise exception 'opaque public IDs are not unique';
   end if;
-  -- Replaying the Auth trigger must not duplicate or overwrite a profile.
-  perform public.handle_campus_member_signup() from auth.users where id='10000000-0000-4000-8000-000000000001';
+  -- Replaying the email-confirmation trigger must not duplicate or overwrite a profile.
+  update auth.users set email_confirmed_at=null where id='10000000-0000-4000-8000-000000000001';
+  update auth.users set email_confirmed_at=now() where id='10000000-0000-4000-8000-000000000001';
   if (select count(*) from public.profiles where user_id='10000000-0000-4000-8000-000000000001')<>1 then
-    raise exception 'Auth signup replay created duplicate profile';
+    raise exception 'Auth confirmation replay created duplicate profile';
   end if;
 end $$;
 
@@ -234,18 +235,21 @@ update public.profiles set college_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 where user_id='30000000-0000-4000-8000-000000000001';
 update auth.users set email_confirmed_at=now() where id='30000000-0000-4000-8000-000000000001';
 set role service_role;
-select public.issue_college_verification_token(
-  repeat('a',64),'30000000-0000-4000-8000-000000000001',
-  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','fresh@college-a.edu','/profile/',now()+interval '30 minutes'
-) as issued \gset
+do $ begin
+  if public.issue_college_verification_token(
+    repeat('a',64),'30000000-0000-4000-8000-000000000001',
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','fresh@college-a.edu','/profile/',now()+interval '30 minutes'
+  ) is not true then raise exception 'valid token issuance did not succeed'; end if;
+end $;
 reset role;
-do $$ begin
-  if :'issued'::boolean is not true then raise exception 'valid token issuance did not succeed'; end if;
-end $$;
 set role service_role;
-select public.complete_college_email_verification(
-  repeat('a',64),'30000000-0000-4000-8000-000000000001'
-) as completion \gset
+do $ declare v_result jsonb;
+begin
+  v_result:=public.complete_college_email_verification(
+    repeat('a',64),'30000000-0000-4000-8000-000000000001'
+  );
+  if v_result->>'success'<>'true' then raise exception 'verification completion did not return success'; end if;
+end $;
 reset role;
 do $$ begin
   if not exists(select 1 from public.profiles where user_id='30000000-0000-4000-8000-000000000001' and college_email_verified and verification_method='email_domain') then
@@ -277,7 +281,7 @@ where user_id='30000000-0000-4000-8000-000000000002';
 set role authenticated;
 select set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000002',false);
 select set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000002","aal":"aal1"}',false);
-select public.request_manual_college_verification('manual@college-b.edu','Runtime test') as request_id \gset
+select public.request_manual_college_verification('manual@college-b.edu','Runtime test');
 reset role;
 insert into auth.sessions(id,user_id,aal,not_after)
 values('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','20000000-0000-4000-8000-000000000003','aal2',now()+interval '1 hour');
@@ -303,14 +307,14 @@ where user_id='30000000-0000-4000-8000-000000000003';
 set role authenticated;
 select set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000003',false);
 select set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000003","aal":"aal1"}',false);
-select public.request_manual_college_verification('switch@college-a.edu',null) as switch_request \gset
+select public.request_manual_college_verification('switch@college-a.edu',null);
 reset role;
 insert into public.college_verification_tokens(token_hash,user_id,college_id,college_email,return_path,expires_at)
 values(repeat('b',64),'30000000-0000-4000-8000-000000000003','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','switch@college-a.edu','/profile/',now()+interval '30 minutes');
 update public.profiles set college_id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
 where user_id='30000000-0000-4000-8000-000000000003';
 do $$ begin
-  if not exists(select 1 from public.college_verification_requests where id=:'switch_request'::uuid and status='cancelled') then
+  if not exists(select 1 from public.college_verification_requests where user_id='30000000-0000-4000-8000-000000000003' and status='cancelled') then
     raise exception 'college switch did not cancel pending manual request';
   end if;
   if not exists(select 1 from public.college_verification_tokens where token_hash=repeat('b',64) and consumed_at is not null) then
