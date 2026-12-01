@@ -184,7 +184,7 @@ select user_id,college_id,'+911234567890' from public.campus_members;
 \ir ../supabase/migrations/20261201180000_phase4_public_student_profile_ids.sql
 
 -- Avatar storage provisioning must be present and constrained by the documented contract.
-do $
+do $$
 declare
   v_bucket storage.buckets%rowtype;
   v_policy_count integer;
@@ -213,7 +213,7 @@ begin
   if v_policy_count<>4 then
     raise exception 'expected four profile avatar storage policies, found %',v_policy_count;
   end if;
-end $;
+end $$;
 
 -- Backfill, role preservation, pending invitation exclusion, and idempotency.
 do $$
