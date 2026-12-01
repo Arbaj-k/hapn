@@ -9,7 +9,9 @@ on:
       - "supabase/functions/_shared/turnstile-siteverify-response.ts"
       - "supabase/functions/_shared/turnstile-siteverify-response_test.ts"
       - "supabase/functions/_shared/inbox-request-body.ts"
-      - "supabase/functions/_shared/inbox-request-body_test.ts"
+      - "supabase/functions/_shared/inbox-request-body_test.ts supabase/functions/_shared/inbox-auth_test.ts"
+      - "supabase/functions/_shared/inbox-auth.ts"
+      - "supabase/functions/_shared/inbox-auth_test.ts"
       - "supabase/functions/submit-hapn-inbox/index.ts"
       - ".github/workflows/turnstile-verification-tests.yml"
   push:
@@ -21,6 +23,8 @@ on:
       - "supabase/functions/_shared/turnstile-siteverify-response_test.ts"
       - "supabase/functions/_shared/inbox-request-body.ts"
       - "supabase/functions/_shared/inbox-request-body_test.ts"
+      - "supabase/functions/_shared/inbox-auth.ts"
+      - "supabase/functions/_shared/inbox-auth_test.ts"
       - "supabase/functions/submit-hapn-inbox/index.ts"
       - ".github/workflows/turnstile-verification-tests.yml"
   workflow_dispatch:
