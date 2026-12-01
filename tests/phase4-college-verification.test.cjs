@@ -49,6 +49,7 @@ assert.match(migration, /create policy "Students update own profile"/);
 assert.match(migration, /revoke insert, update, delete on public\.campus_members from public, anon, authenticated/);
 assert.match(migration, /create or replace function public\.update_campus_member_profile/);
 assert.match(migration, /guard_student_profile_update/);
+assert.match(migration, /new\.public_id is distinct from old\.public_id/);
 assert.match(migration, /new\.college_email_verified is distinct from old\.college_email_verified/);
 assert.match(migration, /profiles_reset_verification_on_college_change/);
 assert.match(migration, /profiles_expire_college_verification_tokens/);
