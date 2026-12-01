@@ -64,14 +64,14 @@ select
   (select count(*) from public.college_email_domains) as email_domain_rows,
   (select count(*) from public.college_email_domains where is_active is true) as active_email_domains,
   (select count(*) from public.admin_invitations where status='pending' and expires_at>pg_catalog.now()) as pending_admin_invitations,
-  (select count(*) from storage.buckets where id='avatars') as avatars_bucket_rows,
-  (select count(*) from storage.objects where bucket_id='avatars') as avatar_objects;
+  (select count(*) from storage.buckets where id='profile-avatars') as profile_avatars_bucket_rows,
+  (select count(*) from storage.objects where bucket_id='profile-avatars') as avatar_objects;
 
 -- 4. Phase 2–4 required objects: a false value means the prerequisite is not present.
 select 'phase2_phase3_objects' as check_name, object_name, object_exists
 from (values
   ('public.admin_audit_log', to_regclass('public.admin_audit_log') is not null),
-  ('public.feature_flags', to_regclass('public.feature_flags') is not null),
+  ('public.college_feature_flags', to_regclass('public.college_feature_flags') is not null),
   ('public.require_admin_aal2_for_sensitive_writes()', to_regprocedure('public.require_admin_aal2_for_sensitive_writes()') is not null),
   ('public.require_live_admin_session_for_sensitive_writes()', to_regprocedure('public.require_live_admin_session_for_sensitive_writes()') is not null),
   ('public.is_live_auth_session(uuid,uuid)', to_regprocedure('public.is_live_auth_session(uuid,uuid)') is not null)
@@ -109,7 +109,7 @@ from (values
   ('public.college_verification_requests', to_regclass('public.college_verification_requests') is not null),
   ('public.college_verification_tokens', to_regclass('public.college_verification_tokens') is not null),
   ('public.public_profiles', to_regclass('public.public_profiles') is not null),
-  ('storage.buckets.avatars', exists(select 1 from storage.buckets where id='avatars'))
+  ('storage.buckets.profile-avatars', exists(select 1 from storage.buckets where id='profile-avatars'))
 ) as objects(object_name,object_exists)
 order by object_name;
 
