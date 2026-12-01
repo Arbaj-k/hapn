@@ -74,7 +74,7 @@ async function run() {
         body:`window.turnstile={render:(target,opts)=>{window.__turnstileOpts=opts;return 'test-widget';},reset:()=>{}};`
       }));
       await page.goto(base+'/send-message/',{waitUntil:'domcontentloaded'});
-      await page.locator('#college option[value="bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"]').waitFor();
+      await page.locator('#college option[value="bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"]').waitFor({state:'attached'});
       await page.waitForFunction(()=>typeof window.__turnstileOpts?.callback==='function');
       assert.equal(await page.locator('#send-button').isDisabled(),true,'Submit stays disabled until Turnstile succeeds');
       await page.evaluate(()=>window.__turnstileOpts.callback('test-turnstile-token'));
