@@ -685,3 +685,18 @@ The Phase 4 public-ID follow-up would then assign opaque UUIDs to the resulting 
 - **Remaining rollout gate:** Phase 3 admin MFA is not fully enrolled (2 of 4 active admins have verified TOTP). Do not enable AAL2 enforcement or proceed with dependent admin workflow rollout until the remaining admins enroll and complete a verified AAL2 sign-in.
 
 This preflight is a snapshot of the inspected production state on 1 December 2026. Re-run it immediately before any future migration application because production data and catalog state may change.
+
+
+## Anonymous-chat bootstrap provenance follow-up — 1 December 2026
+
+A targeted GitHub search for the original chat schema and matchmaking definitions found the following:
+
+- `dev/anonymous-chat-schema.sql` (historical commit `44de21f22532333aa465e711b8cb84f60e24db7f`) is the development-only baseline for group chat tables, initial RLS and grants.
+- `dev/anonymous-chat-random-match-migration.sql` (historical commit `b51b954d1ee3a09af201ede5cb54e7af96b50e6c`) contains the development draft for `chat_match_queue`, `chat_private_conversations`, `chat_private_messages`, matching/leave RPCs and initial participant policies.
+- `dev/anonymous-chat-setup.md` records that the original public chat setup, Realtime publication, random private-chat schema/RPCs, and follow-up report policy were manually applied to the correct Supabase project. It also notes that the original production setup SQL was not included in the recovered artifacts.
+
+The live-effect documentation in the existing reconciliation records that Realtime currently includes `chat_messages` and `chat_private_messages`, and that current participant policies and later report-only moderation superseded the early raw-admin-read policy.
+
+**Classification:** historical manual-application evidence and live-effect corroboration recovered; exact hosted SQL bodies for `create_anonymous_chat_tables`, `enable_realtime_for_anonymous_chat_messages`, `restrict_chat_policies_to_anonymous_sessions`, `hapn_random_private_chat`, and related early chat ledger entries remain unrecovered. The `dev/` SQL drafts are not exact production sources and must not be replayed.
+
+No production SQL, migration ledger, data, policies, or functions were changed.
