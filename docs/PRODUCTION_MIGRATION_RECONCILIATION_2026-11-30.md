@@ -671,3 +671,9 @@ Additional read-only catalog checks now confirm:
 - `event-posters` bucket exists and is public-read with 5 MiB limit and JPEG/PNG/WebP MIME types.
 
 These checks promote the Campus Board image-storage and chat-realtime rows from source-only to effect-verified for the listed objects. They still do not establish exact SQL-body equivalence for any unmatched hosted migration row.
+
+### Anonymous guest signup: live function body verified
+
+The production definition of `public.handle_campus_member_signup()` was retrieved with `pg_get_functiondef`. It matches the recovered PR #83 design: anonymous Auth identities return immediately and are not inserted into `campus_members`; non-anonymous signups with existing profiles or pending admin invitations are bypassed; other users must have an active approved college email domain before a campus-member row is inserted. The function is SECURITY DEFINER with `search_path=''`, and the `auth.users` insert trigger is present.
+
+This verifies the functional behavior of the anonymous-chat signup exception. The hosted ledger's `allow_anonymous_chat_signup_without_campus_email` is therefore a **live-effect match** to PR #83's `20261115173000_allow_anonymous_chat_signup.sql`, but the different filename means it remains a semantic alias rather than an exact normalized filename match.
