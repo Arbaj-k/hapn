@@ -295,3 +295,19 @@ PR #221 was corrected in commit `6839ff624ad74261da53d1dea0e9c65b6e1b0992` and i
 The live `chat_match_rate_limits` schema was read-only verified: `user_id` primary key, `window_started_at`, `attempts`, `last_join_at`, and non-null `allow_immediate_next`; the follow-up references these existing columns. No production writes were made.
 
 The new source regression test is now checking active-conversation reuse, stale-row cleanup, polling behavior, queue insertion order, bidirectional blocks, and grants. It does not substitute for transactional PostgreSQL tests of concurrent match/block/leave operations. CI for the latest correction was queued at the time of this note; wait for completed checks before considering review complete.
+
+
+### PostgreSQL runtime coverage added to corrective PR #221
+
+The corrective PR now includes `tests/phase5-matchmaking-postgres-runtime.sql` and a dedicated GitHub Actions workflow using an ephemeral PostgreSQL 16 service database. The suite applies the original block-controls migration followed by the follow-up migration and exercises:
+- 15-second cooldown rejection;
+- eight attempts per ten-minute window and rejection of the ninth;
+- waiting-row polling without incrementing the attempt count;
+- the currently deployed `chat_match_leave()` immediate-next allowance (represented by the deployed function body in the isolated test fixture);
+- blocked-pair exclusion and successful matching after unblock;
+- active-conversation reuse and stale matched-row cleanup;
+- denial of matchmaking for a non-anonymous authenticated identity.
+
+The PostgreSQL runtime job passed on PR #221 head `8f44437647ba28d539d203eb88c25322118219a4`. Pages build, smoke, and Edge Function typecheck also passed on that head. The remaining MFA runtime checks were still running at the time of this update.
+
+This is an isolated PostgreSQL functional test, not a live production test. It does not yet stress two independent concurrent sessions racing to match or block the same pair. No production SQL was executed, no production data or migration ledger was changed, and PR #221 remains open/unmerged.
