@@ -546,3 +546,29 @@ This commit-history pass does not yet recover all remaining unmatched rows. Seve
 ### PR #222 CI final status
 
 For PR #222 head `8b56b3d700b871d56d79cb85ebf2edfff212aa50`, the latest workflow run completed successfully: smoke, PostgreSQL MFA runtime, Edge Function typecheck, admin MFA browser runtime, and Supabase Auth MFA runtime all passed. The separate GitHub Pages workflow build also passed and its deploy job was skipped. This is CI evidence only; PR #222 remains open and unmerged.
+## Anonymous-chat historical source recovery — development branch artifacts — 1 December 2026
+
+A targeted search of retained Git branches and PR history found three earlier SQL artifacts on branch `anonymous-chat-dev` (branch tip `030f066bcf59ba446519820afd808d16be28a315`):
+
+| Artifact | Historical commit | Classification |
+|---|---|---|
+| `dev/anonymous-chat-schema.sql` | `44de21f22532333aa465e711b8cb84f60e24db7f` | Development-only baseline for `chat_rooms`, `chat_messages`, `chat_reports`, their initial RLS and grants |
+| `dev/anonymous-chat-random-match-migration.sql` | `b51b954d1ee3a09af201ede5cb54e7af96b50e6c` | Development migration draft for `chat_match_queue`, `chat_private_conversations`, `chat_private_messages`, matching/leave RPCs and initial participant policies |
+| `dev/anonymous-chat-admin-read-policy.sql` | `d94e167690805878a32aab9a522a5d3f23baf915` | Development-only admin SELECT policy draft for group chat messages |
+
+These are real, recoverable historical source artifacts, but they are explicitly stored under `dev/` and contain development/manual-application warnings. They are **not proven to be the exact SQL bodies** for hosted ledger entries `create_anonymous_chat_tables`, `hapn_random_private_chat`, `add_admin_moderation_policies_for_chat`, or any other hosted migration. Later production migrations substantially changed chat policies and replaced raw admin message access with report-only moderation. Do not replay these drafts or treat their existence as proof that the hosted migrations ran.
+
+The older hosted chat migration effects are documented in the merged PR #170 reconciliation: the live chat schema, anonymous-only matching, realtime publication, current participant policies, expiry job, and later moderation restrictions were checked read-only. The old raw admin-read policies are superseded by the later report-only moderation design. This is **live effect verification**, not recovery of original hosted SQL bodies.
+
+### Historical event/admin source status
+
+The older `event_submissions_moderation`, `event_submission_poster_uploads`, `harden_event_submission_validation`, and `harden_event_submission_rules_v2` hosted names still have no exact source-body mapping in the current migration directory or the recovered development-only chat branch. Their live effects (current event submission schema, poster bucket and policies, and admin review posture) were inspected in the merged PR #170 report, but that does not establish exact historical SQL provenance.
+
+### Result and safe next step
+
+- Recovered: three historical anonymous-chat SQL drafts, each with exact Git commit provenance.
+- Not recovered: exact production SQL bodies for the hosted anonymous-chat ledger entries.
+- Superseded: raw chat admin SELECT policy drafts; current moderation uses report-only access.
+- Not authorized: replaying development SQL, editing the production migration ledger, or applying reconstructed SQL.
+
+Next validation should compare each recovered draft with the schema and policy state at the time of the original hosted migration, then search the original PR/branch commit ancestry for any production-ready migration conversion. If that exact source is absent, classify the hosted SQL body as unrecoverable while retaining the verified live-effect evidence.
