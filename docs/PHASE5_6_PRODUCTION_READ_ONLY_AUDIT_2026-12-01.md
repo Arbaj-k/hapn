@@ -475,3 +475,47 @@ The current production profile schema was compared with the ordered Phase 4 base
 - Existing `profiles` rows remain admin profiles; the Phase 4 campus-member insert uses `ON CONFLICT (user_id) DO NOTHING`, and the general Auth backfill excludes existing profile rows and pending admin invitations.
 
 This supports compatibility at the catalog/constraint level, but is not a staging migration test. Before activation, the complete ordered Phase 4 chain still needs to run on a disposable staging database with the same baseline schema and data shape. Validate the audit trigger behavior for the nine inserted student profiles, all Phase 4 constraints/triggers/RPC grants, and the existing Campus Board policies/storage dependencies. Do not apply the chain to production on the basis of this read-only review alone.
+
+## Migration candidate matrix refinement — hosted ledger row-level check — 1 December 2026
+
+A row-by-row comparison was rerun against all 69 hosted ledger rows and the current `main` migration directory. This refines the earlier 26-match summary: there are **27 hosted ledger rows with one normalized-basename candidate file**, because both hosted rows named `remove_fest_activity_limit` point to the same single repository candidate. There are 42 hosted rows with no normalized-basename candidate.
+
+The 27 candidate mappings (candidate filenames are not proof of exact SQL body or execution provenance):
+
+| Hosted version | Hosted name | Candidate repository file |
+|---|---|---|
+| `20261020203653` | `add_fest_activities` | `20261021_add_fest_activities.sql` |
+| `20261020210045` | `add_fest_registration_link` | `20261021_add_fest_registration_link.sql` |
+| `20261020212123` | `remove_fest_activity_limit` | `20261021_remove_fest_activity_limit.sql` |
+| `20261020212316` | `remove_fest_activity_limit` | `20261021_remove_fest_activity_limit.sql` |
+| `20261112084941` | `multi_college_platform` | `20261112_multi_college_platform.sql` |
+| `20261113190526` | `fest_carousel_order` | `20261114_fest_carousel_order.sql` |
+| `20261113190954` | `fests_college_admin_permissions` | `20261114_fests_college_admin_permissions.sql` |
+| `20261115052100` | `campus_board_email_domains` | `20261115000000_campus_board_email_domains.sql` |
+| `20261115052106` | `campus_board_posts` | `20261115000100_campus_board_posts.sql` |
+| `20261115065431` | `campus_connect_original_backend` | `20261115000300_campus_connect_original_backend.sql` |
+| `20261115081250` | `security_function_grants` | `20261115000400_security_function_grants.sql` |
+| `20261115082820` | `privacy_hardening_campus_board` | `20261115000500_privacy_hardening_campus_board.sql` |
+| `20261115084023` | `disable_event_archive` | `20261115000600_disable_event_archive.sql` |
+| `20261115175231` | `sharencare_home_carousel` | `20261115190000_sharencare_home_carousel.sql` |
+| `20261118220258` | `add_missing_foreign_key_indexes` | `20261119_add_missing_foreign_key_indexes.sql` |
+| `20261118220320` | `optimize_rls_auth_initplans` | `20261119_optimize_rls_auth_initplans.sql` |
+| `20261118220604` | `harden_chat_match_leave_identity_check` | `20261119_harden_chat_match_leave_identity_check.sql` |
+| `20261118220839` | `harden_campus_profile_and_request_rpcs` | `20261119_harden_campus_profile_and_request_rpcs.sql` |
+| `20261124131649` | `event_visibility_scope` | `20261124000100_event_visibility_scope.sql` |
+| `20261126072215` | `public_campus_board_preview` | `20261126000100_public_campus_board_preview.sql` |
+| `20261126072359` | `revoke_anon_private_campus_reads` | `20261126000200_revoke_anon_private_campus_reads.sql` |
+| `20261126113553` | `centralize_chat_reports_and_protect_private_chats` | `20261126000900_centralize_chat_reports_and_protect_private_chats.sql` |
+| `20261126113835` | `limit_chat_admin_access_to_reported_messages` | `20261126001000_limit_chat_admin_access_to_reported_messages.sql` |
+| `20261126115003` | `student_in_app_notifications` | `20261126001100_student_in_app_notifications.sql` |
+| `20261129114004` | `allow_undated_event_submissions` | `20261129090000_allow_undated_event_submissions.sql` |
+| `20261129133941` | `scope_event_submissions_to_college_admins` | `20261129000100_scope_event_submissions_to_college_admins.sql` |
+| `20261130213826` | `phase2_security_audit_and_feature_flags` | `20261130213826_phase2_security_audit_and_feature_flags.sql` |
+
+The duplicate hosted fest name has two distinct version entries but only one current candidate file. The original source body is recovered in Git history, but the ledger does not establish whether the second hosted row represents a second execution of identical SQL, a renamed/edited source, or another historical event. This remains a manual provenance item.
+
+The other 42 unmatched hosted names still require source recovery or explicit "unrecoverable" classification. Candidate file content must be compared with the exact historical Git blob at the likely migration commit before any row can be upgraded from "name candidate" to "body provenance verified".
+
+### CI snapshot for PR #222
+
+At this checkpoint, the documentation PR's GitHub Actions had smoke/build checks passing, while the admin MFA browser runtime and Supabase Auth MFA runtime jobs were still in progress. The GitHub Pages workflow's deploy job was skipped. No production migration or deployment action was requested or run as part of this audit.
