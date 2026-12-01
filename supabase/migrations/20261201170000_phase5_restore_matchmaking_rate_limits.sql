@@ -1,6 +1,5 @@
 -- Restore anonymous matchmaking anti-abuse limits while retaining Phase 5 block exclusion.
--- This follow-up intentionally replaces the Phase 5 function definition that omitted
--- the production cooldown, attempt cap, and leave-based immediate-next allowance.
+-- This follow-up preserves the block migration's active-conversation and stale-queue handling.
 begin;
 
 do $preflight$
@@ -42,12 +41,16 @@ begin
   where q.status = 'waiting'
     and q.queued_at < pg_catalog.now() - interval '15 minutes';
 
+  -- An active matched conversation is returned as-is, as in the block migration.
   select q.* into v_self
   from public.chat_match_queue q
+  join public.chat_private_conversations c on c.id = q.conversation_id
   where q.user_id = v_uid
+    and q.status = 'matched'
+    and c.ended_at is null
   limit 1;
 
-  if found and v_self.status = 'matched' and v_self.conversation_id is not null then
+  if found then
     return query
       select true, v_self.conversation_id,
         coalesce(
@@ -58,8 +61,24 @@ begin
     return;
   end if;
 
-  -- A user already waiting may poll without consuming another join attempt.
-  -- Only a genuinely new queue entry is subject to cooldown and attempt limits.
+  -- Remove stale matched rows before treating this as a fresh queue entry.
+  delete from public.chat_match_queue q
+  where q.user_id = v_uid
+    and q.status = 'matched'
+    and not exists (
+      select 1
+      from public.chat_private_conversations c
+      where c.id = q.conversation_id
+        and c.ended_at is null
+    );
+
+  -- Preserve an existing waiting row; polling it must not consume an attempt.
+  select q.* into v_self
+  from public.chat_match_queue q
+  where q.user_id = v_uid
+    and q.status = 'waiting'
+  for update;
+
   if not found then
     insert into public.chat_match_rate_limits
       (user_id, window_started_at, attempts, last_join_at)
@@ -96,6 +115,20 @@ begin
         last_join_at = pg_catalog.now(),
         allow_immediate_next = false
     where user_id = v_uid;
+
+    insert into public.chat_match_queue (user_id, nickname, status, queued_at)
+    values (v_uid, p_nickname, 'waiting', pg_catalog.now())
+    on conflict (user_id) do update
+      set nickname = excluded.nickname,
+          status = 'waiting',
+          conversation_id = null,
+          matched_user_id = null,
+          queued_at = excluded.queued_at;
+  else
+    update public.chat_match_queue
+    set nickname = p_nickname
+    where user_id = v_uid
+      and status = 'waiting';
   end if;
 
   select q.* into v_partner
@@ -113,18 +146,9 @@ begin
   for update skip locked;
 
   if not found then
-    insert into public.chat_match_queue (user_id, nickname, status, queued_at)
-    values (v_uid, p_nickname, 'waiting', pg_catalog.now())
-    on conflict (user_id) do update
-      set nickname = excluded.nickname
-      where public.chat_match_queue.status = 'waiting';
-
     return query select false, null::uuid, null::text;
     return;
   end if;
-
-  delete from public.chat_match_queue
-  where user_id = v_uid;
 
   v_conversation := pg_catalog.gen_random_uuid();
   insert into public.chat_private_conversations (id, user_a, user_b)
@@ -141,6 +165,7 @@ begin
     delete from public.chat_private_conversations
     where id = v_conversation;
 
+    -- The advisory lock should make this unreachable, but retain safe recovery.
     insert into public.chat_match_queue (user_id, nickname, status, queued_at)
     values (v_uid, p_nickname, 'waiting', pg_catalog.now())
     on conflict (user_id) do update
@@ -154,15 +179,12 @@ begin
     return;
   end if;
 
-  insert into public.chat_match_queue
-    (user_id, nickname, status, conversation_id, matched_user_id, queued_at)
-  values
-    (v_uid, p_nickname, 'matched', v_conversation, v_partner.user_id, pg_catalog.now())
-  on conflict (user_id) do update
-    set nickname = excluded.nickname,
-        status = 'matched',
-        conversation_id = excluded.conversation_id,
-        matched_user_id = excluded.matched_user_id;
+  update public.chat_match_queue
+  set status = 'matched',
+      conversation_id = v_conversation,
+      matched_user_id = v_partner.user_id
+  where user_id = v_uid
+    and status = 'waiting';
 
   return query select true, v_conversation, v_partner.nickname;
 end
