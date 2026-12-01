@@ -68,7 +68,7 @@ assert.match(sql.cancel, /status = 'cancelled'[\s\S]*?completed college verifica
 // Atomic token issuance, narrow redirect allowlist and one-time expiry.
 assert.match(sql.atomic, /pg_advisory_xact_lock/i);
 assert.match(sql.atomic, /p_token_hash !~ '\^\[0-9a-f\]\{64\}\$'/i);
-assert.match(sql.atomic, /p_return_path not in \('\\/profile\\/','\\/connect\\/board\\/'\)/i);
+assert.ok(sql.atomic.includes("p_return_path not in ('/profile/','/connect/board/')"), 'token return paths must use the fixed allowlist');
 assert.match(sql.atomic, /p_expires_at > pg_catalog\.now\(\) \+ interval '31 minutes'/i);
 assert.match(sql.atomic, /consumed_at is null and expires_at>pg_catalog\.now\(\)/i);
 assert.match(sql.atomic, /revoke all on function public\.issue_college_verification_token[\s\S]*?grant execute on function public\.issue_college_verification_token[\s\S]*?to service_role/i);
