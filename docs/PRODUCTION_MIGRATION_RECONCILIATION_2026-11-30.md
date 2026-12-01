@@ -556,3 +556,34 @@ The 42 hosted rows are enumerated below. This is a complete filename mismatch li
 ### Count reconciliation note
 
 The currently authoritative live ledger result is 68 rows, not 69. Any earlier summary saying 69 should be treated as stale; refresh the ledger again immediately before any CLI dry-run or migration activation.
+## 15. Historical PR source-provenance recovery — additional pass
+
+An additional scan of the repository's historical PR pages recovered original SQL patch artifacts and their PR provenance for several security/schema areas. These are useful source candidates for understanding hosted effects, but most filenames and timestamps do **not** match the 42 unmatched hosted ledger rows exactly. They are not authorization to repair history or substitute a migration.
+
+| Historical PR | Recovered SQL artifact(s) | Provenance / disposition |
+|---|---|---|
+| #66–#68 | `20261112_multi_college_platform.sql` | Multi-college base schema and follow-up patch context recovered from historical PR diffs; several PRs modify the same file, so reconstruct the final merged body from merge history before treating it as one source. |
+| #73 | `20261115000000_campus_board_email_domains.sql`; `20261115000100_campus_board_posts.sql` | Original Campus Board schema source recovered from PR diff. |
+| #78 | `20261115000400_security_function_grants.sql` | Original function-grant hardening source recovered. It is a candidate for understanding the hosted early SECURITY DEFINER grants, not proven equivalent to `20261013144751_restrict_security_definer_function_execution`. |
+| #79 | `20261115000500_privacy_hardening_campus_board.sql` | Original Campus Board privacy source recovered. |
+| #82 | `20261115000600_disable_event_archive.sql` | Original Event Archive disablement source recovered. |
+| #103 | `20261119000200_lock_down_campus_push_deliveries.sql` | Original service-role-only push-delivery grant source recovered. |
+| #104 | `20261119000300_pin_security_definer_trigger_search_paths.sql` | Original trigger search-path hardening source recovered. |
+| #107 | `20261119000700_lock_down_private_chat_report_moderation.sql`; `20261119000800_preserve_chat_reports_on_account_deletion.sql`; `20261119000900_snapshot_chat_report_evidence_on_message_delete.sql`; `20261119001000_chat_moderator_role_scope.sql`; `20261119001100_chat_moderation_audit_log.sql`; `20261119001200_chat_moderation_audit_truncate_hardening.sql`; `20261119001300_harden_security_definer_trigger_search_path.sql`; `20261119001400_lock_down_chat_match_queue_truncate.sql`; `20261119001500_cascade_chat_queue_on_conversation_delete.sql` | Original chat moderation/retention SQL recovered from PR diff. The #107 patch includes the `20261119000900` preflight dependency on absent `20261119000350_preserve_private_chat_report_evidence.sql`; do not run the snapshot migration without resolving that prerequisite. |
+| #108–#109 | `20261119001600_scope_event_submission_moderation_to_super_admin.sql`; revised `20261119001000_chat_moderator_role_scope.sql` | Original event moderation and follow-up role-scope SQL recovered. The PR #109 patch is a later revision to the #107 file, not a separate independent migration. |
+| #128 | `20261126000300_share_n_care_college_scoping.sql` | Original guest preview / college scoping SQL recovered. |
+| #140 (closed, not merged) | `20261130000100_harden_inbox_and_anonymous_chat_abuse.sql` | Full 318-line branch migration source recovered from PR head `faf2dcfc6d690ed0d18b48826a88584894836899`. Its header says it was applied to the live project on 30 Nov, but PR #140 itself was not merged. Treat this as a high-value historical production-source candidate for the four late inbox/chat abuse ledger rows, not as an exact per-row mapping: it is one file with a different version/name and must be reconciled against each hosted row and live function body. |
+| #154 | `20261130160000_route_campus_reports_to_post_college.sql` | Original report-routing migration recovered; PR #154 is merged. |
+| #156 | `20261130180000_inbox_turnstile_server_verification.sql` | Original Turnstile replacement migration recovered; PR #156 is merged. It remains unapplied in production. |
+| #171 | `20261130170000_restore_chat_moderation_security.sql`; `20261130245000_phase5_chat_report_retention_and_privilege_hardening.sql` | Original Phase 5 moderation and retention SQL recovered; PR #171 is merged, but the production migration-history blocker still prevents application. |
+| #180 | `20261201100000_phase_event_submission_rate_limit.sql`; `20261201110000_phase3_event_submission_review_mfa_guard.sql` | Original event submission rate-limit and MFA review guard SQL recovered; PR #180 is merged. |
+| #183 | `20261201130000_revoke_browser_reference_trigger.sql`; `20261201140000_revoke_unused_anon_dml.sql`; `20261201150000_harden_internal_function_execute.sql` | Original browser privilege hardening SQL recovered; PR #183 is merged. |
+| #196 | `20261201160000_chat_community_abuse_and_private_report_guard.sql` | Original chat/community abuse guard SQL recovered; PR #196 is merged. |
+| #221 | `20261201170000_phase5_restore_matchmaking_rate_limits.sql` | Original matchmaking rate-limit restoration SQL recovered; PR #221 is merged. It intentionally preserves Phase 5 block exclusion and should be reviewed together with the earlier matching/blocks migrations. |
+
+### Exact-source recovery status after this pass
+
+- Recovered additional historical SQL patch artifacts and PR provenance, including the full #140 inbox/anonymous-chat abuse migration and the older #107 chat moderation chain.
+- **No unmatched hosted ledger row has yet been proven to have an exact SQL-body match.** The source artifacts above use different migration versions/names, may be revisions, and some PRs are closed without merge.
+- For the next reconciliation pass, reconstruct the final merged body of multi-commit migrations (especially #66–#68) and compare each candidate against live catalog objects, function definitions, policies, constraints, triggers, grants, storage configuration, and realtime publication state.
+- Do not run any recovered historical file as a new production migration, do not use `migration repair`, and do not alter the hosted migration ledger.
