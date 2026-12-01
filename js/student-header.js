@@ -22,6 +22,8 @@ async function init(){
   // Keep the header working before the Phase 4 avatar column is activated.
   const {data:avatarProfile,error:avatarError}=await sb.from('profiles').select('avatar_path').eq('user_id',user.id).maybeSingle();
   profile.avatar_path=avatarError?null:avatarProfile?.avatar_path||null;
+  // Public IDs are optional until Phase 4 is activated.
+  const {data:publicProfile}=await sb.from('profiles').select('public_id').eq('user_id',user.id).maybeSingle();
   addStyles();
   const menu=document.createElement('div');menu.className='student-header-menu';
   const trigger=document.createElement('button');trigger.type='button';trigger.className='student-header-trigger';trigger.setAttribute('aria-label','Open student account menu');trigger.setAttribute('aria-expanded','false');
@@ -36,7 +38,7 @@ async function init(){
   }
   const pop=document.createElement('div');pop.className='student-header-popover';pop.setAttribute('aria-label','Student account');
   const email=document.createElement('div');email.className='student-header-email';email.textContent=profile.full_name||user.email||'Hapn student';pop.appendChild(email);
-  const links=[['Profile','/profile/'],['My Registrations','/my-registrations/'],['Event Check-in','/attendance/'],['Campus Board','/connect/board/'],['Anonchat','/chat/'],['Account Settings','/profile/#account-settings']];
+  const links=[['Profile','/profile/'],...(publicProfile?.public_id?[['View public profile','/student/?id='+encodeURIComponent(publicProfile.public_id)]]:[]),['My Registrations','/my-registrations/'],['Event Check-in','/attendance/'],['Campus Board','/connect/board/'],['Anonchat','/chat/'],['Account Settings','/profile/#account-settings']];
   for(const [label,href] of links){const a=document.createElement('a');a.href=href;a.textContent=label;pop.appendChild(a);}
   const logout=document.createElement('button');logout.type='button';logout.textContent='Log out';logout.addEventListener('click',async()=>{logout.disabled=true;await sb.auth.signOut();location.replace('/');});pop.appendChild(logout);
   menu.append(trigger,pop);header.appendChild(menu);
