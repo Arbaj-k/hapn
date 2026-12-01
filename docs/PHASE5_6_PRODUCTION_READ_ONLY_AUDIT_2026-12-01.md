@@ -519,3 +519,30 @@ The other 42 unmatched hosted names still require source recovery or explicit "u
 ### CI snapshot for PR #222
 
 At this checkpoint, the documentation PR's GitHub Actions had smoke/build checks passing, while the admin MFA browser runtime and Supabase Auth MFA runtime jobs were still in progress. The GitHub Pages workflow's deploy job was skipped. No production migration or deployment action was requested or run as part of this audit.
+
+## Additional historical candidate paths from migration commit diffs — 1 December 2026
+
+A second pass over the migration-directory commit history identified additional historical SQL paths for several hosted names that do not match current basenames. These are **candidate source mappings based on exact commit file-change metadata**, not proof that the hosted row ran that exact body. The candidate files were identified in the following commits:
+
+| Hosted ledger name | Historical candidate path | Commit establishing path |
+|---|---|---|
+| `share_n_care_college_scoped_public_feed` | `supabase/migrations/20261126000300_share_n_care_college_scoping.sql` | `e205fe4c73e719f63fff9d5f58ea839d231fa5bd` |
+| `create_hapn_inbox_and_college_scoped_moderation` | `supabase/migrations/20261126000400_hapn_inbox.sql` | `df2a7689dc935d9460e5481120c8786cc2d1aca7` |
+| `route_campus_post_reports_to_hapn_inbox` | `supabase/migrations/20261126000500_route_campus_reports_to_inbox.sql` | `c595ce01662588db28cc225f92ac65d89604f6cd` |
+| `rate_limit_public_hapn_inbox_submissions` | `supabase/migrations/20261126000600_hapn_inbox_rate_limit.sql` | `f26d2ab7a8b77d2b8d807c289a6bd74df01d9d46` |
+| `tighten_hapn_inbox_validation_and_admin_updates` | `supabase/migrations/20261126000700_hapn_inbox_column_permissions.sql` | `d5a203fc712794f95fdd9aafdf5a215e3e882520` |
+| `enforce_event_report_college_routing` | `supabase/migrations/20261126000800_enforce_event_report_routing.sql` | `41946bc0b59466dbb593c37b4051e6ba5bc12f6f` |
+| `centralize_chat_reports_and_protect_private_chats` | `supabase/migrations/20261126000900_centralize_chat_reports_and_protect_private_chats.sql` | `1344ab8f25dd3d57e187746ef22fa7494afa4741` |
+| `limit_chat_admin_access_to_reported_messages` | `supabase/migrations/20261126001000_limit_chat_admin_access_to_reported_messages.sql` | `31122812f4ba5f2110029aa648317935106dd47b` |
+| `student_in_app_notifications` | `supabase/migrations/20261126001100_student_in_app_notifications.sql` | `8ce4512de211c548123b05f259db86dd6f2ff086` |
+| `chat_moderator_role_scope` (historical related control) | `supabase/migrations/20261119001000_chat_moderator_role_scope.sql` | `95e55c302975b896ab09dc5e5ec42fa1d5f14c10` |
+| `security_definer_trigger_search_paths` (historical related control) | `supabase/migrations/20261119001300_harden_security_definer_trigger_search_path.sql` | `642667f801b6c524a0f143c4da4ab1ad1353817b` |
+| `campus_profile_and_request_rpcs` (historical related control) | `supabase/migrations/20261119_harden_campus_profile_and_request_rpcs.sql` | `6856babb95e78295d8490f9ea967dbcd6e3e0a38` |
+
+The last three rows are related historical control migrations, not exact hosted-name matches; they must not be substituted for an exact migration body without comparing the full SQL and the relevant hosted version. Similarly, the Inbox sequence has multiple incremental revisions: a hosted name such as `tighten_hapn_inbox_validation_and_admin_updates` may include code from more than one historical commit. Preserve the commit chain and compare complete blobs/patches before assigning a confirmed provenance status.
+
+This commit-history pass does not yet recover all remaining unmatched rows. Several older anonymous-chat bootstrap names and other incremental fix names remain unresolved and need targeted branch/PR/tag history review. No ledger rows were changed and no SQL was executed.
+
+### PR #222 CI final status
+
+For PR #222 head `8b56b3d700b871d56d79cb85ebf2edfff212aa50`, the latest workflow run completed successfully: smoke, PostgreSQL MFA runtime, Edge Function typecheck, admin MFA browser runtime, and Supabase Auth MFA runtime all passed. The separate GitHub Pages workflow build also passed and its deploy job was skipped. This is CI evidence only; PR #222 remains open and unmerged.
