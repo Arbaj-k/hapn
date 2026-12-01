@@ -4,6 +4,7 @@ const $=id=>document.getElementById(id);
 const sb=window.sb;
 const esc=value=>window.CE?.esc?window.CE.esc(value):String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function notice(message,kind){const el=$('registrations-notice');el.textContent=message;el.className='account-notice show'+(kind?' '+kind:'');}
+function isMissingRegistrationsRpc(error){const message=String(error?.message||'');return error?.code==='PGRST202'||(/schema cache/i.test(message)&&/my_event_registrations/i.test(message))||(/could not find the function/i.test(message)&&/my_event_registrations/i.test(message));}
 function formatDate(value){if(!value)return 'Date to be announced';const d=new Date(value+'T12:00:00');return Number.isNaN(d.getTime())?value:d.toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});}
 function render(rows,attendanceRows){
  const attendanceByEvent=new Map((attendanceRows||[]).map(item=>[item.event_id,item]));
