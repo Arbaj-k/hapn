@@ -22,6 +22,11 @@ assert.match(migration, /not exists \([\s\S]*?public\.chat_user_blocks b/);
 assert.match(migration, /public\.chat_match_start\(p_nickname text\)/);
 assert.match(migration, /v_nickname := public\.get_or_create_chat_nickname\(\)/);
 assert.match(migration, /create or replace function public\.chat_match_leave\(\)/);
+assert.match(migration, /revoke insert, update, delete, truncate on public\.chat_match_queue/);
+assert.match(migration, /revoke update, delete, truncate on public\.chat_messages/);
+assert.match(migration, /revoke update, delete, truncate on public\.chat_private_messages/);
+assert.match(migration, /revoke update, delete, truncate on public\.chat_reports/);
+assert.match(migration, /revoke update, delete, truncate on public\.chat_private_reports/);
 assert.doesNotMatch(migration, /auth\.jwt\(\)[\s\S]{0,100}is_anonymous/);
 assert.doesNotMatch(migration, /delete from auth\.users|truncate|drop table/i);
 
