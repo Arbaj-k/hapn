@@ -12,7 +12,7 @@ const files=[
 ];
 const sql=files.map(file=>fs.readFileSync(base+file,'utf8'));
 for(let i=0;i<sql.length;i++){
-  assert.match(sql[i],/(?:^|\\n)\\s*begin;\\s*(?:\\n|$)/i,files[i]+' must start a transaction');
+  assert.match(sql[i],/(?:^|\n)\s*begin;\s*(?:\n|$)/i,files[i]+' must start a transaction');
   assert.match(sql[i].trimEnd(),/commit;\s*$/i,files[i]+' must commit transaction');
 }
 const core=sql[0];
@@ -30,7 +30,7 @@ assert.match(core,/create trigger on_auth_user_created_campus_member\s+after ins
 assert.match(core,/create trigger on_auth_user_email_confirmed_campus_member\s+after update of email_confirmed_at on auth\.users/);
 assert.match(core,/i\.status = 'pending' and i\.expires_at > pg_catalog\.now\(\)/);
 
-const memberBackfill=core.slice(core.indexOf('insert into public.profiles (\\n  user_id,email,full_name,role,college_id,is_active,'),core.indexOf('-- Backfill all existing non-anonymous Auth identities'));
+const memberBackfill=core.slice(core.indexOf('insert into public.profiles (\n  user_id,email,full_name,role,college_id,is_active,'),core.indexOf('-- Backfill all existing non-anonymous Auth identities'));
 assert.match(memberBackfill,/join auth\.users u on u\.id=m\.user_id/);
 assert.match(memberBackfill,/lower\(coalesce\(u\.email,m\.email\)\)/);
 assert.match(memberBackfill,/lower\(m\.email\), true, true/);
