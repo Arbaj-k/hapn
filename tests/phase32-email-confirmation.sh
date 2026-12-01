@@ -62,22 +62,18 @@ if [[ -n "$token_hash" ]]; then
 else
   verify_body="$(jq -nc --arg e "$email" --arg t "$otp" --arg type "$type" '{email:$e,token:$t,type:$type}')"
 fi
-verified="$(curl -sS -w '\n%{http_code}' -X POST "$API_URL/auth/v1/verify" \
-  -H "apikey: $ANON_KEY" -H "Content-Type: application/json" -d "$verify_body")"
+verified="$(curl -sS -w '\n%{http_code}' -X POST "$API_URL/auth/v1/verify" -H "apikey: $ANON_KEY" -H "Content-Type: application/json" -d "$verify_body")"
 vcode="$(tail -n1 <<<"$verified")"; vbody="$(sed '$d' <<<"$verified")"
 [[ "$vcode" == "200" ]] || { echo "Email confirmation failed: HTTP $vcode $vbody" >&2; exit 1; }
 access="$(jq -r '.access_token // empty' <<<"$vbody")"
 [[ -n "$access" ]] || { echo "Confirmation did not return an authenticated session." >&2; exit 1; }
-profile="$(curl -sS -w '\n%{http_code}' "$API_URL/rest/v1/profiles?select=user_id,role,college_email_verified&user_id=eq.$uid" \
-  -H "apikey: $ANON_KEY" -H "Authorization: Bearer $access")"
+profile="$(curl -sS -w '\n%{http_code}' "$API_URL/rest/v1/profiles?select=user_id,role,college_email_verified&user_id=eq.$uid" -H "apikey: $ANON_KEY" -H "Authorization: Bearer $access")"
 pcode="$(tail -n1 <<<"$profile")"; pbody="$(sed '$d' <<<"$profile")"
 [[ "$pcode" == "200" && "$(jq -r '.[0].role // empty' <<<"$pbody")" == "student" ]] || { echo "Confirmed student profile not visible through PostgREST: HTTP $pcode $pbody" >&2; exit 1; }
 [[ "$(jq -r '.[0].college_email_verified' <<<"$pbody")" == "false" ]] || { echo "Auth email confirmation incorrectly implied college verification." >&2; exit 1; }
 
 # A confirmation token is one-time: replay must fail.
-replay="$(curl -sS -o /tmp/phase32-replay.json -w '%{http_code}' -X POST "$API_URL/auth/v1/verify" \
-  -H "apikey: $ANON_KEY" -H "Content-Type: application/json" \
-  -d "$verify_body")"
+replay="$(curl -sS -o /tmp/phase32-replay.json -w '%{http_code}' -X POST "$API_URL/auth/v1/verify" -H "apikey: $ANON_KEY" -H "Content-Type: application/json" -d "$verify_body")"
 [[ "$replay" != "200" ]] || { echo "Confirmation token replay unexpectedly succeeded." >&2; exit 1; }
 
 echo "Phase 32 email-confirmation lifecycle passed: GoTrue signup without session, email captured by local Inbucket, token_hash extracted and confirmed, authenticated session issued, student profile provisioned and readable through PostgREST, college verification remains separate, and confirmation token replay rejected. Test user: $uid"
