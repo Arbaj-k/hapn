@@ -56,16 +56,20 @@ Deno.serve(async (req: Request) => {
 
     const pipeline = await runInboxSecurityPipeline(
       async () => {
-        const verifyBody = new URLSearchParams({ secret: turnstileSecret, response: turnstileToken });
-        const clientIp = req.headers.get("CF-Connecting-IP");
-        if (clientIp) verifyBody.set("remoteip", clientIp);
-        const verifyResponse = await fetch(SITEVERIFY_URL, {
-          method: "POST",
-          headers: { "Content-Type": "application/x-www-form-urlencoded" },
-          body: verifyBody,
-          signal: AbortSignal.timeout(8000),
-        });
-        return (await classifyTurnstileResponse(verifyResponse)).kind;
+        try {
+          const verifyBody = new URLSearchParams({ secret: turnstileSecret, response: turnstileToken });
+          const clientIp = req.headers.get("CF-Connecting-IP");
+          if (clientIp) verifyBody.set("remoteip", clientIp);
+          const verifyResponse = await fetch(SITEVERIFY_URL, {
+            method: "POST",
+            headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            body: verifyBody,
+            signal: AbortSignal.timeout(8000),
+          });
+          return (await classifyTurnstileResponse(verifyResponse)).kind;
+        } catch {
+          return "unavailable" as const;
+        }
       },
       async () => resolveInboxUserId(
         req.headers.get("Authorization") || "",
