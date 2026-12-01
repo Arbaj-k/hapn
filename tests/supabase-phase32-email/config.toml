@@ -31,8 +31,8 @@ secure_password_change = true
 
 [auth.email.smtp]
 enabled = true
-host = "supabase_inbucket_hapn-phase32-email-confirmation"
-port = 2500
+host = "inbucket"
+port = 1025
 user = "fake_mail_user"
 pass = "fake_mail_password"
 admin_email = "admin@hapn.test"
