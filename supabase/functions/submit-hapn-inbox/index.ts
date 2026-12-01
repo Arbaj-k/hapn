@@ -2,6 +2,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { classifyTurnstileResponse } from "../_shared/turnstile-siteverify-response.ts";
 import { readInboxJsonBody } from "../_shared/inbox-request-body.ts";
 import { resolveInboxUserId } from "../_shared/inbox-auth.ts";
+import { runInboxSecurityPipeline } from "../_shared/inbox-security-pipeline.ts";
 
 const ALLOWED_ORIGINS = new Set(["https://hapn.info", "https://www.hapn.info"]);
 const SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
@@ -45,54 +46,61 @@ Deno.serve(async (req: Request) => {
     const turnstileToken = typeof body.turnstile_token === "string" ? body.turnstile_token.trim() : "";
     if (!turnstileToken || turnstileToken.length > 2048) return json({ error: "Complete the security check and try again." }, 400);
 
-    const verifyBody = new URLSearchParams({ secret: turnstileSecret, response: turnstileToken });
-    const clientIp = req.headers.get("CF-Connecting-IP");
-    if (clientIp) verifyBody.set("remoteip", clientIp);
-    const verifyResponse = await fetch(SITEVERIFY_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: verifyBody,
-      signal: AbortSignal.timeout(8000),
-    });
-    const turnstileCheck = await classifyTurnstileResponse(verifyResponse);
-    if (turnstileCheck.kind === "unavailable") {
+    const pipeline = await runInboxSecurityPipeline(
+      async () => {
+        const verifyBody = new URLSearchParams({ secret: turnstileSecret, response: turnstileToken });
+        const clientIp = req.headers.get("CF-Connecting-IP");
+        if (clientIp) verifyBody.set("remoteip", clientIp);
+        const verifyResponse = await fetch(SITEVERIFY_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: verifyBody,
+          signal: AbortSignal.timeout(8000),
+        });
+        return (await classifyTurnstileResponse(verifyResponse)).kind;
+      },
+      async () => resolveInboxUserId(
+        req.headers.get("Authorization") || "",
+        anonKey,
+        async (accessToken) => {
+          const authClient = createClient(supabaseUrl, anonKey, {
+            auth: { persistSession: false, autoRefreshToken: false },
+            global: { headers: { Authorization: "Bearer " + accessToken } },
+          });
+          const { data, error } = await authClient.auth.getUser(accessToken);
+          return { user: data.user ? { id: data.user.id } : null, error };
+        },
+      ),
+      async (userId) => {
+        const adminClient = createClient(supabaseUrl, serviceRoleKey, {
+          auth: { persistSession: false, autoRefreshToken: false },
+        });
+        return await adminClient.rpc("submit_hapn_inbox", {
+          p_user_id: userId,
+          p_college_id: typeof body.p_college_id === "string" && body.p_college_id ? body.p_college_id : null,
+          p_first_name: body.p_first_name,
+          p_last_name: body.last_name,
+          p_email: body.p_email,
+          p_phone: body.p_phone || null,
+          p_message: body.p_message,
+          p_source_type: body.p_source_type || "message",
+          p_source_id: body.p_source_id || null,
+          p_source_label: body.p_source_label || null,
+        });
+      },
+    );
+    if (pipeline.kind === "turnstile-unavailable") {
       console.error("[submit-hapn-inbox] Turnstile verification service unavailable.");
       return json({ error: "Security verification is temporarily unavailable. Please try again." }, 503);
     }
-    if (turnstileCheck.kind === "rejected") {
+    if (pipeline.kind === "turnstile-rejected") {
       return json({ error: "Security check failed. Please complete it again." }, 403);
     }
+    if (pipeline.kind === "auth-rejected") {
+      return json({ error: "Your session could not be verified. Please sign in again." }, 401);
+    }
+    const { data, error } = pipeline;
 
-    const authResult = await resolveInboxUserId(
-      req.headers.get("Authorization") || "",
-      anonKey,
-      async (accessToken) => {
-        const authClient = createClient(supabaseUrl, anonKey, {
-          auth: { persistSession: false, autoRefreshToken: false },
-          global: { headers: { Authorization: "Bearer " + accessToken } },
-        });
-        const { data, error } = await authClient.auth.getUser(accessToken);
-        return { user: data.user ? { id: data.user.id } : null, error };
-      },
-    );
-    if (!authResult.ok) return json({ error: "Your session could not be verified. Please sign in again." }, 401);
-    const userId = authResult.userId;
-
-    const adminClient = createClient(supabaseUrl, serviceRoleKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
-    const { data, error } = await adminClient.rpc("submit_hapn_inbox", {
-      p_user_id: userId,
-      p_college_id: typeof body.p_college_id === "string" && body.p_college_id ? body.p_college_id : null,
-      p_first_name: body.p_first_name,
-      p_last_name: body.p_last_name,
-      p_email: body.p_email,
-      p_phone: body.p_phone || null,
-      p_message: body.p_message,
-      p_source_type: body.p_source_type || "message",
-      p_source_id: body.p_source_id || null,
-      p_source_label: body.p_source_label || null,
-    });
     if (error) {
       const safeMessage = /Too many messages|Enter a |Message must|Choose an active college|could not be identified|could not be found|does not match|Invalid message type/i.test(error.message)
         ? error.message : "Could not submit your message. Please check your details and try again.";
