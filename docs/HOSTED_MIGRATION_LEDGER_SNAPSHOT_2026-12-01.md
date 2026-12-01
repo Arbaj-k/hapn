@@ -196,3 +196,38 @@ This is a catalog snapshot, not a migration simulation. It does not prove absenc
 4. Keep production ledger/schema untouched until exact history reconciliation and staging validation are complete.
 
 No production migration, data update, policy change, Auth setting, storage change, or Edge Function deployment was performed by this recheck.
+
+
+## Follow-up Hapn Inbox and report-routing source classification — 1 December 2026
+
+### Recovered repository SQL sources
+
+Fetched and inspected the current-main migration files:
+- `20261126000400_hapn_inbox.sql`: creates the central inbox, indexes, RLS and initial `submit_hapn_inbox` RPC.
+- `20261126000500_route_campus_reports_to_inbox.sql`: routes Campus Board post reports into the inbox.
+- `20261126000600_hapn_inbox_rate_limit.sql`: adds a per-email/hour throttle and input validation to the public RPC.
+- `20261126000700_hapn_inbox_column_permissions.sql`: restricts moderator updates to status/reply metadata columns.
+- `20261126000800_enforce_event_report_routing.sql`: derives event-report college from the event row and rejects invalid source types.
+- `20261126000900_centralize_chat_reports_and_protect_private_chats.sql`: centralizes group/private chat reports and limits private-chat report evidence.
+
+Historical commit `f26d2ab7a8b77d2b8d807c289a6bd74df01d9d46` independently contains the full 24-line rate-limit migration patch for `20261126000600_hapn_inbox_rate_limit.sql`. The current-main file has subsequently normalized the email/phone regex expressions. The commit is an exact source for its added migration at that point in Git history.
+
+### Hosted alias mapping: candidate, not exact deployment identity
+
+The hosted ledger includes these aliases:
+- `create_hapn_inbox_and_college_scoped_moderation`
+- `route_campus_post_reports_to_hapn_inbox`
+- `rate_limit_public_hapn_inbox_submissions`
+- `tighten_hapn_inbox_validation_and_admin_updates`
+- `enforce_event_report_college_routing`
+- `complete_hapn_central_report_routing`
+
+The current-main files above provide strong functional/source candidates for these aliases. In particular, commit `f26d2ab` is linked to the rate-limit source. But the hosted version numbers and alias names differ from the current-main filenames, and no SQL Editor export or deployment artifact was recovered in this pass. Therefore these are classified as **source candidate recovered / hosted version provenance unresolved**, not byte-identical hosted SQL proof. The later chat-report routing source also does not prove the earlier inbox bootstrap body.
+
+### Important historical rate-limit discrepancy
+
+The historical commit's email regex and phone regex are escaped differently from the normalized current-main file fetched today. Do not assume the hosted body equals either current file without the exact applied SQL artifact. This is a further reason not to replay or ledger-repair by filename.
+
+### Production and execution status
+
+No migrations were applied. The fresh production catalog check in the preceding section still shows no event-submission triggers and no Phase 3/5 guard functions. Existing live Hapn Inbox tables/RPCs and policies are not evidence that every later hardening step is active. Keep the Turnstile replacement and later report-routing/permission guards separately gated until their live state is independently checked.
