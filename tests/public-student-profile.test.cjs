@@ -14,7 +14,7 @@ for (const field of ['p.email','p.phone','p.roll_number','p.college_email','p.us
 assert.match(view,/p\.public_id as id/);
 assert.match(migration,/foreign key \(public_profile_id\) references public\.profiles\(public_id\)/);
 assert.match(migration,/create trigger campus_posts_sync_public_profile_id/);
-assert.match(migration,/create trigger profiles_sync_campus_post_avatar/);
+assert.match(migration,/create trigger profiles_sync_campus_post_public_identity/);
 assert.match(migration,/returns table \([\s\S]*public_profile_id uuid,[\s\S]*public_avatar_path text/);
 assert.match(board,/publicProfileId:r\.public_profile_id/);
 assert.match(board,/\/student\/\?id=/);
