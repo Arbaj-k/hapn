@@ -5,6 +5,7 @@ on:
     paths:
       - "tests/phase32-email-confirmation.sh"
       - "tests/supabase-local-auth/config.toml"
+      - "tests/supabase-phase32-email/config.toml"
       - ".github/workflows/phase32-email-confirmation.yml"
       - "supabase/migrations/20261130190000_phase4_college_verification_student_profiles.sql"
       - "supabase/migrations/20261130200000_phase4_finalize_student_verification.sql"
