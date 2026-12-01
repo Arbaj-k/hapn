@@ -160,6 +160,7 @@ assert.ok(notificationIdentity.indexOf("DB.rpc('ensure_campus_member')") >= 0, '
 assert.ok(notificationIdentity.indexOf("DB.rpc('ensure_campus_member')") < notificationIdentity.indexOf("DB.from('campus_members')"), 'Notifications must validate membership before reading it');
 assert.doesNotMatch(notificationIdentity, /update_campus_member_profile/, "Opening notifications must not overwrite the student's saved profile name");
 assert.match(notificationsPage, /location\.replace\('\/profile\/\?next='/, 'Unverified students must be returned to profile verification from notifications');
+assert.match(notificationsPage, /if\(!S\.me\)\{S\.loading=false;render\(\);return;\}/, 'Private notifications must stop loading when verification redirects the student');
 assert.match(profile, /await loadColleges\(\);[\s\S]*await refreshProfile\(\)/, 'College catalogue must load independently before profile lookup');
 assert.match(profile, /showProvisioningPending\(error\)/, 'Missing student profile must show a clear recoverable pending state');
 assert.match(profile, /Colleges could not be loaded\. Please refresh\./, 'College catalogue failures must not leave a permanent loading placeholder');
