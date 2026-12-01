@@ -41,7 +41,7 @@ if not parts:
     parts=[json.dumps(message)]
 for part in parts:
     decoded=html.unescape(part).replace("\\u003d","=").replace("\\u0026","&")
-    for candidate in re.findall(r'https?://[^\s<>"\\']+', decoded):
+    for candidate in re.findall(r"""https?://[^\s<>"']+""", decoded):
         candidate=candidate.rstrip(").,;")
         parsed=urllib.parse.urlparse(candidate)
         query=urllib.parse.parse_qs(parsed.query)
@@ -62,7 +62,7 @@ if [[ -n "$token_hash" ]]; then
 else
   verify_body="$(jq -nc --arg e "$email" --arg t "$otp" --arg type "$type" '{email:$e,token:$t,type:$type}')"
 fi
-verified="$(curl -sS -w '\\n%{http_code}' -X POST "$API_URL/auth/v1/verify" \\
+verified="$(curl -sS -w '\n%{http_code}' -X POST "$API_URL/auth/v1/verify" \\
   -H "apikey: $ANON_KEY" -H "Content-Type: application/json" -d "$verify_body")"
 vcode="$(tail -n1 <<<"$verified")"; vbody="$(sed '$d' <<<"$verified")"
 [[ "$vcode" == "200" ]] || { echo "Email confirmation failed: HTTP $vcode $vbody" >&2; exit 1; }
