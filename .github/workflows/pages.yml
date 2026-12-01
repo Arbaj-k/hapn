@@ -35,6 +35,9 @@ jobs:
       - name: Verify profile header schema compatibility
         run: node tests/student-header-schema-compatibility.test.cjs
 
+      - name: Verify Phase 5 matchmaking rate-limit preservation
+        run: node tests/phase5-matchmaking-rate-limits.test.cjs
+
       - name: Verify international GEO discovery guide
         run: node tests/international-geo-smoke.cjs
 
