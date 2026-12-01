@@ -364,6 +364,7 @@ Deno.test("accepts an exact-limit JSON body split across many chunks and empty c
   const prefix = '{"ok":true}';
   const encodedPrefix = new TextEncoder().encode(prefix);
   const exact = new Uint8Array(64);
+  exact.fill(0x20);
   exact.set(encodedPrefix);
   const chunks: Uint8Array[] = [new Uint8Array()];
   for (let offset = 0; offset < exact.byteLength; offset += 7) {
