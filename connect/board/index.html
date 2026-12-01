@@ -100,7 +100,7 @@ h1{font-size:36px;font-weight:500;letter-spacing:-.03em;line-height:1.15;margin-
 .post{padding:22px 0;border-bottom:1px solid var(--line)}
 .post.done .body,.post.done .img{opacity:.5}
 .phead{display:flex;gap:12px;align-items:center}
-.avatar{width:40px;height:40px;border-radius:4px;border:1px solid var(--line);display:grid;place-items:center;font-weight:600;font-size:14px;flex:none;background:var(--bg-side)}
+.avatar{width:40px;height:40px;border-radius:4px;border:1px solid var(--line);display:grid;place-items:center;font-weight:600;font-size:14px;flex:none;background:var(--bg-side)}.avatar{color:inherit;text-decoration:none;overflow:hidden}.profile-name-link{color:inherit;text-decoration:none}.profile-name-link:hover{text-decoration:underline}
 .who{min-width:0;flex:1}
 .name{font-weight:600;display:flex;align-items:center;gap:6px}
 .name svg{width:15px;height:15px}
@@ -284,7 +284,7 @@ const MARKET_MODE = new URLSearchParams(location.search).get('marketplace') === 
    ========================================================= */
 const min=60e3,hr=60*min,day=24*hr;let DB=window.sb;
 const dbError=e=>{throw new Error(e?.message||'Could not complete this action.');};
-const toPost=r=>({id:r.id,collegeId:r.college_id,authorId:(S.me?.id && r.user_id===S.me.id)?'me':(r.user_id||''),name:r.display_name,college:r.college_name||S.collegeName||'Campus',year:r.academic_year||'Student',verified:true,text:r.body,type:r.post_type||'',customType:r.custom_type||'',expiresAt:r.expires_at?new Date(r.expires_at).getTime():null,image:r.image_url||'',visibility:r.visibility||'all',pref:r.contact_pref||'whatsapp',status:r.status,createdAt:new Date(r.created_at).getTime()});
+const toPost=r=>({id:r.id,collegeId:r.college_id,authorId:(S.me?.id && r.user_id===S.me.id)?'me':(r.user_id||''),publicProfileId:r.public_profile_id||'',avatarUrl:r.public_avatar_path?DB.storage.from('profile-avatars').getPublicUrl(r.public_avatar_path).data.publicUrl:'',name:r.display_name,college:r.college_name||S.collegeName||'Campus',year:r.academic_year||'Student',verified:true,text:r.body,type:r.post_type||'',customType:r.custom_type||'',expiresAt:r.expires_at?new Date(r.expires_at).getTime():null,image:r.image_url||'',visibility:r.visibility||'all',pref:r.contact_pref||'whatsapp',status:r.status,createdAt:new Date(r.created_at).getTime()});
 const api={
  async me(){const {data:{session},error}=await DB.auth.getSession();if(error)dbError(error);if(!session?.user)return null;const accountName=String(session.user.user_metadata?.full_name||session.user.user_metadata?.name||session.user.email.split('@')[0]).trim();S.me={id:session.user.id,email:session.user.email,name:accountName};let {data:m,error:e}=await DB.from('campus_members').select('*').eq('user_id',S.me.id).maybeSingle();if(e)dbError(e);if(!m){const x=await DB.rpc('ensure_campus_member');if(x.error){if(/Verify your college email/i.test(x.error.message||'')){location.replace('/profile/?next='+encodeURIComponent('/connect/board/'));return;}dbError(x.error);}({data:m,error:e}=await DB.from('campus_members').select('*').eq('user_id',S.me.id).maybeSingle());if(e)dbError(e);}if(!m)throw Error('Your college email is not approved for Campus Board yet.');S.member=m;S.collegeId=m.college_id;const [{data:c,error:ce},{data:p,error:pe}]=await Promise.all([DB.from('colleges').select('name').eq('id',m.college_id).maybeSingle(),DB.from('campus_member_private').select('whatsapp_phone').eq('user_id',S.me.id).maybeSingle()]);if(ce)dbError(ce);if(pe)dbError(pe);S.collegeName=c?.name||'Campus';try{const push=window.HapnOneSignal||(window.HapnOneSignalReady?await Promise.race([window.HapnOneSignalReady,new Promise((_,reject)=>setTimeout(()=>reject(new Error('OneSignal init timeout')),12000))]):null);if(push?.login){await push.login(S.me.id);if(push.User?.addTag)push.User.addTag('college_id',S.collegeId);}}catch(pushError){console.warn('Hapn campus push identity setup failed.',pushError);}if(m.full_name!==accountName){const {error:profileError}=await DB.rpc('update_campus_member_profile',{p_full_name:accountName,p_academic_year:m.academic_year||'1st Year',p_whatsapp_phone:p?.whatsapp_phone||''});if(profileError)dbError(profileError);}return{id:S.me.id,name:accountName,college:S.collegeName,year:m.academic_year||'1st Year',verified:true,phone:p?.whatsapp_phone||''};},
  async updateMe(p){const {error}=await DB.rpc('update_campus_member_profile',{p_full_name:S.me.name,p_academic_year:p.year,p_whatsapp_phone:p.phone});if(error)dbError(error);return{...S.me,year:p.year,phone:p.phone};},
@@ -447,11 +447,15 @@ function Post(p, ctx) {
     <button class="icon-btn danger" data-act="delete" data-id="${p.id}">${ic('trash')}Delete</button>` : `
     <button class="icon-btn ${saved ? 'on' : ''}" data-act="save" data-id="${p.id}" aria-pressed="${saved}">${ic('bookmark')}${saved ? 'Saved' : 'Save'}</button>
     <button class="icon-btn" data-act="report" data-id="${p.id}" ${api.hasReported(p.id) ? 'disabled' : ''}>${ic('flag')}${api.hasReported(p.id) ? 'Reported' : 'Report'}</button>`;
+  const profileHref=p.publicProfileId?'/student/?id='+encodeURIComponent(p.publicProfileId):'';
+  const avatarContent=p.avatarUrl?`<img src="${esc(p.avatarUrl)}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">`:esc(initials(p.name));
+  const avatarMarkup=profileHref?`<a class="avatar" href="${esc(profileHref)}" aria-label="View ${esc(p.name)}'s public profile">${avatarContent}</a>`:`<div class="avatar" aria-hidden="true">${avatarContent}</div>`;
+  const nameMarkup=profileHref?`<a href="${esc(profileHref)}" class="profile-name-link">${esc(p.name)}</a>`:esc(p.name);
   return `<article id="campus-post-${p.id}" class="post ${done ? 'done' : ''}">
     <div class="phead">
-      <div class="avatar" aria-hidden="true">${esc(initials(p.name))}</div>
+      ${avatarMarkup}
       <div class="who">
-        <div class="name">${esc(p.name)}${p.verified ? `<span title="Verified student">${ic('verified')}</span>` : ''}</div>
+        <div class="name">${nameMarkup}${p.verified ? `<span title="Verified student">${ic('verified')}</span>` : ''}</div>
         <div class="meta">${esc(p.college)} · ${esc(p.year)}</div>
       </div>
       ${expired ? '<span class="completed">Expired</span>' : ''}${done ? '<span class="completed">Completed</span>' : ''}
