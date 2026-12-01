@@ -1,5 +1,4 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { isValidHapnTurnstileVerification } from "../_shared/turnstile-verification.ts";
 import { classifyTurnstileResponse } from "../_shared/turnstile-siteverify-response.ts";
 
 const ALLOWED_ORIGINS = new Set(["https://hapn.info", "https://www.hapn.info"]);
