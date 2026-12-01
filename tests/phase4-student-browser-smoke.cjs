@@ -80,6 +80,12 @@ async function run() {
     await page.waitForFunction(()=>document.querySelector('#manual-submit')?.disabled===true);
     assert.match(await page.locator('#account-notice').innerText(),/Manual verification request submitted/i);
 
+    // An active session should bypass the login form and continue to the requested page.
+    await page.goto(base+'/login/?next=%2Fprofile%2F');
+    await page.waitForURL('**/profile/');
+    assert.equal(await page.evaluate(()=>window.__phase4Calls.filter(call=>call[0]==='signInWithPassword').length),0);
+    await page.evaluate(()=>sb.auth.signOut());
+
     await page.goto(base+'/login/');
     await page.locator('#email').fill('student@example.test');
     await page.locator('#password').fill('test-password-123');
