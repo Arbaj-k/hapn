@@ -366,3 +366,37 @@ A fresh read-only `list_migrations` of the hosted production project was compare
 - Next safe validation requires an approved disposable restore/branch or a separately provisioned staging database, exact hosted SQL provenance for unmatched historical migrations, full chain execution with `ON_ERROR_STOP`, and all PostgreSQL/browser/Auth tests against that isolated environment.
 
 No production schema, data, Auth configuration, Edge Functions, migration ledger, or branch resources were changed in this pass.
+
+
+## Phase 3 MFA/live-session guard source and runtime coverage review — 1 December 2026
+
+Reviewed the current-main Phase 3 migrations and their actual test wiring.
+
+### Source chain
+
+1. `20261130000200_phase3_admin_mfa_enforcement.sql`: installs SECURITY DEFINER AAL2 trigger guard on colleges, events, admin invitations, college email domains, Hapn Inbox, profiles and event-poster storage writes.
+2. `20261130000300_phase3_inactive_admin_mfa_guard.sql`: closes legacy-admin fallback for any account that already has a profile; inactive privileged profiles are rejected even if an old `public.admins` row remains.
+3. `20261130000400_phase3_admin_session_revocation.sql`: adds live `auth.sessions` validation to privileged writes, attaches earlier-named `aaa_...` triggers so stale sessions reject before the AAL2 guard, and deletes College Admin refresh sessions on deactivation.
+4. `20261130000500_phase3_edge_live_session_guard.sql`: exposes `is_live_auth_session(uuid,uuid)` only to service_role for trusted Edge Function validation.
+
+All four helper functions use SECURITY DEFINER with an empty search_path and revoke browser EXECUTE. The Phase 3 triggers intentionally allow calls with no `auth.uid()` to pass the trigger so trusted service-role/anonymous product paths are not broken; those paths must continue to be constrained by their own Edge Function validation and table RLS/policies. Do not treat the trigger layer alone as a service-role authorization boundary.
+
+### Coverage actually wired
+
+- `tests/admin-mfa-enforcement.test.cjs`: TOTP enrollment UI, AAL2 dashboard checks, Edge Function JWT/AAL2 checks, trigger presence, inactive-admin fallback.
+- `tests/admin-mfa-postgres-runtime.sql`: applies Phase 3 migrations in order, then Phase 6; checks AAL1 denial/AAL2 acceptance, inactive admin rejection, live-session RPC behavior and service-role-only grants, plus session revocation and audit behavior.
+- `tests/admin-mfa-auth-runtime.cjs`: local Supabase Auth TOTP enrollment, sign-out, repeat password login, fresh AAL1 and repeat challenge to AAL2.
+- `tests/admin-mfa-browser-smoke.cjs`: browser-level admin MFA UI paths.
+- `tests/event-submission-admin-mfa.test.cjs` and `tests/event-submission-admin-mfa-postgres-runtime.sql`: ensure public event submission INSERT remains unaffected while review UPDATE/DELETE require AAL2 and a live session.
+- `.github/workflows/multi-college-smoke.yml` wires static checks, PostgreSQL 17 runtime fixtures, and separate local Supabase Auth/browser jobs. The event-submission MFA fixture runs in its own database.
+
+### Findings / remaining gaps
+
+- Phase 3 source dependency order is coherent; its timestamps sort before Phase 2's hosted version, but the Phase 3 triggers do not depend on the Phase 2 audit table. Phase 2's actual hosted version remains recorded and must not be replayed.
+- The runtime fixture applies Phase 3 in order and Phase 6 after Phase 2 foundation objects are represented in the fixture. This is test-fixture ordering, not proof of a full clean-room replay of every historical production migration.
+- No current-main workflow run was established for the Phase 3 migration commit set during this pass. The existence of workflow wiring is not a CI result.
+- Production still lacks the Phase 3 helper functions/triggers. Production has 4 active admins and only 2/4 previously verified TOTP; remaining admins must independently enroll and prove fresh AAL2 sign-in before activation.
+- Edge Function deployments that call `is_live_auth_session` must remain behind the DB migration chain and AAL2 rollout; deploying them first would fail closed.
+- Event submission guard must remain after the Phase 3 helper chain and after rate-limit migration. Its INSERT path must stay open to legitimate public submissions.
+
+No production migration, schema, Auth user/factor, session, Edge Function, or application source was changed in this review.
