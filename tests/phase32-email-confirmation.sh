@@ -2,7 +2,7 @@
 set -euo pipefail
 : "${API_URL:?API_URL required}"
 : "${ANON_KEY:?ANON_KEY required}"
-MAILBOX_API="${MAILBOX_API:-http://127.0.0.1:54324/api/v1/mailbox}"
+MAILPIT_API="${MAILPIT_API:-http://127.0.0.1:54324/api/v1}"
 email="phase32-$(date +%s)-$RANDOM@personalmail.test"
 mailbox="${email%@*}"
 password="Hapn-Phase32-$(openssl rand -hex 12)-Aa9!"
@@ -17,13 +17,13 @@ uid="$(jq -r '.user.id // .id // empty' <<<"$body")"
 
 message_id=""
 for attempt in $(seq 1 30); do
-  listing="$(curl -fsS "$MAILBOX_API/messages" || true)"
+  listing="$(curl -fsS "$MAILPIT_API/messages?limit=50" || true)"
   message_id="$(jq -r --arg email "$email" '.messages[]? | select([.To[]?.Address] | any(. == $email)) | .ID' <<<"$listing" | head -n1)"
   [[ -n "$message_id" ]] && break
   sleep 1
 done
 [[ -n "$message_id" ]] || { echo "Confirmation email was not captured by local Mailpit." >&2; exit 1; }
-message="$(curl -fsS "$MAILBOX_API/message/$message_id")"
+message="$(curl -fsS "$MAILPIT_API/message/$message_id")"
 links="$(jq -r '..|strings|select(test("token_hash="))' <<<"$message" | head -n1)"
 [[ -n "$links" ]] || { echo "Captured confirmation email did not contain token_hash URL." >&2; exit 1; }
 token_hash="$(python3 -c 'import sys,urllib.parse; u=urllib.parse.urlparse(sys.argv[1]); print(urllib.parse.parse_qs(u.query).get("token_hash",[""])[0])' "$links")"
