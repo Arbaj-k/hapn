@@ -134,7 +134,7 @@ insert into auth.users(id,is_anonymous) values
  ('10000000-0000-4000-8000-000000000005',true);
 
 insert into public.chat_rooms(id,is_open) values ('group',true);
--- Existing legacy nickname must be reused rather than replaced on first login.
+-- Preserve legacy chat history while assigning a new server-owned nickname.
 insert into public.chat_messages(room_id,user_id,nickname,body)
 values ('group','10000000-0000-4000-8000-000000000005','QuietPanda77','legacy message');
 
@@ -186,7 +186,7 @@ begin
  n1:=public.get_or_create_chat_nickname();
  n2:=public.get_or_create_chat_nickname();
  if n1 is null or n1<>n2 then raise exception 'Normal account nickname is not stable'; end if;
- if n1 !~ '^[A-Za-z][A-Za-z0-9_-]{2,19}$' then raise exception 'Invalid generated nickname'; end if;
+ if n1 !~ '^[A-Z][a-z]{2,10}[A-Z][a-z]{2,10}[0-9]{2} then raise exception 'Invalid generated nickname'; end if;
 end
 $normal_account$;
 
@@ -209,7 +209,20 @@ do $legacy_identity$
 declare assigned_name text;
 begin
  assigned_name:=public.get_or_create_chat_nickname();
- if assigned_name !~ '^[A-Z][a-z]{2,10}[A-Z][a-z]{2,10}[0-9]{2}
+ if assigned_name !~ '^[A-Z][a-z]{2,10}[A-Z][a-z]{2,10}[0-9]{2}$'
+    or pg_catalog.lower(assigned_name) ~ '(admin|moderator|support|staff|hapn|echo|official)'
+    or assigned_name='QuietPanda77' then
+  raise exception 'Legacy anonymous account did not receive a fresh server-owned nickname';
+ end if;
+ if not exists(
+   select 1 from public.chat_messages
+   where user_id='10000000-0000-4000-8000-000000000005'
+     and nickname='QuietPanda77' and body='legacy message'
+ ) then
+  raise exception 'Legacy chat history was altered while migrating identity';
+ end if;
+end
+$legacy_identity$;
 
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","is_anonymous":false}',false);
 select * from public.chat_match_start('ClientSpoof123');
@@ -273,7 +286,31 @@ $closed_report$;
 reset role;
 
 select 'Unified chat Auth identity PostgreSQL runtime passed.' as result;
+ then raise exception 'Invalid generated nickname'; end if;
+end
+$normal_account$;
 
+insert into public.chat_messages(room_id,user_id,nickname,body)
+values ('group','10000000-0000-4000-8000-000000000001','ImpersonatedName','normal account message');
+do $server_nickname$
+declare expected_name text; stored_name text;
+begin
+ expected_name:=public.get_or_create_chat_nickname();
+ select nickname into stored_name from public.chat_messages
+ where user_id='10000000-0000-4000-8000-000000000001' and body='normal account message';
+ if stored_name<>expected_name or stored_name='ImpersonatedName' then
+  raise exception 'Client-controlled nickname was not replaced by the server identity';
+ end if;
+end
+$server_nickname$;
+
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000005","is_anonymous":true}',false);
+do $legacy_identity$
+declare assigned_name text;
+begin
+ assigned_name:=public.get_or_create_chat_nickname();
+ if assigned_name !~ '^[A-Z][a-z]{2,10}[A-Z][a-z]{2,10}[0-9]{2}$'
+    or pg_catalog.lower(assigned_name) ~ '(admin|moderator|support|staff|hapn|echo|official)'
     or assigned_name='QuietPanda77' then
   raise exception 'Legacy anonymous account did not receive a fresh server-owned nickname';
  end if;
