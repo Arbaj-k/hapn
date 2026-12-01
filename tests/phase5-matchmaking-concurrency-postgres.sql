@@ -52,7 +52,7 @@ end
 $assert_waiting$;
 commit;
 
-select * from dblink_get_result('race_matcher') as t(matched boolean, conversation_id uuid, partner_nickname text);
+select * from dblink_get_result('race_matcher', false) as t(matched boolean, conversation_id uuid, partner_nickname text);
 select * from dblink_get_result('race_blocker') as t(blocker_id uuid);
 
 do $assert_no_open_blocked_pair$
