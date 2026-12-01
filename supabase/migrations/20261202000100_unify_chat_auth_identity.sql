@@ -17,6 +17,8 @@ create table if not exists public.chat_user_blocks (
 alter table public.chat_user_blocks enable row level security;
 revoke all on table public.chat_user_blocks from public, anon, authenticated;
 grant select, insert, delete on table public.chat_user_blocks to authenticated;
+create index if not exists chat_user_blocks_blocked_id_idx
+  on public.chat_user_blocks(blocked_id, blocker_id);
 
 create table if not exists public.chat_user_identities (
   user_id uuid primary key references auth.users(id) on delete cascade,
