@@ -25,12 +25,12 @@ assert.match(edge, /Deno\.env\.get\(["']TURNSTILE_SECRET_KEY["']/);
 assert.match(edge, /challenges\.cloudflare\.com\/turnstile\/v0\/siteverify/);
 assert.match(requestBody, /maxBytes = 16000/,
   'The extracted request-body helper must enforce the 16KB limit');
-assert.match(edge, /req\.body\?\.getReader\(\)/,
+assert.match(requestBody, /getReader\(\)/,
   'Request body size must be enforced from the stream, even when Content-Length is absent');
 assert.doesNotMatch(edge, /Number\(req\.headers\.get\(["']content-length["']\)/,
   'Content-Length must not be the sole request-size enforcement');
-assert.match(edge, /new TextDecoder\(["']utf-8["'], \{ fatal: true \}\)/);
-assert.match(edge, /isValidHapnTurnstileVerification\(verification\)/);
+assert.match(requestBody, /new TextDecoder\([\"']utf-8[\"'], \\{ fatal: true \\}\\)/);
+assert.match(edge, /classifyTurnstileResponse\(verifyResponse\)/);
 assert.match(turnstileValidator, /result\.success === true/);
 assert.match(turnstileValidator, /result\.hostname === "hapn\.info"/);
 assert.match(turnstileValidator, /result\.hostname === "www\.hapn\.info"/);
