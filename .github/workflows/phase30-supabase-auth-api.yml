@@ -1,0 +1,53 @@
+name: Phase 30 Supabase local Auth API integration
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "tests/phase30-supabase-auth-api.sh"
+      - "tests/supabase-local-auth/config.toml"
+      - ".github/workflows/phase30-supabase-auth-api.yml"
+      - "js/supabase.js"
+      - "js/student-profile.js"
+      - "js/verify-college-email.js"
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "tests/phase30-supabase-auth-api.sh"
+      - "tests/supabase-local-auth/config.toml"
+      - ".github/workflows/phase30-supabase-auth-api.yml"
+      - "js/supabase.js"
+      - "js/student-profile.js"
+      - "js/verify-college-email.js"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  local-auth-api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.1.0
+      - name: Create isolated local Supabase project
+        run: |
+          mkdir -p /tmp/hapn-phase30/supabase
+          cp tests/supabase-local-auth/config.toml /tmp/hapn-phase30/supabase/config.toml
+      - name: Start local Supabase Auth, Kong and PostgreSQL services
+        working-directory: /tmp/hapn-phase30
+        run: supabase start -x studio,imgproxy,realtime,storage-api,edge-runtime,logflare,vector,supavisor
+      - name: Run real GoTrue Auth API lifecycle tests
+        working-directory: /tmp/hapn-phase30
+        shell: bash
+        run: |
+          eval "$(supabase status -o env)"
+          export API_URL ANON_KEY
+          bash "$GITHUB_WORKSPACE/tests/phase30-supabase-auth-api.sh"
+      - name: Stop isolated Supabase stack
+        if: always()
+        working-directory: /tmp/hapn-phase30
+        run: supabase stop --no-backup
