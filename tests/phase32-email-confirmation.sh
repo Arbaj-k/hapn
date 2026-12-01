@@ -14,14 +14,15 @@ uid="$(jq -r '.user.id // .id // empty' <<<"$body")"
 [[ -n "$uid" ]] || { echo "Signup response omitted user id: $body" >&2; exit 1; }
 [[ "$(jq -r '.session // empty' <<<"$body")" == "" ]] || { echo "Confirmation-enabled signup unexpectedly returned an authenticated session." >&2; exit 1; }
 
-mail=""
+message_id=""
 for attempt in $(seq 1 30); do
-  mail="$(curl -fsS "$MAILBOX_API/$email" || true)"
-  [[ -n "$mail" && "$mail" != "[]" ]] && break
+  listing="$(curl -fsS "$MAILBOX_API/messages" || true)"
+  message_id="$(jq -r --arg email "$email" '.messages[]? | select([.To[]?.Address] | any(. == $email)) | .ID' <<<"$listing" | head -n1)"
+  [[ -n "$message_id" ]] && break
   sleep 1
 done
-[[ -n "$mail" && "$mail" != "[]" ]] || { echo "Confirmation email was not captured by local mail catcher." >&2; exit 1; }
-message="$(jq -c 'if type=="array" then .[0] else . end' <<<"$mail")"
+[[ -n "$message_id" ]] || { echo "Confirmation email was not captured by local Mailpit." >&2; exit 1; }
+message="$(curl -fsS "$MAILBOX_API/message/$message_id")"
 links="$(jq -r '..|strings|select(test("token_hash="))' <<<"$message" | head -n1)"
 [[ -n "$links" ]] || { echo "Captured confirmation email did not contain token_hash URL." >&2; exit 1; }
 token_hash="$(python3 -c 'import sys,urllib.parse; u=urllib.parse.urlparse(sys.argv[1]); print(urllib.parse.parse_qs(u.query).get("token_hash",[""])[0])' "$links")"
