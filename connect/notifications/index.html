@@ -684,7 +684,7 @@ function render(keepFocus) {
 }
 async function load() {
   S.loading = true; S.error = ''; render();
-  try { S.me = await api.me(); try { await DB.rpc('mark_sharencare_opened'); } catch (e) { console.warn('Could not record Share N Care open state:',e); } S.posts = await api.listPosts(); }
+  try { S.me = await api.me(); if(!S.me){S.loading=false;render();return;} try { await DB.rpc('mark_sharencare_opened'); } catch (e) { console.warn('Could not record Share N Care open state:',e); } S.posts = await api.listPosts(); }
   catch (e) { S.error = e.message || 'Could not load posts.'; }
   S.loading = false; render();
   const params=new URLSearchParams(location.search);
