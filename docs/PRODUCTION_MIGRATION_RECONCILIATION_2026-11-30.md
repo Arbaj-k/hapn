@@ -482,3 +482,14 @@ The same query confirmed that both `anon` and `authenticated` still have EXECUTE
 - The two Phase 5 migrations must be treated as a dependency-ordered unit. The moderation migration must not be run alone and left in its initial actor-FK state.
 - The retention migration is not a substitute for recovering the missing historical prerequisite `20261119000350_preserve_private_chat_report_evidence.sql` for the older `20261119000900_snapshot_chat_report_evidence_on_message_delete.sql`; the old migration still requires separate disposition.
 - No production SQL, migration history, data, Edge Functions, secrets, or Cloudflare settings were changed during this recheck.
+
+
+## 13. 1 December default-privilege catalog recheck
+
+A separate read-only query of `pg_default_acl` for objects created by `postgres` found that the current `public` schema defaults still grant broad privileges to both `anon` and `authenticated` for future tables (`SELECT/INSERT/UPDATE/DELETE/TRUNCATE/REFERENCES/TRIGGER` and the server-reported `MAINTAIN` privilege), sequences (`SELECT/UPDATE/USAGE`), and functions (`EXECUTE`). This is consistent with the corresponding hardening migrations not having been applied in production.
+
+The same broad default entries also appear under the `storage` schema. Do not blindly revoke storage defaults as part of the public-schema fix: Supabase Storage owns and manages its schema, and its bucket/object authorization must be separately reviewed against the supported Storage role model before changing those defaults.
+
+The public-schema defaults are covered by current-main least-privilege migrations, but the production migration-history mismatch still prevents safe application. The storage-schema defaults are a separate investigation item and are not included in the current public-schema migration batch.
+
+The leaked-password-protection advisor warning remains intentionally unchanged per the project scope decision to skip that option. No production settings or grants were changed during this query.
