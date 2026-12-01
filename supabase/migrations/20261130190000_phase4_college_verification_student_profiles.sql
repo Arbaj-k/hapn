@@ -797,7 +797,8 @@ grant select on public.public_profiles to anon, authenticated;
 -- Campus Board posts carry a public, opaque profile reference. The Auth UUID is
 -- never exposed through the public profile view or public post preview RPC.
 alter table public.campus_posts
-  add column if not exists public_profile_id uuid;
+  add column if not exists public_profile_id uuid,
+  add column if not exists public_avatar_path text;
 
 do $public_profile_fk$
 begin
@@ -818,7 +819,8 @@ create index if not exists campus_posts_public_profile_id_idx
   on public.campus_posts(public_profile_id);
 
 update public.campus_posts cp
-set public_profile_id=p.public_id
+set public_profile_id=p.public_id,
+    public_avatar_path=p.avatar_path
 from public.profiles p
 where p.user_id=cp.user_id
   and cp.public_profile_id is distinct from p.public_id;
@@ -830,7 +832,8 @@ security definer
 set search_path = ''
 as $function$
 begin
-  select p.public_id into new.public_profile_id
+  select p.public_id,p.avatar_path
+    into new.public_profile_id,new.public_avatar_path
   from public.profiles p
   where p.user_id=new.user_id
     and p.role='student'
@@ -844,6 +847,27 @@ drop trigger if exists campus_posts_sync_public_profile_id on public.campus_post
 create trigger campus_posts_sync_public_profile_id
 before insert or update of user_id on public.campus_posts
 for each row execute function public.sync_campus_post_public_profile_id();
+
+create or replace function public.sync_student_avatar_to_campus_posts()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+begin
+  if new.avatar_path is distinct from old.avatar_path then
+    update public.campus_posts
+      set public_avatar_path=new.avatar_path
+    where user_id=new.user_id;
+  end if;
+  return new;
+end
+$function$;
+revoke all on function public.sync_student_avatar_to_campus_posts() from public, anon, authenticated;
+drop trigger if exists profiles_sync_campus_post_avatar on public.profiles;
+create trigger profiles_sync_campus_post_avatar
+after update of avatar_path on public.profiles
+for each row execute function public.sync_student_avatar_to_campus_posts();
 
 drop function if exists public.get_public_campus_board_posts(uuid);
 create function public.get_public_campus_board_posts(p_college_id uuid)
@@ -859,7 +883,8 @@ returns table (
   expires_at timestamptz,
   created_at timestamptz,
   college_name text,
-  public_profile_id uuid
+  public_profile_id uuid,
+  public_avatar_path text
 )
 language sql
 stable
@@ -868,7 +893,7 @@ set search_path = ''
 as $function$
   select p.id, p.display_name, p.academic_year, p.post_type, p.custom_type,
          p.body, p.image_url, p.status, p.expires_at, p.created_at, c.name,
-         p.public_profile_id
+         p.public_profile_id,p.public_avatar_path
   from public.campus_posts p
   join public.colleges c on c.id=p.college_id and c.is_active=true
   where p.college_id=p_college_id
