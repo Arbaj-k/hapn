@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const html = fs.readFileSync('send-message/index.html', 'utf8');
 const client = fs.readFileSync('js/send-message.js', 'utf8');
 const edge = fs.readFileSync('supabase/functions/submit-hapn-inbox/index.ts', 'utf8');
+const requestBody = fs.readFileSync('supabase/functions/_shared/inbox-request-body.ts', 'utf8');
 const migration = fs.readFileSync('supabase/migrations/20261130180000_inbox_turnstile_server_verification.sql', 'utf8');
 const turnstileValidator = fs.readFileSync('supabase/functions/_shared/turnstile-verification.ts', 'utf8');
 const worker = fs.readFileSync('cloudflare/production-headers-worker.js', 'utf8');
@@ -22,7 +23,8 @@ assert.match(edge, /Access-Control-Allow-Headers.*authorization, apikey, content
   'Supabase Edge Function preflight must allow the SDK request headers');
 assert.match(edge, /Deno\.env\.get\(["']TURNSTILE_SECRET_KEY["']/);
 assert.match(edge, /challenges\.cloudflare\.com\/turnstile\/v0\/siteverify/);
-assert.match(edge, /maxBodyBytes = 16000/);
+assert.match(requestBody, /maxBodyBytes = 16000/,
+  'The extracted request-body helper must enforce the 16KB limit');
 assert.match(edge, /req\.body\?\.getReader\(\)/,
   'Request body size must be enforced from the stream, even when Content-Length is absent');
 assert.doesNotMatch(edge, /Number\(req\.headers\.get\(["']content-length["']\)/,
