@@ -103,9 +103,13 @@ async function saveProfile(event){
   if(fullName.length<2||fullName.length>100)throw new Error('Enter your full name (2–100 characters).');
   if(phone.length>24||department.length>120||bio.length>500)throw new Error('One or more fields exceed the allowed length.');
   if(year!==null&&(!Number.isInteger(year)||year<2000||year>2100))throw new Error('Enter a valid graduation year.');
-  const {error}=await sb.from('profiles').update({full_name:fullName,phone:phone||null,department:department||null,graduation_year:year,bio:bio||null}).eq('user_id',user.id);
+  const changes=legacyProfileSchema
+   ? {full_name:fullName}
+   : {full_name:fullName,phone:phone||null,department:department||null,graduation_year:year,bio:bio||null};
+  const {error}=await sb.from('profiles').update(changes).eq('user_id',user.id);
   if(error)throw error;
-  await refreshProfile();notice('Your profile has been saved.','success');
+  await refreshProfile();
+  notice(legacyProfileSchema?'Your name was saved. Other profile fields will unlock after the Hapn profile database update.':'Your profile has been saved.','success');
  }catch(error){notice(error.message||'Could not save your profile.','error');}
  finally{setBusy('save-profile',false);}
 }
@@ -162,6 +166,7 @@ async function requestManual(event){
  finally{setBusy('manual-submit',false);await loadManualStatus();}
 }
 async function uploadAvatar(event){
+ if(legacyProfileSchema){notice('Photo uploads are temporarily unavailable until the Hapn profile database update is activated.','error');event.target.value='';return;}
  const file=event.target.files?.[0];if(!file)return;
  try{
   if(!['image/jpeg','image/png','image/webp'].includes(file.type))throw new Error('Upload a JPG, PNG or WebP image.');
@@ -189,6 +194,7 @@ async function init(){
  try{
   await refreshProfile();await loadColleges();await loadManualStatus();
  }catch(error){notice(error.message||'Could not load your profile.','error');return;}
+ if(legacyProfileSchema)notice('Your account is using the older profile schema. Basic profile access is available; additional fields and college verification will unlock after the pending database update.','info');
  $('profile-form').addEventListener('submit',saveProfile);
  $('college-select').addEventListener('change',changeCollege);
  $('college-email-form').addEventListener('submit',sendVerification);
