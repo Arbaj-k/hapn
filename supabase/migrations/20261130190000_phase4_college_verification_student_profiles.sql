@@ -118,7 +118,8 @@ begin
        or new.verified_campus_badge is distinct from old.verified_campus_badge
        or new.campus_verified_at is distinct from old.campus_verified_at
        or new.verification_method is distinct from old.verification_method
-       or new.roll_number is distinct from old.roll_number then
+       or new.roll_number is distinct from old.roll_number
+       or new.public_id is distinct from old.public_id then
       raise exception 'Protected profile fields can only be changed by Hapn verification or an authorized admin'
         using errcode = '42501';
     end if;
