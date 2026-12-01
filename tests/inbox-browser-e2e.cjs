@@ -45,7 +45,7 @@ const supabaseMock = (signedIn, failSubmit = false) => `
     functions: { invoke: async (name,args) => {
       calls.push({name,args});
       window.__inboxCalls = calls;
-      return ${failSubmit && calls.length === 1 ? "{data:null,error:{message:'Submission temporarily unavailable'}}" : "ok({success:true,id:'cccccccc-cccc-4ccc-8ccc-cccccccccccc'})"};
+      return ${failSubmit} && calls.length === 1 ? {data:null,error:{message:'Submission temporarily unavailable'}} : ok({success:true,id:'cccccccc-cccc-4ccc-8ccc-cccccccccccc'});
     }}
   };
   window.supabase = {createClient: () => client};
