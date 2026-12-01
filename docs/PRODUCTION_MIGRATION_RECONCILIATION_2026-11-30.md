@@ -804,3 +804,28 @@ The matching trigger search returned no Phase 3 AAL2/live-session/revocation tri
 **Required dependency order:** apply/reconcile 00200, then 00300, then 00400, then 00500; verify each helper, trigger set, function ACL and deactivation behavior before proceeding. Only then can PR #180's event-submission review guard be considered. The 00200 trigger initially uses the legacy compatibility logic; 00300 must follow it so profile rows become authoritative before relying on that guard. 00400 adds the session guard and session revocation; 00500 grants the narrowly scoped session-check RPC to service_role only. This is a dependency map, not authorization to apply migrations.
 
 **Production decision:** do not apply this chain yet. The 69-row/68-distinct-name migration-history mismatch and duplicate hosted migration name remain unresolved. The current catalog evidence proves these Phase 3 DB protections are absent; the earlier admin MFA enrollment count remains a separate rollout gate (2 of 4 active admins had verified TOTP). No production writes, admin account changes, session revocations, or migration-history edits were performed during this check.
+
+
+### Phase 3 privileged Edge Function deployment audit — live source vs current main (1 December)
+
+Read-only Supabase Edge Function inventory and source retrieval found the following production deployments:
+
+| Function | Live version | Current-main source SHA | Live protection check |
+|---|---:|---|---|
+| `send-event-push` | 11 | `dba77bc27b130a679d4105d00c0631db33579620` | Missing AAL2 claim check and live-session RPC |
+| `super-admin-api` | 5 | `593bf24307559b519c966eae946a051bc942f717` | Missing session_id/live-session validation and AAL2 enforcement for privileged actions |
+| `fcm-notifications` | 3 | `f1fc84c72bdfd93a4c3646856f6f13a8fa6b4d75` | Missing AAL2 claim check and live-session RPC |
+
+The deployed source was retrieved directly from the production Edge Function inventory. Its SHA values are deployment metadata, not hashes of the current-main files. The source comparison was performed against current-main files at the SHAs shown in the table.
+
+Specific findings:
+- Production `send-event-push` v11 validates the bearer token with `auth.getUser()` and checks active admin role, but does not call `auth.getClaims()`, require `aal2`, or validate `session_id` against `is_live_auth_session`. Current main adds all three checks before broadcast or automatic event push handling.
+- Production `super-admin-api` v5 validates the caller with `getUser()`. Its current-main counterpart validates the JWT `session_id` through the service-role-only `is_live_auth_session` RPC and requires `aal2` for every action except the narrowly scoped invitation activation action. The live v5 source has neither check. Its invitation activation path remains email/invitation based and is intentionally exempt from AAL2 in current main.
+- Production `fcm-notifications` v3 validates the user and admin role but has no AAL2 claim or live-session check. Current main adds both before sending any admin push.
+- The repository frontend source contains AAL2 checks in `js/admin-mfa.js`, `js/auth.js`, and the audited admin page scripts. These are client-side gates only and do not compensate for the stale server-side Edge Function deployments.
+
+**Classification: production Edge Functions are behind current-main security source.** This is an independently confirmed Phase 3 rollout gap, in addition to the missing database migrations. Even after the database migration chain is reconciled and installed, these three Edge Functions must be deployed from reviewed current-main source and smoke-tested with (a) non-admin, (b) admin AAL1, (c) admin AAL2 with live session, and (d) revoked-session cases.
+
+**Do not deploy them yet:** current-main functions call `public.is_live_auth_session(uuid,uuid)`, which is not present in production until migration `20261130000500` is installed. Deploying first would make those privileged paths fail closed, potentially interrupting push broadcasts and Super Admin operations. Deployment must follow the Phase 3 DB chain and admin MFA enrollment/testing. No Edge Function was replaced, no secret was read or changed, and no production write was performed during this audit.
+
+Production Edge Function inventory also showed `anonymous-chat-ai` v15, `send-campus-post-push` v3 and `student-brain-ai` v3; these were outside this Phase 3 admin-function comparison.
