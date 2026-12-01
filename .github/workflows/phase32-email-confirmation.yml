@@ -63,7 +63,7 @@ jobs:
         run: |
           eval "$(supabase status -o env)"
           export API_URL ANON_KEY
-          export MAILBOX_API="http://127.0.0.1:54324/api/v1/mailbox"
+          export MAILBOX_API="http://127.0.0.1:54324/api/v1"
           bash "$GITHUB_WORKSPACE/tests/phase32-email-confirmation.sh"
       - name: Stop isolated Supabase stack
         if: always()
