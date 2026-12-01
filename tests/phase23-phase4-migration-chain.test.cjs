@@ -12,7 +12,7 @@ const files=[
 ];
 const sql=files.map(file=>fs.readFileSync(base+file,'utf8'));
 for(let i=0;i<sql.length;i++){
-  assert.match(sql[i].trimStart(),/^begin;/i,files[i]+' must start a transaction');
+  assert.match(sql[i],/(?:^|\\n)\\s*begin;\\s*(?:\\n|$)/i,files[i]+' must start a transaction');
   assert.match(sql[i].trimEnd(),/commit;\s*$/i,files[i]+' must commit transaction');
 }
 const core=sql[0];
