@@ -18,29 +18,35 @@ const server=http.createServer((req,res)=>{
 const mock=String.raw`(() => {
  let blocked=[{blocked_id:'blocked-user-1',blocked_nickname:'QuietPanda'}];
  window.__blockCalls=[];
- const auth={getSession:async()=>({data:{session:{user:{id:'anonymous-user-1',is_anonymous:true}}},error:null})};
- const from=table=>{
-  let action='select';
-  const q={
-   select(){action='select';return q;},
-   delete(){action='delete';return q;},
-   eq(){return q;},
-   order(){return Promise.resolve({data:blocked.slice(),error:null});},
-   then(resolve){return Promise.resolve(action==='select'?{data:blocked.slice(),error:null}:{data:null,error:null}).then(resolve);}
-  };
-  if(table!=='chat_user_blocks')throw new Error('Unexpected table '+table);
-  const originalThen=q.then;
-  q.then=resolve=>{
-   if(action==='delete'){
-    const id='blocked-user-1';blocked=blocked.filter(x=>x.blocked_id!==id);window.__blockCalls.push('delete');
-    return Promise.resolve({data:null,error:null}).then(resolve);
-   }
-   return originalThen(resolve);
-  };
-  return q;
- };
- window.supabase={createClient:()=>({auth,from,channel:()=>({on(){return this;},subscribe(){return this;},unsubscribe(){}})})};
-})();`;
+ const makeClient=(anonymous)=>({
+  auth:{getSession:async()=>({data:{session:{user:{id:anonymous?'legacy-anonymous-user':'student-user-1',is_anonymous:anonymous}}},error:null})},
+  rpc:async name=>name==='get_or_create_chat_nickname'?{data:'BrightFox21',error:null}:{data:null,error:null},
+  from:table=>{
+   let action='select';
+   const q={
+    select(){action='select';return q;},
+    delete(){action='delete';return q;},
+    eq(){return q;},
+    order(){return Promise.resolve({data:blocked.slice(),error:null});},
+    then(resolve){return Promise.resolve(action==='select'?{data:blocked.slice(),error:null}:{data:null,error:null}).then(resolve);}
+   };
+   if(table!=='chat_user_blocks')throw new Error('Unexpected table '+table);
+   const originalThen=q.then;
+   q.then=resolve=>{
+    if(action==='delete'){
+     const id='blocked-user-1';blocked=blocked.filter(x=>x.blocked_id!==id);window.__blockCalls.push('delete');
+     return Promise.resolve({data:null,error:null}).then(resolve);
+    }
+    return originalThen(resolve);
+   };
+   return q;
+  },
+  channel:()=>({on(){return this;},subscribe(){return this;},unsubscribe(){return this;}})
+ });
+ const primary=makeClient(false);
+ const legacy=makeClient(true);
+ window.supabase={createClient:(url,key,options)=>options?.auth?.storageKey==='hapn-chat-preview-auth-v1'?legacy:primary};
+})();`
 async function run(){
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  const browser=await chromium.launch({headless:true});
