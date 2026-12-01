@@ -207,7 +207,8 @@ Deno.serve(async (req: Request) => {
       const verifyUrl = siteUrl.replace(/\/$/, "") + "/verify-college-email/?token=" + encodeURIComponent(rawToken);
       const safeCollege = escapeHtml(college.name);
       const safeEmail = escapeHtml(collegeEmail);
-      const mail = await fetch("https://api.resend.com/emails", {
+      const resendApiUrl = Deno.env.get("RESEND_API_URL") || "https://api.resend.com/emails";
+      const mail = await fetch(resendApiUrl, {
         method: "POST",
         headers: { Authorization: "Bearer " + resendKey, "Content-Type": "application/json" },
         body: JSON.stringify({
