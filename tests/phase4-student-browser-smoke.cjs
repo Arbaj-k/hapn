@@ -54,7 +54,11 @@ const mockSupabase = `(() => {
     return q;
   };
   const rpc = async name => { if(name==='request_manual_college_verification'){manualPending=true;return ok('request-test');} if(name==='get_my_college_verification_request')return ok(manualPending?[{status:'pending',admin_note:null}]:[]); return ok([]); };
-  const functions = {invoke: async (name,args) => { record(['invoke',name,args.body.action]); return ok({success:true,return_path:'/profile/'}); }};
+  const functions = {invoke: async (name,args) => {
+    record(['invoke',name,args.body.action,args.body]);
+    if(window.__phase4InvokeMode==='expired')return {data:null,error:{message:'This verification link is invalid, expired, or already used.'}};
+    return ok({success:true,message:'Verification link sent. Check your college inbox.',return_path:'/profile/'});
+  }};
   const client = {auth,from,rpc,functions,storage:{from:()=>({getPublicUrl:()=>({data:{publicUrl:'/avatar.png'}})})}};
   window.supabase = {createClient:() => client};
 })();`;
@@ -79,6 +83,18 @@ async function run() {
     await page.locator('#manual-verification-form button[type=submit]').click();
     await page.waitForFunction(()=>document.querySelector('#manual-submit')?.disabled===true);
     assert.match(await page.locator('#account-notice').innerText(),/Manual verification request submitted/i);
+
+    // Email verification request from the student profile invokes the Edge Function
+    // with the selected college, normalized address and safe return path.
+    await page.locator('#college-email').fill(' Student@College.Test ');
+    await page.locator('#college-email-form').locator('button[type=submit]').click();
+    await page.waitForFunction(()=>document.querySelector('#account-notice')?.textContent.includes('Verification link sent'));
+    const requestCall=await page.evaluate(()=>window.__phase4Calls.filter(call=>call[0]==='invoke').at(-1));
+    assert.equal(requestCall[1],'college-verification');
+    assert.equal(requestCall[2],'request');
+    assert.equal(requestCall[3].college_id,'college-test');
+    assert.equal(requestCall[3].college_email,'student@college.test');
+    assert.equal(requestCall[3].return_to,'/profile/');
 
     // An active session should bypass the login form and continue to the requested page.
     await page.goto(base+'/login/?next=%2Fprofile%2F');
@@ -117,7 +133,17 @@ async function run() {
     await page.waitForFunction(()=>document.querySelector('#account-notice')?.textContent.includes('Your college email is verified'));
     assert.equal(await page.evaluate(()=>location.href.includes('token=')),false);
     assert.equal(await page.evaluate(()=>sessionStorage.getItem('hapn-college-verification-token')),null);
-    assert.equal(await page.evaluate(()=>window.__phase4Calls.at(-1)[0]),'invoke');
+    const confirmCall=await page.evaluate(()=>window.__phase4Calls.filter(call=>call[0]==='invoke').at(-1));
+    assert.equal(confirmCall[1],'college-verification');
+    assert.equal(confirmCall[2],'confirm');
+    assert.equal(confirmCall[3].token,verificationToken);
+
+    // Expired/replayed token errors are shown and the unusable token is cleared.
+    await page.evaluate(()=>{sessionStorage.setItem('hapn-college-verification-token','d'.repeat(64));window.__phase4InvokeMode='expired';});
+    await page.goto(base+'/verify-college-email/');
+    await page.waitForFunction(()=>document.querySelector('#account-notice')?.textContent.includes('expired'));
+    assert.equal(await page.evaluate(()=>sessionStorage.getItem('hapn-college-verification-token')),null);
+    await page.evaluate(()=>{window.__phase4InvokeMode='success';});
 
     await page.evaluate(()=>{localStorage.removeItem('phase4-browser-session');sessionStorage.setItem('hapn-college-verification-token','b'.repeat(64));});
     await page.goto(base+'/login/?next=%2Fverify-college-email%2F');
@@ -137,7 +163,7 @@ async function run() {
     await page.waitForURL('**/login/?next=*');
     assert.match(page.url(),/login\/\?next=/);
 
-    console.log('Phase 4 student browser smoke passed: signup, login, recovery, callback, unauthenticated profile redirect, and token-safe signed-out email verification return.');
+    console.log('Phase 34 student browser integration passed: profile email request payload, manual fallback, signup/login/recovery/callback, signed-out email confirmation continuity, success/error token handling, and token-safe redirects.');
   } finally {
     await browser.close();
     server.close();
