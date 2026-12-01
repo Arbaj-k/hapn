@@ -100,6 +100,6 @@ select jsonb_pretty(jsonb_build_object(
     from pg_default_acl d
     join pg_namespace n on n.oid = d.defaclnamespace
     join pg_roles r on r.oid = d.defaclrole
-    where n.nspname = 'public' and p.prokind in ('f','p')
+    where n.nspname = 'public'
   )
 )) as phase12_schema_fingerprint;
