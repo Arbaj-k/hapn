@@ -83,7 +83,7 @@ select jsonb_pretty(jsonb_build_object(
     from pg_proc p
     join pg_namespace n on n.oid = p.pronamespace
     join pg_language l on l.oid = p.prolang
-    where n.nspname = 'public'
+    where n.nspname = 'public' and p.prokind in ('f','p')
   ),
   'browser_table_grants', (
     select coalesce(jsonb_agg(jsonb_build_object(
