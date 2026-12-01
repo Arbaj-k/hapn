@@ -31,6 +31,8 @@ on:
       - "supabase/functions/_shared/inbox-auth_test.ts"
       - "supabase/functions/_shared/inbox-security-pipeline.ts"
       - "supabase/functions/_shared/inbox-security-pipeline_test.ts"
+      - "supabase/functions/_shared/inbox-payload.ts"
+      - "supabase/functions/_shared/inbox-payload_test.ts"
       - "supabase/functions/submit-hapn-inbox/index.ts"
       - ".github/workflows/turnstile-verification-tests.yml"
   workflow_dispatch:
