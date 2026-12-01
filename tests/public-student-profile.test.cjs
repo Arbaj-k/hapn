@@ -8,6 +8,7 @@ const profilePage = fs.readFileSync('student/index.html','utf8');
 const profileScript = fs.readFileSync('js/public-student-profile.js','utf8');
 const header = fs.readFileSync('js/student-header.js','utf8');
 
+assert.doesNotMatch(migration, /create or replace view public\\.public_profiles/, 'Core profile migration must not expose raw Auth UUIDs before the opaque public-ID migration');
 const view = publicIdsMigration.slice(publicIdsMigration.indexOf('create or replace view public.public_profiles'),publicIdsMigration.indexOf('revoke all on public.public_profiles'));
 for (const field of ['p.email','p.phone','p.roll_number','p.college_email','p.user_id']) {
   assert.ok(!view.includes(field), 'Public view leaks private/internal field '+field);
