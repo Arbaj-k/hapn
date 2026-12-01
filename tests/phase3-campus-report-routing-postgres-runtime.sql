@@ -69,6 +69,7 @@ returns uuid language sql stable
 as $$ select nullif(current_setting('request.test_college_id', true), '')::uuid $$;
 
 alter table public.campus_post_reports enable row level security;
+grant insert, select on public.campus_post_reports to authenticated;
 
 -- Simulate an existing report created before the routing correction.
 insert into public.campus_post_reports(reporter_id,college_id,post_id,reason)
