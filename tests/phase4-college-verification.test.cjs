@@ -69,7 +69,7 @@ assert.match(migration, /create or replace view public\.public_profiles/);
 assert.match(publicIdsMigration, /add column if not exists public_id uuid not null default gen_random_uuid\(\)/);
 assert.match(publicIdsMigration, /new\.public_id is distinct from old\.public_id/);
 assert.match(publicIdsMigration, /p\.public_id as id/);
-assert.doesNotMatch(migration, /p\.user_id as id/);
+assert.doesNotMatch(publicIdsMigration, /p\.user_id as id/);
 const publicView = migration.slice(migration.indexOf('create or replace view public.public_profiles'), migration.indexOf('revoke all on public.public_profiles'));
 for (const privateField of ['p.email','p.phone','p.roll_number','p.college_email','p.campus_verified_at']) {
   assert.ok(!publicView.includes(privateField), 'Private field leaked through public profile view: ' + privateField);
