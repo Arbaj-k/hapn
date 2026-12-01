@@ -45,7 +45,7 @@ const supabaseMock = (signedIn, failSubmit = false) => `
     functions: { invoke: async (name,args) => {
       calls.push({name,args});
       window.__inboxCalls = calls;
-      return ${failSubmit ? "{data:null,error:{message:'Submission temporarily unavailable'}}" : "ok({success:true,id:'cccccccc-cccc-4ccc-8ccc-cccccccccccc'})"};
+      return ${failSubmit && calls.length === 1 ? "{data:null,error:{message:'Submission temporarily unavailable'}}" : "ok({success:true,id:'cccccccc-cccc-4ccc-8ccc-cccccccccccc'})"};
     }}
   };
   window.supabase = {createClient: () => client};
@@ -98,12 +98,20 @@ async function run() {
       if (failSubmit) {
         await page.getByText('Submission temporarily unavailable').waitFor();
         assert.equal(await page.locator('#send-button').isDisabled(),true,'Failed submission must require a fresh challenge');
+        await page.evaluate(()=>window.__turnstileOpts.callback('retry-turnstile-token'));
+        await page.locator('#send-button').click();
+        await page.getByText('Your message has been sent. Thank you for contacting Hapn.').waitFor();
       } else {
         await page.getByText('Your message has been sent. Thank you for contacting Hapn.').waitFor();
       }
       const call = await page.evaluate(()=>window.__inboxCalls[0]);
       assert.equal(call.name,'submit-hapn-inbox');
       assert.equal(call.args.body.turnstile_token,'fresh-turnstile-token');
+      if (failSubmit) {
+        const retryCall = await page.evaluate(()=>window.__inboxCalls[1]);
+        assert.equal(retryCall.args.body.turnstile_token,'retry-turnstile-token');
+        assert.equal((await page.evaluate(()=>window.__inboxCalls)).length,2);
+      }
       assert.equal(call.args.body.p_college_id,'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
       assert.equal(call.args.body.p_email,signedIn?'student@example.test':'GUEST@EXAMPLE.TEST');
       assert.equal(Object.hasOwn(call.args.body,'p_user_id'),false,'Client must never submit a trusted user id');
