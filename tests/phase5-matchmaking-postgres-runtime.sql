@@ -61,7 +61,6 @@ insert into auth.users(id,is_anonymous) values
 \i supabase/migrations/20261130230000_phase5_anonymous_chat_block_controls.sql
 \i supabase/migrations/20261201170000_phase5_restore_matchmaking_rate_limits.sql
 
-set role authenticated;
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","is_anonymous":true}',false);
 select * from public.chat_match_start('Alpha123');
 do $first_join$
@@ -198,6 +197,5 @@ begin
   end;
 end
 $non_anonymous$;
-reset role;
 
 \echo 'Phase 5 matchmaking PostgreSQL runtime checks passed.'
