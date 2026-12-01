@@ -754,3 +754,29 @@ Classification: PR #106 is **closed/unmerged historical source**, not an instruc
 ### PR #228 CI recheck
 
 For documentation commit `dd4b833d35621a2b6b1e61cae3b4f8274acb9f7b`, all eight reported checks completed successfully: Workers build, Edge Function type-check, smoke, PostgreSQL MFA runtime, admin MFA browser runtime, Supabase Auth MFA runtime, and build; deployment was skipped. PR #228 remains a draft.
+
+
+### Follow-up production verification: PR #180 event-submission protections
+
+Recovered merged migration sources from current `main`:
+- `20261201100000_phase_event_submission_rate_limit.sql` — blob SHA `d13eccfa12504168badea876994fce5962474271`.
+- `20261201110000_phase3_event_submission_review_mfa_guard.sql` — blob SHA `593c3f1ab4254da66ac4f547791039351f6609fa`.
+- PR #180 is merged, but neither version is present in the currently reconciled hosted migration ledger (which still ends at `20261130213826`).
+
+Read-only production catalog checks on 1 December found:
+- No `public.limit_event_submission_rate()` function.
+- No `event_submissions_email_created_idx` normalized-email/time index.
+- No `event_submission_rate_limit` trigger on `public.event_submissions`.
+- No `public.require_admin_aal2_for_sensitive_writes()` or `public.require_live_admin_session_for_sensitive_writes()` functions in the production catalog at the time of this check.
+- Neither `aaa_require_live_admin_session_event_submissions` nor `require_admin_aal2_event_submissions` trigger exists on `public.event_submissions`.
+- The expected `chat_match_queue`, `chat_match_rate_limits`, and `chat_private_conversations` columns used by the Phase 5 matchmaking migrations are present. This does not satisfy the missing `chat_user_blocks` prerequisite already recorded above.
+
+Classification: **PR #180 is merged in GitHub, but both event-submission protections are absent from the live catalog**. The event submission table therefore still lacks the PR #180 database-side email quota and the two review-write MFA/live-session trigger gates. This finding supersedes any earlier wording that implied the Phase 3 guard helpers were already present; the live catalog check returned both helper lookups as NULL. Do not apply the MFA guard migration until the exact Phase 3 guard migration dependencies and migration-history mismatch are reconciled. Do not apply either PR #180 migration out of sequence. No production writes or test submissions were performed.
+
+### PR #228 documentation CI recheck — latest head
+
+For latest documentation commit `282da0e4d3bbe7ea68d03bc0e8b5ef03d989210e`, GitHub Actions reports:
+- `Deploy Hapn to GitHub Pages`: completed successfully (run 1683).
+- `Multi-college platform smoke checks`: completed successfully (run 989).
+
+This confirms the docs branch's site deployment and multi-college smoke workflow completed successfully for that commit. It does not imply that any Supabase production migration or database change was deployed.
