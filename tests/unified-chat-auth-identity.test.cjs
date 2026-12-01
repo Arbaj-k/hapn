@@ -1,0 +1,44 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const read = file => fs.readFileSync(file, 'utf8');
+
+const migration = read('supabase/migrations/20261202000100_unify_chat_auth_identity.sql');
+const chat = read('js/anonymous-chat-v3.js');
+const home = read('chat/index.html');
+const room = read('chat/room/index.html');
+
+assert.match(migration, /create table if not exists public\.chat_user_identities/);
+assert.match(migration, /references auth\.users\(id\) on delete cascade/);
+assert.match(migration, /public\.get_or_create_chat_nickname\(\)/);
+assert.match(migration, /new\.nickname := public\.get_or_create_chat_nickname\(\)/);
+assert.match(migration, /hapn_assign_chat_message_identity/);
+assert.match(migration, /hapn_assign_private_chat_message_identity/);
+assert.match(migration, /Authenticated chat users insert own messages/);
+assert.match(migration, /Authenticated chat users report messages/);
+assert.match(migration, /chat_private_messages_participant_insert/);
+assert.match(migration, /reporter_id is distinct from \(select auth\.uid\(\)\)/);
+assert.match(migration, /not exists \([\s\S]*?public\.chat_user_blocks b/);
+assert.match(migration, /public\.chat_match_start\(p_nickname text\)/);
+assert.match(migration, /v_nickname := public\.get_or_create_chat_nickname\(\)/);
+assert.match(migration, /create or replace function public\.chat_match_leave\(\)/);
+assert.doesNotMatch(migration, /auth\.jwt\(\)[\s\S]{0,100}is_anonymous/);
+assert.doesNotMatch(migration, /delete from auth\.users|truncate|drop table/i);
+
+assert.match(chat, /const legacyChatClient=/);
+assert.match(chat, /let supabase=window\.sb\|\|null/);
+assert.match(chat, /const primary=await window\.sb\.auth\.getSession\(\)/);
+assert.match(chat, /legacyChatClient\.auth\.getSession\(\)/);
+assert.match(chat, /supabase\.rpc\('get_or_create_chat_nickname'\)/);
+assert.doesNotMatch(chat, /signInAnonymously\(\)/);
+assert.match(chat, /location\.replace\('\/login\//);
+assert.match(chat, /drawMessage\(\{id:'echo-'/, 'AI Echo responses must not be inserted as a user-authored message');
+assert.match(chat, /Your chat nickname is assigned by Hapn/);
+
+for (const page of [home, room]) {
+  assert.match(page, /\/js\/supabase\.js/);
+  assert.match(page, /anonymous-chat-v3\.js\?v=28-unified-auth/);
+  assert.ok(page.indexOf('/js/supabase.js') < page.indexOf('anonymous-chat-v3.js'),
+    'shared Supabase Auth client must load before chat code');
+}
+console.log('Unified chat Auth identity static checks passed.');
