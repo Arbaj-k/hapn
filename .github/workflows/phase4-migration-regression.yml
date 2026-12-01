@@ -10,6 +10,9 @@ on:
       - "supabase/migrations/20261130220000_phase4_atomic_email_verification_rate_limit.sql"
       - "supabase/migrations/20261201180000_phase4_public_student_profile_ids.sql"
       - "tests/phase4-migration-regression.test.cjs"
+      - "tests/phase4-college-verification.test.cjs"
+      - "js/student-profile.js"
+      - "connect/board/index.html"
       - ".github/workflows/phase4-migration-regression.yml"
   pull_request:
     branches: ["main"]
