@@ -24,6 +24,8 @@ for attempt in $(seq 1 30); do
 done
 [[ -n "$message_id" ]] || { echo "Confirmation email was not captured by local Mailpit." >&2; exit 1; }
 message="$(curl -fsS "$MAILPIT_API/message/$message_id")"
+echo "Mailpit message top-level keys: $(jq -r 'keys|join(",")' <<<"$message")"
+echo "Mailpit Text type: $(jq -r '.Text|type' <<<"$message"), HTML type: $(jq -r '.HTML|type' <<<"$message")"
 links="$(jq -r '..|strings|select(test("token(_hash)?="))' <<<"$message" | head -n1)"
 [[ -n "$links" ]] || { echo "Captured confirmation email did not contain a verification token URL." >&2; exit 1; }
 token_hash="$(python3 -c 'import sys,urllib.parse; u=urllib.parse.urlparse(sys.argv[1]); q=urllib.parse.parse_qs(u.query); print(q.get("token_hash",[""])[0])' "$links")"
