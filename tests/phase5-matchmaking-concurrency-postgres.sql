@@ -17,8 +17,11 @@ delete from public.chat_match_queue where user_id in (
 -- user 6 concurrently blocks user 5. Both operations must serialize on 784221.
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000005","is_anonymous":true}',false);
 select * from public.chat_match_start('RaceUser5');
-select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000006","is_anonymous":true}',false);
-select * from public.chat_match_start('RaceUser6');
+-- Seed the second waiting participant directly so the race is between a
+-- legitimate waiting-row poll and that participant's block request (not a
+-- second fresh join subject to the 15-second cooldown).
+insert into public.chat_match_queue(user_id,nickname,status,queued_at)
+values ('10000000-0000-4000-8000-000000000006','RaceUser6','waiting',now());
 
 select dblink_connect('race_matcher','host=127.0.0.1 port=5432 dbname=hapn_test user=postgres password=postgres');
 select dblink_connect('race_blocker','host=127.0.0.1 port=5432 dbname=hapn_test user=postgres password=postgres');
