@@ -2,7 +2,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const sb=window.sb;
-let user=null,profile=null,colleges=[];
+let user=null,profile=null,colleges=[],legacyProfileSchema=false;
 function notice(message,kind){
  const el=$('account-notice');if(!el)return;
  el.textContent=message;el.className='account-notice show'+(kind?' '+kind:'');
@@ -36,12 +36,27 @@ function paintStatus(){
  }
 }
 async function refreshProfile(){
- const {data,error}=await sb.from('profiles')
-  .select('user_id,email,full_name,role,is_active,college_id,phone,department,graduation_year,bio,avatar_path,college_email,college_email_verified,verified_campus_badge,campus_verified_at,verification_method')
+ const core=await sb.from('profiles')
+  .select('user_id,email,full_name,role,is_active,college_id')
   .eq('user_id',user.id).maybeSingle();
- if(error)throw error;
- if(!data||data.role!=='student'||!data.is_active){throw new Error('Your student profile is not available. Please contact Hapn support.');}
- profile=data;
+ if(core.error)throw core.error;
+ if(!core.data){
+  const pending=new Error('Your student profile has not been provisioned yet. Hapn account setup is awaiting the required profile database migration. Your sign-in is safe; please try again later.');
+  pending.code='PROFILE_PROVISIONING_PENDING';throw pending;
+ }
+ if(core.data.role!=='student'||!core.data.is_active){throw new Error('Your student profile is not available. Please contact Hapn support.');}
+ const optional=await sb.from('profiles')
+  .select('phone,department,graduation_year,bio,avatar_path,college_email,college_email_verified,verified_campus_badge,campus_verified_at,verification_method')
+  .eq('user_id',user.id).maybeSingle();
+ legacyProfileSchema=Boolean(optional.error&&optional.error.code==='42703');
+ if(optional.error&&!legacyProfileSchema)throw optional.error;
+ profile={...core.data,...(optional.data||{})};
+ if(legacyProfileSchema){
+  Object.assign(profile,{phone:null,department:null,graduation_year:null,bio:null,avatar_path:null,college_email:null,college_email_verified:false,verified_campus_badge:false,campus_verified_at:null,verification_method:null});
+  ['phone','department','graduation-year','bio','avatar-file','college-email','manual-email','send-verification','manual-submit'].forEach(id=>{const el=$(id);if(el)el.disabled=true;});
+ }else{
+  ['phone','department','graduation-year','bio','avatar-file'].forEach(id=>{const el=$(id);if(el)el.disabled=false;});
+ }
  $('full-name').value=profile.full_name||'';
  $('phone').value=profile.phone||'';
  $('department').value=profile.department||'';
