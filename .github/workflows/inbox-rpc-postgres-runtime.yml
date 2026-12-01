@@ -2,7 +2,7 @@ name: Inbox RPC PostgreSQL runtime tests
 
 on:
   pull_request:
-    branches: ["main"]
+    branches: ["main", "test/inbox-rpc-error-contract"]
     paths:
       - "supabase/migrations/20261130180000_inbox_turnstile_server_verification.sql"
       - "tests/inbox-rpc-postgres-runtime.sql"
