@@ -32,7 +32,7 @@ The complete Phase 4 implementation is already present on `main` in the canonica
 4. `20261130220000_phase4_atomic_email_verification_rate_limit.sql`
 5. `20261201180000_phase4_public_student_profile_ids.sql`
 
-Production does not have these Phase 4 objects or migration versions. The live signup trigger is the older implementation. The 10 existing campus members currently lack a matching student profile; the canonical migration backfills them using `ON CONFLICT (user_id) DO NOTHING`, preserving admin rows and existing profiles.
+Production does not have these Phase 4 objects or migration versions. A fresh read-only preflight confirms: `profiles` still has only the eight legacy columns; its role check allows only `super_admin` and `college_admin`; only the legacy `on_auth_user_created_campus_member` trigger exists; verification request/token tables, `public_profiles`, and the `profile-avatars` bucket are absent. There are 10 Campus Board members, zero student profiles, and all 10 members lack a matching profile. The canonical migration backfills them using `ON CONFLICT (user_id) DO NOTHING`, preserving admin rows and existing profiles.
 
 ## Changes in this PR
 
@@ -46,7 +46,7 @@ A newly provisioned student starts with `college_email_verified=false` and `veri
 
 ## Required deployment order / blocker
 
-This PR contains source/test/docs changes only. It has **not** been applied to production. The hosted migration ledger has an existing duplicate migration name and 42 unmatched hosted rows against current `main`; do not run `db push --include-all`, manually replay migrations, or mark migrations applied until that history is reconciled.
+This PR contains source/test/docs changes only. It has **not** been applied to production. The hosted migration ledger currently contains 69 rows and 68 distinct names, including the duplicate `remove_fest_activity_limit`. Against 87 current migration files, only one row has an exact version-plus-filename match; 26 more rows have a same-name candidate at a different version, and 42 hosted rows have no same-name file in current `main`. A same-name candidate is not proof of identical SQL. The ledger does not expose SQL bodies, so these 42 entries and the 26 candidates require historical source recovery and exact SQL-body comparison before any repair. Do not run `db push --include-all`, manually replay migrations, or mark migrations applied until that work is complete.
 
 Before production application:
 1. Reconcile the hosted migration ledger against the canonical migration source and exact SQL bodies.
@@ -57,4 +57,4 @@ Before production application:
 
 ## Test status
 
-The static regression test is included at `tests/phase4-profile-provisioning-recovery.test.cjs`. A production end-to-end test cannot pass until the canonical migration chain is safely applied and the Phase 4 verification dependencies are active. No production database changes were made by this PR.
+The static regression test is included at `tests/phase4-profile-provisioning-recovery.test.cjs`. The PR's latest CI run completed successfully: edge-function typecheck, PostgreSQL MFA runtime, smoke checks, admin-MFA browser runtime, and Supabase Auth MFA runtime all passed. These checks do not substitute for production Phase 4 end-to-end validation. A production signup/OAuth/college-verification/Campus Board test cannot pass until the canonical migration chain is safely applied and the Phase 4 verification dependencies are active. No production database changes were made by this PR.
