@@ -235,21 +235,21 @@ update public.profiles set college_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 where user_id='30000000-0000-4000-8000-000000000001';
 update auth.users set email_confirmed_at=now() where id='30000000-0000-4000-8000-000000000001';
 set role service_role;
-do $ begin
+do $$ begin
   if public.issue_college_verification_token(
     repeat('a',64),'30000000-0000-4000-8000-000000000001',
     'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','fresh@college-a.edu','/profile/',now()+interval '30 minutes'
   ) is not true then raise exception 'valid token issuance did not succeed'; end if;
-end $;
+end $$;
 reset role;
 set role service_role;
-do $ declare v_result jsonb;
+do $$ declare v_result jsonb;
 begin
   v_result:=public.complete_college_email_verification(
     repeat('a',64),'30000000-0000-4000-8000-000000000001'
   );
   if v_result->>'success'<>'true' then raise exception 'verification completion did not return success'; end if;
-end $;
+end $$;
 reset role;
 do $$ begin
   if not exists(select 1 from public.profiles where user_id='30000000-0000-4000-8000-000000000001' and college_email_verified and verification_method='email_domain') then
