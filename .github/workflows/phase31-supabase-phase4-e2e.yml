@@ -1,0 +1,62 @@
+name: Phase 31 Supabase Phase 4 end-to-end integration
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "tests/phase31-supabase-phase4-setup.sql"
+      - "tests/phase31-supabase-phase4-e2e.sh"
+      - "tests/supabase-local-auth/config.toml"
+      - ".github/workflows/phase31-supabase-phase4-e2e.yml"
+      - "supabase/migrations/20261130190000_phase4_college_verification_student_profiles.sql"
+      - "supabase/migrations/20261130200000_phase4_finalize_student_verification.sql"
+      - "supabase/migrations/20261130210000_phase4_verification_request_cancellation_status.sql"
+      - "supabase/migrations/20261130220000_phase4_atomic_email_verification_rate_limit.sql"
+      - "supabase/migrations/20261201180000_phase4_public_student_profile_ids.sql"
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "tests/phase31-supabase-phase4-setup.sql"
+      - "tests/phase31-supabase-phase4-e2e.sh"
+      - "tests/supabase-local-auth/config.toml"
+      - ".github/workflows/phase31-supabase-phase4-e2e.yml"
+      - "supabase/migrations/**"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  supabase-phase4-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.1.0
+      - name: Create isolated local Supabase project
+        run: |
+          mkdir -p /tmp/hapn-phase31/supabase
+          cp tests/supabase-local-auth/config.toml /tmp/hapn-phase31/supabase/config.toml
+          cp -R supabase/migrations /tmp/hapn-phase31/supabase/migrations
+      - name: Start local Supabase Auth, PostgREST and PostgreSQL
+        working-directory: /tmp/hapn-phase31
+        run: supabase start -x studio,imgproxy,realtime,storage-api,edge-runtime,logflare,vector,supavisor
+      - name: Apply disposable legacy dependency fixture and exact Phase 4 migrations
+        working-directory: /tmp/hapn-phase31
+        run: |
+          eval "$(supabase status -o env)"
+          export DB_URL
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f "$GITHUB_WORKSPACE/tests/phase31-supabase-phase4-setup.sql"
+          for migration in "$GITHUB_WORKSPACE"/supabase/migrations/20261130190000_phase4_college_verification_student_profiles.sql "$GITHUB_WORKSPACE"/supabase/migrations/20261130200000_phase4_finalize_student_verification.sql "$GITHUB_WORKSPACE"/supabase/migrations/20261130210000_phase4_verification_request_cancellation_status.sql "$GITHUB_WORKSPACE"/supabase/migrations/20261130220000_phase4_atomic_email_verification_rate_limit.sql "$GITHUB_WORKSPACE"/supabase/migrations/20261201180000_phase4_public_student_profile_ids.sql; do
+            psql "$DB_URL" -v ON_ERROR_STOP=1 -f "$migration"
+          done
+      - name: Run GoTrue signup, PostgREST RLS and Phase 4 verification tests
+        working-directory: /tmp/hapn-phase31
+        shell: bash
+        run: |
+          eval "$(supabase status -o env)"
+          export API_URL ANON_KEY SERVICE_ROLE_KEY DB_URL
+          bash "$GITHUB_WORKSPACE/tests/phase31-supabase-phase4-e2e.sh"
+      - name: Stop isolated Supabase stack
+        if: always()
+        working-directory: /tmp/hapn-phase31
+        run: supabase stop --no-backup
