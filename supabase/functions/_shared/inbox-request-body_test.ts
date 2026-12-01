@@ -281,3 +281,13 @@ Deno.test("releases request stream reader locks after success and failure paths"
   });
   assertEquals(erroredStream.locked, false);
 });
+
+
+Deno.test("rejects malformed UTF-8 request bodies without exposing decoder errors", async () => {
+  const malformedUtf8 = new Uint8Array([0x7b, 0x22, 0x78, 0x22, 0x3a, 0xc3, 0x28, 0x7d]);
+  assertEquals(await readInboxJsonBody(streamOf(malformedUtf8)), {
+    ok: false,
+    status: 400,
+    error: "Invalid request body.",
+  });
+});
