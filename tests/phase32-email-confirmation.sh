@@ -51,20 +51,17 @@ for part in parts:
 PY
 )"
 [[ -n "$links" ]] || { echo "Captured confirmation email did not contain a URL with token or token_hash query parameter." >&2; exit 1; }
-token_hash="$(python3 -c 'import sys,urllib.parse; q=urllib.parse.parse_qs(urllib.parse.urlparse(sys.argv[1]).query); print(q.get("token_hash",[""])[0])' "$links")"
-otp="$(python3 -c 'import sys,urllib.parse; q=urllib.parse.parse_qs(urllib.parse.urlparse(sys.argv[1]).query); print(q.get("token",[""])[0])' "$links")"
-type="$(python3 -c 'import sys,urllib.parse; q=urllib.parse.parse_qs(urllib.parse.urlparse(sys.argv[1]).query); print(q.get("type",["signup"])[0])' "$links")"
-[[ -n "$token_hash" || -n "$otp" ]] || { echo "Confirmation URL has no supported token parameter." >&2; exit 1; }
-[[ "$type" == "signup" ]] || { echo "Unexpected confirmation link type: $type" >&2; exit 1; }
-
-if [[ -n "$token_hash" ]]; then
-  verify_body="$(jq -nc --arg t "$token_hash" --arg type "$type" '{token_hash:$t,type:$type}')"
-else
-  verify_body="$(jq -nc --arg e "$email" --arg t "$otp" --arg type "$type" '{email:$e,token:$t,type:$type}')"
-fi
-verified="$(curl -sS -w '\n%{http_code}' -X POST "$API_URL/auth/v1/verify" -H "apikey: $ANON_KEY" -H "Content-Type: application/json" -d "$verify_body")"
-vcode="$(tail -n1 <<<"$verified")"; vbody="$(sed '$d' <<<"$verified")"
-[[ "$vcode" == "200" ]] || { echo "Email confirmation failed: HTTP $vcode $vbody" >&2; exit 1; }
+# Exercise the exact confirmation URL delivered by GoTrue rather than
+# treating its opaque URL token as a numeric email OTP.
+verify_status="$(curl -sS -D /tmp/phase32-confirm-headers -o /tmp/phase32-confirm-body -w '%{http_code}' "$links")"
+[[ "$verify_status" == "302" || "$verify_status" == "303" ]] || {
+  echo "GoTrue confirmation URL returned HTTP $verify_status: $(head -c 500 /tmp/phase32-confirm-body)" >&2
+  exit 1
+}
+location="$(awk 'BEGIN{IGNORECASE=1} /^Location:/ {sub(/^[^:]*:[[:space:]]*/, ""); sub(/\r$/, ""); print; exit}' /tmp/phase32-confirm-headers)"
+[[ -n "$location" ]] || { echo "GoTrue confirmation did not return a redirect." >&2; exit 1; }
+access="$(python3 -c 'import sys,urllib.parse; u=urllib.parse.urlparse(sys.argv[1]); q=urllib.parse.parse_qs(u.fragment); print(q.get("access_token",[""])[0])' "$location")"
+[[ -n "$access" ]] || { echo "Confirmation redirect did not contain an access token." >&2; exit 1; }
 access="$(jq -r '.access_token // empty' <<<"$vbody")"
 [[ -n "$access" ]] || { echo "Confirmation did not return an authenticated session." >&2; exit 1; }
 profile="$(curl -sS -w '\n%{http_code}' "$API_URL/rest/v1/profiles?select=user_id,role,college_email_verified&user_id=eq.$uid" -H "apikey: $ANON_KEY" -H "Authorization: Bearer $access")"
