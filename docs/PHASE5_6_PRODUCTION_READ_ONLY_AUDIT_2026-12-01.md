@@ -1,0 +1,419 @@
+# Hapn Phase 5–6 production read-only reconciliation — 1 December 2026
+
+## Scope and safety
+
+Compared the live Supabase project `xeablvxtlxdwuiiawsgq` with the current repository migration inventory. This was a read-only inspection.
+
+**No production writes were made.** No SQL migration, migration repair, data mutation, Edge Function deployment, secret update, merge, or site deployment was performed.
+
+## Migration ledger snapshot
+
+The live `supabase_migrations.schema_migrations` query returned **69 rows**. It includes the duplicate migration name `remove_fest_activity_limit` at versions `20261020212123` and `20261020212316`.
+
+Current `main` contains **83 SQL migration files** under `supabase/migrations`. Exact filename/name matching remains insufficient to establish SQL equivalence; several historical migrations were applied under a different version/name, and historical SQL bodies are not all present in the current directory.
+
+## Phase 5–6 migrations absent from production history
+
+The following forward migrations are present in the current repository but were not found in the live migration ledger:
+
+- `20261130170000_restore_chat_moderation_security.sql`
+- `20261130230000_phase5_anonymous_chat_block_controls.sql`
+- `20261130245000_phase5_chat_report_retention_and_privilege_hardening.sql`
+- `20261201120000_revoke_browser_truncate_public.sql`
+- `20261201130000_revoke_browser_reference_trigger.sql`
+- `20261201140000_revoke_unused_anon_dml.sql`
+- `20261201150000_harden_internal_function_execute.sql`
+- `20261201160000_chat_community_abuse_and_private_report_guard.sql`
+- `20261130240000_phase6_super_admin_controls.sql`
+
+Absence from the ledger does not alone prove every SQL effect is absent; verify each target effect before deciding whether a forward migration is needed.
+
+## Verified live Phase 5 gaps
+
+### Chat report retention
+
+Live catalog inspection found:
+
+- `chat_reports.reporter_id` references `auth.users(id) ON DELETE CASCADE`.
+- `chat_reports.message_id` references `chat_messages(id) ON DELETE CASCADE`.
+- `chat_private_reports.reporter_id` references `auth.users(id) ON DELETE CASCADE`.
+- `chat_private_reports.message_id` references `chat_private_messages(id) ON DELETE CASCADE`.
+- Neither report table has message snapshot columns.
+- `chat_moderation_audit` is absent.
+- `chat_match_queue` has no conversation FK; its `user_id` still cascades on account deletion.
+
+These are confirmed retention/audit gaps. The report tables currently retain their own read/insert policies and route new reports into Hapn Inbox, but the evidence rows can still disappear with reporter/message deletion.
+
+### Chat moderator surface and ACL
+
+- `chat_reports` and `chat_private_reports` still expose broad authenticated table grants, including INSERT, SELECT, UPDATE, DELETE, TRUNCATE, REFERENCES and TRIGGER at the table ACL layer.
+- RLS policies constrain row access, but table-level TRUNCATE is not filtered by RLS. Separate browser-role TRUNCATE hardening remains unapplied.
+- `chat_moderation_audit` and `is_chat_moderator()` are absent, so the Phase 5 audit-backed moderation path is not production-active.
+
+### Phase 5 abuse controls
+
+- Existing group chat message rate-limit trigger exists.
+- The production `enforce_chat_message_rate_limit` implementation was previously found incomplete (no server-generated timestamp/advisory-lock enforcement).
+- Community post/comment rate-limit triggers and `hapn_guard_private_chat_report_insert` were absent at the latest inspection.
+- The corresponding forward-only migration `20261201160000_chat_community_abuse_and_private_report_guard.sql` is not recorded in production history.
+
+### Phase 5 block controls
+
+- `chat_user_blocks` is absent in production.
+- The new-chat block controls in repository code/migration are therefore not production-active.
+
+## Verified live function hardening
+
+- `hapn_cleanup_expired_chat()` is directly executable by both `anon` and `authenticated`.
+- Its active cron job is job 1, owned by `postgres`, scheduled `0 * * * *`, command `select public.hapn_cleanup_expired_chat()`.
+- The function body uses schema-qualified table names. Its search_path is currently `public`; the forward migration sets it to empty and revokes browser EXECUTE while leaving the postgres cron owner intact.
+- `set_updated_at()` has exactly two non-internal triggers: `events_set_updated_at` and `fests_set_updated_at`. Direct browser EXECUTE is unnecessary for those trigger invocations.
+- The postgres default function ACL currently grants EXECUTE to `anon` and `authenticated` in both public and storage schemas. The current forward migration changes future postgres-owned public function defaults only; storage defaults need separate review, not an automatic broad change.
+
+## Verified anonymous DML revocation scope
+
+The live browser table grants show these anonymous privileges that the forward migration targets:
+
+- `chat_rooms`: anon INSERT/UPDATE/DELETE
+- `college_email_domains`: anon INSERT/UPDATE/DELETE
+- `colleges`: anon UPDATE (and the migration revokes anon INSERT/UPDATE/DELETE)
+- `fests`: anon INSERT/UPDATE/DELETE
+- `event_archive`: anon table access, although the archive feature is no longer exposed
+- `event_submissions`: anon SELECT/UPDATE/DELETE
+
+The event-submission INSERT path is intentionally public and is preserved by the migration. The local event submission policy allows public pending submissions; do not revoke INSERT as part of this hardening.
+
+Repository code inspection also confirms legitimate authenticated access remains necessary for college discovery/profile flows, admin event/fest management and authenticated chat-room use. The migration only revokes the targeted privileges from `anon`; it does not revoke authenticated or service-role grants.
+
+## Phase 6 status
+
+The Phase 6 migration `20261130240000_phase6_super_admin_controls.sql` is absent from the live migration ledger. The earlier live schema inventory found `platform_settings` and `require_live_super_admin_aal2()` absent. Do not activate Phase 6 before the Phase 2 audit foundation and Phase 3 AAL2/live-session enforcement are present and verified.
+
+## Safe next sequence
+
+1. Recover the original hosted SQL bodies for the unmatched production ledger rows, including the duplicate `remove_fest_activity_limit` entries. Do not delete or repair either ledger row.
+2. Archive and compare the exact SQL for Phase 5 migration dependencies, especially `restore_chat_moderation_security` and report-retention prerequisites. Do not apply the snapshot migration if its prerequisite columns/FK changes are absent.
+3. Review the report-retention migration against existing report rows and any FK dependencies; preview row counts before any data cleanup or backfill.
+4. Validate Phase 5 block/matchmaking changes against existing Anonchat clients and legacy history.
+5. Confirm Phase 3 admin MFA enrollment and AAL2 readiness before any Phase 6 sensitive-write activation.
+6. Use a trusted local Supabase CLI linked to this exact project to run `migration list` and `db push --dry-run`; inspect every proposed migration and stop on unexpected order or historical migrations.
+7. Apply only after separate explicit production approval, verified backup/restore readiness, and reviewed migration plan.
+
+## Decision
+
+**Phase 5–6 production activation is not ready.** The retention, block-control, moderation-audit, browser privilege, and function ACL gaps are confirmed. The migration ledger mismatch remains unresolved, so no automatic migration repair or bulk push is safe.
+
+This document is an audit record only; it does not authorize production changes.
+
+
+## Historical source recovery update — 1 December 2026
+
+### Recovered: combined inbox/chat abuse migration source
+
+The closed, unmerged PR #140 contains commit `faf2dcfc6d690ed0d18b48826a88584894836899` with the original repository file:
+
+`supabase/migrations/20261130000100_harden_inbox_and_anonymous_chat_abuse.sql`
+
+The file was recovered directly from that commit. It defines:
+- `submit_hapn_inbox` with normalized-email advisory locking and limits of 3/hour and 8/day, plus per-user limits of 5/hour and 12/day;
+- private `chat_match_rate_limits` storage with browser grants revoked;
+- anonymous-auth-only `chat_match_start` and `chat_match_leave`, serialized by an advisory lock;
+- 8 matchmaking attempts per 10 minutes and a 15-second cooldown, with a one-time immediate-next allowance after leaving a matched conversation;
+- 15-minute cleanup of abandoned waiting queue rows;
+- revocation of anon grants from selected private Campus Board/community/profile/report tables.
+
+This is valuable original source evidence, but **it is one combined file at version `20261130000100`, not the four hosted versions**:
+- `20261130071034 strengthen_hapn_inbox_abuse_limits`
+- `20261130071051 harden_anonymous_chat_matching_rate_limits`
+- `20261130071120 remove_unneeded_anon_table_privileges`
+- `20261130071303 preserve_next_chat_flow_with_abuse_limits`
+
+PR #140's description states that matching SQL was applied live on 30 November and its live tests were performed with transactions rolled back. However, its branch was closed without merge. The combined SQL cannot be treated as the exact body of each hosted migration, and its combined grants are not a substitute for reconstructing the individual hosted migration boundaries. Do not add it to current `main` under a fabricated timestamp or use it to repair the four hosted ledger entries.
+
+Live function/catalog evidence is consistent with the combined source's intended effects: inbox rolling limits, anonymous-only matchmaking, rate-limit state restricted to backend/service access, and no anon grants on the private chat queue/conversation/message tables. This is **effect corroboration**, not proof of byte-for-byte SQL equivalence for the four hosted entries.
+
+### Recovered: duplicate fest migration source
+
+Git history recovered commit `7b63eccf3066decd833d097f5d7402e1690c81f8` and the exact source file `supabase/migrations/20261021_remove_fest_activity_limit.sql`:
+
+```sql
+alter table public.fests drop constraint if exists fests_activities_array_max_20;
+```
+
+The live database has no `fests_activities_array_max_20` constraint, consistent with this migration's intended effect. The hosted ledger has two rows with the same name at `20261020212123` and `20261020212316`, while Git history surfaced one source commit/file. Therefore the intended schema effect is corroborated, but the exact SQL body associated with each of the two hosted history rows is **not independently recovered**. Do not delete either ledger row or assume that both hosted executions were byte-identical.
+
+### Remaining recovery boundary
+
+The four inbox/chat hosted versions and the duplicate fest history row remain classified as **source partially recovered / exact hosted body unresolved**. A production ledger stores version/name metadata and does not itself preserve the original SQL body. Continue searching repository commits, PR patches, backups and any user-controlled migration archives; do not reconstruct historical SQL by guessing from current live definitions.
+
+
+## Campus Board historical migration reconciliation — 1 December 2026
+
+### Live object inventory
+
+A fresh read-only catalog query confirms all eight expected Campus Board tables exist in production:
+
+- `college_email_domains`
+- `campus_members`
+- `campus_posts`
+- `campus_connect_requests`
+- `campus_member_private`
+- `campus_notifications`
+- `campus_post_saves`
+- `campus_post_reports`
+
+The live catalog also confirms the following functions exist with the listed security posture:
+- `current_campus_college_id()`, `ensure_campus_member()`, `handle_campus_member_signup()`, `set_college_email_domains(uuid,text[])`, `respond_to_campus_connect_request(uuid,boolean)`, and `update_campus_member_profile(text,text,text)` are SECURITY DEFINER with an empty search_path.
+- `get_public_campus_board_colleges()` and `get_public_campus_board_posts(uuid)` are SECURITY DEFINER with an empty search_path.
+- `is_real_campus_user()` is SECURITY INVOKER with an empty search_path.
+
+This confirms object presence and function-level configuration, not that every historical migration body was replayed identically. The first table inventory query returned all eight table names.
+
+### Source files recovered from current repository history
+
+The following exact current-main SQL files are recovered as source artifacts and provide a strong candidate mapping to hosted migration names:
+
+| Hosted ledger name | Repository source candidate | Evidence status |
+|---|---|---|
+| `campus_board_email_domains` | `20261115000000_campus_board_email_domains.sql` | Source recovered; hosted version differs |
+| `campus_board_posts` | `20261115000100_campus_board_posts.sql` | Source recovered; hosted version differs |
+| `campus_connect_original_backend` | `20261115000300_campus_connect_original_backend.sql` | Source recovered; hosted version differs |
+| `security_function_grants` | `20261115000400_security_function_grants.sql` | Source recovered; hosted version differs |
+| `privacy_hardening_campus_board` | `20261115000500_privacy_hardening_campus_board.sql` | Source recovered; hosted version differs |
+| `public_campus_board_preview` | `20261126000100_public_campus_board_preview.sql` | Earlier public-feed source recovered |
+| `revoke_anon_private_campus_reads` | `20261126000200_revoke_anon_private_campus_reads.sql` | Source recovered; hosted version differs |
+| `share_n_care_college_scoped_public_feed` | `20261126000300_share_n_care_college_scoping.sql` | Source recovered; hosted version differs |
+
+The hosted ledger also contains `safe_public_campus_board_feed`, `fix_ensure_campus_member_user_id_ambiguity`, `campus_board_post_image_storage`, and `campus_connect_security_fixes`. Their exact standalone SQL files are not present under those names in current `main`. Later source files may contain superseding definitions, but the hosted standalone SQL bodies have not yet been independently recovered. In particular, do not infer the historical image-storage bucket/policy configuration solely from the existence of `campus_posts.image_url`.
+
+### Important reconciliation boundary
+
+The production objects and function configurations corroborate that the Campus Board backend, privacy hardening, and selected public-feed functions are present. However:
+- The current repository source candidates have different migration versions/names from hosted ledger entries.
+- The catalog check did not compare complete function definitions, policy expressions, table ACLs, storage bucket policies, or trigger bodies.
+- A hosted migration may have contained additional statements not represented by the candidate source file.
+- The hosted migration history remains unchanged.
+
+Therefore these rows are classified as **candidate source recovered / live object corroborated / exact hosted SQL equivalence pending** unless the exact hosted patch is independently found. Do not use `migration repair`, `--include-all`, or manually edit history to force alignment.
+
+
+## Chat moderation, report retention and block-control reconciliation — 1 December 2026
+
+### Historical source recovery
+
+Exact repository source files were recovered from current `main` for:
+- `20261130170000_restore_chat_moderation_security.sql` (blob `01ca0469c82d9abe1be405f45fc5e2727da946b7`)
+- `20261130230000_phase5_anonymous_chat_block_controls.sql` (blob `dae380ec25b6b11b16c3fe861157f9446c263ee0`)
+- `20261130245000_phase5_chat_report_retention_and_privilege_hardening.sql` (blob `97fcb4aba72e8472fe8167baaae7fc7a1174933b`)
+- `20261201160000_chat_community_abuse_and_private_report_guard.sql` (blob `b594e47042ef9b29150124f17e21a4342c9f3ce9`)
+
+The referenced historical prerequisite `20261119000350_preserve_private_chat_report_evidence.sql` was not found at that path on current `main` (GitHub contents API returned 404). Do not infer its body from the later migration.
+
+### Fresh live evidence: report tables and policies
+
+Read-only catalog inspection confirms:
+- Both `chat_reports` and `chat_private_reports` still have cascading foreign keys from `reporter_id` to `auth.users` and from `message_id` to their message tables.
+- Neither report table has `message_snapshot` or `message_created_at`.
+- The report RLS policies still allow authenticated anonymous sessions to insert reports and read their own reports. Private-report insert policy verifies the reporter is a participant in the referenced conversation; it does not enforce that the conversation is still open.
+- Both report tables have existing AFTER INSERT triggers routing reports to Hapn Inbox. This is present functionality and must be preserved when hardening.
+- `chat_moderation_audit`, `is_chat_moderator()`, `chat_user_blocks`, report snapshot trigger functions, community rate-limit function, and `hapn_guard_private_chat_report_insert()` were not found in the live catalog.
+- Existing public chat message rate-limit trigger remains present. Community post/comment rate-limit triggers are absent.
+
+### Live FK and block/matchmaking state
+
+- `chat_match_queue` has a FK to `auth.users` for `user_id` with ON DELETE CASCADE.
+- Its `matched_user_id` FK uses ON DELETE SET NULL.
+- It has no FK from `conversation_id` to `chat_private_conversations`; the Phase 5 retention migration's preflight/cascade addition is not live.
+- `chat_user_blocks` is absent, so the block controls and blocked-pair matchmaking exclusion are not production-active.
+
+### Important dependency and rollout finding
+
+The recovered migration order is dependency-sensitive:
+1. `restore_chat_moderation_security` creates `is_chat_moderator()`, the audit table, and audit triggers.
+2. `phase5_anonymous_chat_block_controls` creates block storage and replaces matchmaking behavior.
+3. `phase5_chat_report_retention_and_privilege_hardening` requires the report/message tables, moderation audit table, and clean queue references; it changes report FK delete behavior and adds evidence snapshots.
+4. `chat_community_abuse_and_private_report_guard` adds server-timestamped rate limits and an open-conversation private-report guard.
+
+The live catalog confirms the first three migrations' key target effects are absent. The report-retention migration cannot safely be treated as standalone: its explicit preflight requires `chat_moderation_audit` and aborts if stale queue conversation references exist. Preserve the existing Inbox routing triggers and report rows during any future migration review.
+
+No migration was applied, no ledger row was changed, and no production data was modified. This update records recovered source and live catalog evidence only.
+
+
+## Phase 5 migration preflight and matchmaking compatibility review — 1 December 2026
+
+### Live data preflight (read-only)
+
+- `chat_reports`: 0 rows; `chat_private_reports`: 0 rows.
+- No public/private report points to a missing message.
+- `chat_match_queue`: 7 rows (6 matched, 1 waiting); 3 distinct non-null conversation references.
+- `chat_private_conversations`: 16 rows (3 open, 13 ended).
+- No queue row points to a missing conversation.
+- No conversation has an unexpected queue-reference count (every referenced conversation has exactly two queue rows).
+- Current FKs still use ON DELETE CASCADE for both report reporter/message references. Queue `conversation_id` has no FK; `user_id` cascades and `matched_user_id` sets null.
+- The report-retention migration's expected existing FK names match the live catalog names. Its preflight would currently pass the stale-queue check, and there are no existing report rows to backfill.
+
+### Newly identified blocker: block-controls migration drops existing matchmaking abuse limits
+
+The live `chat_match_start(text)` currently enforces:
+- a 15-second cooldown before a new join (with a leave-based immediate-next allowance),
+- a maximum of 8 new join attempts per 10-minute window,
+- polling an existing waiting queue row without consuming a new attempt,
+- advisory-lock serialization using key `784221`.
+
+The recovered `20261130230000_phase5_anonymous_chat_block_controls.sql` replaces `chat_match_start(text)` but its replacement omits all reads/writes to `chat_match_rate_limits`, including cooldown and attempt-window enforcement. It retains the global advisory lock and waiting-row polling, and adds blocked-pair exclusion, but it would silently remove existing anti-abuse controls if applied as written.
+
+**Do not apply the block-controls migration as-is.** Before any deployment, reconcile the replacement function with the live rate-limit behavior and the existing `chat_match_rate_limits` schema, preserving the immediate-next-after-leave behavior and non-consuming waiting polls while excluding blocked pairs. Add regression tests for cooldown, attempt cap, polling, leave/rejoin, concurrent matching, and block-vs-match races.
+
+### Current rollout disposition
+
+The report-retention migration's stale-reference preflight currently has clean data to work with, and report tables are empty. This is not authorization to apply it: moderation audit and block-control prerequisites are absent, and the block migration has the compatibility regression above. Keep all Phase 5 migrations unapplied until a corrected, reviewed migration sequence is available.
+
+No production writes, migration ledger changes, or deployments were performed during this review.
+
+
+### Corrective follow-up prepared — PR #221
+
+- Opened [PR #221](https://github.com/Arbaj-k/hapn/pull/221) with a new follow-up migration, `20261201170000_phase5_restore_matchmaking_rate_limits.sql`.
+- The replacement restores the live 15-second cooldown, 8-attempt/10-minute cap, and leave-based `allow_immediate_next` exception. Existing waiting-row polls do not consume attempts.
+- Two-way block exclusion and advisory-lock serialization remain in place. The existing `chat_match_leave()` function is not replaced.
+- Added source-level regression assertions and a Pages workflow step to run them. These are static/source checks, not a live PostgreSQL concurrency test; actual transactional tests for simultaneous match/block operations remain a pre-deployment validation requirement.
+- PR #221 is open and unmerged. No production SQL, migration ledger, data, or deployment was changed.
+
+
+### Follow-up migration compatibility review — 1 December 2026
+
+A second source review compared the corrective follow-up against both the live `chat_match_start(text)` body and the recovered block-controls function. The first draft of PR #221 did not preserve the block migration's active-conversation join and stale matched-row cleanup. That could have returned an ended conversation or left a user stuck behind a stale matched row.
+
+PR #221 was corrected in commit `6839ff624ad74261da53d1dea0e9c65b6e1b0992` and its regression test expanded in `4f458b9f0e7de15daf090abb54a3c37f3f176be4`. The revised function now:
+- returns an existing matched row only when its conversation is still open;
+- removes stale matched rows whose conversation is ended or missing;
+- retains a waiting row and updates its nickname without consuming another attempt;
+- consumes cooldown/attempt budget only for a new queue entry;
+- enqueues a new user before selecting a partner, matching the original block-controls flow;
+- retains two-way block exclusion and advisory-lock serialization.
+
+The live `chat_match_rate_limits` schema was read-only verified: `user_id` primary key, `window_started_at`, `attempts`, `last_join_at`, and non-null `allow_immediate_next`; the follow-up references these existing columns. No production writes were made.
+
+The new source regression test is now checking active-conversation reuse, stale-row cleanup, polling behavior, queue insertion order, bidirectional blocks, and grants. It does not substitute for transactional PostgreSQL tests of concurrent match/block/leave operations. CI for the latest correction was queued at the time of this note; wait for completed checks before considering review complete.
+
+
+### PostgreSQL runtime coverage added to corrective PR #221
+
+The corrective PR now includes `tests/phase5-matchmaking-postgres-runtime.sql` and a dedicated GitHub Actions workflow using an ephemeral PostgreSQL 16 service database. The suite applies the original block-controls migration followed by the follow-up migration and exercises:
+- 15-second cooldown rejection;
+- eight attempts per ten-minute window and rejection of the ninth;
+- waiting-row polling without incrementing the attempt count;
+- the currently deployed `chat_match_leave()` immediate-next allowance (represented by the deployed function body in the isolated test fixture);
+- blocked-pair exclusion and successful matching after unblock;
+- active-conversation reuse and stale matched-row cleanup;
+- denial of matchmaking for a non-anonymous authenticated identity.
+
+The PostgreSQL runtime job passed on PR #221 head `8f44437647ba28d539d203eb88c25322118219a4`. Pages build, smoke, and Edge Function typecheck also passed on that head. The remaining MFA runtime checks were still running at the time of this update.
+
+This is an isolated PostgreSQL functional test, not a live production test. It does not yet stress two independent concurrent sessions racing to match or block the same pair. No production SQL was executed, no production data or migration ledger was changed, and PR #221 remains open/unmerged.
+
+
+### Two-session matchmaking/block race test
+
+PR #221 additionally adds `tests/phase5-matchmaking-concurrency-postgres.sql`. It uses two independent PostgreSQL connections (via `dblink`) and holds the shared advisory lock while both a matchmaking poll and a block insert are submitted concurrently. After releasing the lock, the test asserts that the block committed and that no open conversation remains between the blocked pair. The dedicated PostgreSQL 16 CI job passed this race test on PR head `7ade3e64eb85404be27b9df1bf0f27c48f4d1f30`.
+
+The race test demonstrates the required serializable outcome for this tested interleaving; it is not a broad load/stress test across many concurrent users. A later workflow path-filter-only commit is `5bbf0377c78c7e142e64425766566397ce80b8ef`; its full CI suite was still running when this note was written. No production SQL or data was touched.
+
+
+### Concurrent race test correction and rerun
+
+The first race-test draft exposed a fixture issue: starting the second participant through the public matchmaking RPC immediately matched the pair before the intended race began. The fixture was corrected to seed that participant's waiting row directly, then submit only the waiting-row poll and block insert concurrently from separate sessions. This keeps the test focused on the intended serialization boundary and avoids consuming an extra fresh-join attempt. The dedicated PostgreSQL runtime job passed with this corrected setup on commit `d2ef27bdb168d6fda034dfef64489778f7278701`.
+
+A small follow-up makes the asynchronous matcher result retrieval tolerant of a valid serialized error outcome, and CI is running again on latest PR #221 head `44933d038d7e123ec5763875a81cd2216e152a96`. The latest head's complete CI result is not yet established. No production SQL or data was touched.
+
+
+### Final CI reconciliation — PR #221 — 1 December 2026
+
+The latest PR #221 head was rechecked: `44933d038d7e123ec5763875a81cd2216e152a96`.
+
+All eight executed validation checks completed successfully:
+- PostgreSQL functional + two-session concurrency suite
+- Build
+- Smoke
+- Edge Function typecheck
+- PostgreSQL MFA runtime
+- Admin MFA/browser runtime (including responsive Anonchat header checks)
+- Supabase Auth MFA/TOTP runtime
+- Workers preview build for `college-event-site`
+
+The deployment job was skipped, as expected for this non-production validation. The earlier note saying the Supabase Auth TOTP runtime was still running is superseded by this completed successful result.
+
+PR #221 remains open and unmerged. Its migration has not been applied to production. This CI result validates the isolated test workflow and repository checks only; it does not establish production activation or replace the remaining migration-history, dependency, backup, and rollout preflight work.
+
+The PR description was reconciled to the completed check results. No production SQL, data, migration ledger, secrets, Edge Functions, or website deployment was changed.
+
+
+## Fresh Phase 2–4 production preflight — 1 December 2026
+
+A new read-only query against the linked production Supabase project reconfirmed the Phase 2–4 activation boundary:
+
+| Check | Live result |
+|---|---:|
+| Existing `profiles` rows | 4 |
+| Existing student profiles | 0 |
+| Active admin profiles | 4 |
+| Active admins with verified TOTP | 2 |
+| Campus Board member rows | 9 |
+| Campus members without a matching profile | 9 |
+| Non-anonymous Auth users without a profile | 9 |
+| `admin_audit_log` | Present |
+| `college_feature_flags` | Present |
+| Phase 4 verification request/token tables | Absent |
+| `public_profiles` view | Absent |
+| Atomic college verification token RPC | Absent |
+| `profile-avatars` bucket | Absent |
+| Hosted migration ledger | 69 rows / 68 distinct names |
+
+The counts show that Phase 2's audit/feature-flag foundation is present, while Phase 4 has not been activated. The nine existing Campus Board members still need profile backfill by their existing Auth UUIDs; this must not create new Auth identities. Two of four active admins still lack verified TOTP, so sensitive Phase 3/6 admin enforcement must remain gated.
+
+### Phase 2–4 repository PR validation snapshot
+
+The following open PR heads were checked and all executed CI checks passed; deploy jobs were skipped:
+- #216 unified Auth / Anonymous Chat: `c3b3b24939e15639c0bd328ce1230ee0ac0d14f5`
+- #217 Phase 2–4 preflight object-name correction: `ed9655905f7d68d1394f6fabb2f4c67908508604`
+- #218 privacy-safe public student profiles: `9384a3a40baded557246bf6c21a85b36b42819a`
+- #219 Phase 1 architecture inspection: `8d419073f4fcd3b2fd209c774eda05c99a3b3fd8`
+
+These are repository/CI results, not production activation. All four PRs remain open and unmerged. PR #218's Phase 4 runtime test explicitly applies the base student-profile migration plus its subsequent finalization, cancellation-status, and atomic email-verification rate-limit migrations in sequence. The college-verification Edge Function calls the atomic token-issuance RPC defined by that follow-up migration; it is not a missing function in the complete migration chain.
+
+### Activation decision
+
+Do not apply Phase 4 yet. First complete the exact hosted/local migration reconciliation and validate the ordered Phase 4 migration chain on an isolated/staging database. Resolve the remaining two active-admin TOTP enrollments before any dependent admin-enforcement activation. No production writes or deployments were made for this preflight.
+
+## Migration-history reconciliation checkpoint — 1 December 2026
+
+The production ledger was queried again read-only and compared against the current repository inventories.
+
+| Inventory | Count |
+|---|---:|
+| Hosted migration ledger rows | 69 |
+| Distinct hosted migration names | 68 |
+| Duplicate hosted name | `remove_fest_activity_limit` (two different hosted versions) |
+| Current `main` migration files | 85 |
+| Phase 4 branch migration files | 83 |
+| Same normalized basename matches (main vs hosted names) | 26 |
+| Same normalized basename matches (Phase 4 branch vs hosted names) | 26 |
+
+The basename comparison is a triage aid only. It deliberately does not equate migrations based on similar names, nor prove that a repository SQL body is the body historically executed in production. Several migrations use different timestamp/name conventions; the two hosted `remove_fest_activity_limit` rows are distinct version entries and must not be collapsed.
+
+The current `main` inventory contains two files not present on the Phase 4 branch, including the newest unified-chat-identity migration and the Phase 5 matchmaking corrective migration. This is expected branch drift, not a reason to copy or replay migrations blindly. The hosted ledger's 69 version/name records do not contain original SQL bodies. Historical bodies still need recovery from Git commit history, PR patches, backups, or other retained artifacts; any body that cannot be recovered must be marked unknown rather than reconstructed from live catalog effects.
+
+### Staging availability
+
+The linked production project has no Supabase development branches. The Supabase account lists a second project named `student-brain`, but its purpose has not been established; it is not safe to assume that it is a Hapn staging environment. No staging project has therefore been confirmed. Do not run migrations against that project until its ownership, purpose, data isolation, and intended staging role are explicitly verified.
+
+### Decision and next validation gate
+
+- Keep all production migration and data writes blocked.
+- Do not use `migration repair`, mark migrations applied, or replay the current directory wholesale.
+- Build a version-by-version reconciliation matrix with exact hosted version, hosted name, candidate repository file, Git commit/PR source, and body-confidence status.
+- Recover original SQL for the 42 distinct hosted migration names that do not match the current repository inventory; separately inspect the 26 basename matches for exact version/body provenance, including both hosted version entries for the duplicated name.
+- Confirm or provision a dedicated isolated staging database, then replay a reviewed migration sequence from a known baseline and run the Phase 2–4 runtime suite plus the profile-backfill dry run there.
+- Preserve the nine existing Campus Board/Auth identities; profile backfill must map existing Auth UUIDs and must not create duplicate Auth users.
+
+This checkpoint is metadata/source inventory only. No production DDL, DML, migration-ledger repair, project branching, Edge Function deployment, or website deployment was performed.
