@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { isValidHapnTurnstileVerification } from "../_shared/turnstile-verification.ts";
 
 const ALLOWED_ORIGINS = new Set(["https://hapn.info", "https://www.hapn.info"]);
 const SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
@@ -87,8 +88,7 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Security verification is temporarily unavailable. Please try again." }, 503);
     }
     const verification = await verifyResponse.json();
-    if (verification.success !== true || verification.hostname !== "hapn.info" && verification.hostname !== "www.hapn.info"
-        || verification.action !== "hapn_contact") {
+    if (!isValidHapnTurnstileVerification(verification)) {
       return json({ error: "Security check failed. Please complete it again." }, 403);
     }
 
