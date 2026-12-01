@@ -33,9 +33,7 @@ jobs:
       - name: Prepare isolated Supabase project with email confirmation enabled
         run: |
           mkdir -p /tmp/hapn-phase32/supabase/migrations
-          cp tests/supabase-local-auth/config.toml /tmp/hapn-phase32/supabase/config.toml
-          sed -i 's/enable_confirmations = false/enable_confirmations = true/' /tmp/hapn-phase32/supabase/config.toml
-          sed -i 's/hapn-phase30-auth-api/hapn-phase32-email-confirmation/' /tmp/hapn-phase32/supabase/config.toml
+          cp tests/supabase-phase32-email/config.toml /tmp/hapn-phase32/supabase/config.toml
           cat >> /tmp/hapn-phase32/supabase/config.toml <<'TOML'
 
           [auth.email.smtp]
