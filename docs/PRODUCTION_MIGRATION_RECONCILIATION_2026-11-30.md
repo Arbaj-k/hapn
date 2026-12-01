@@ -587,3 +587,29 @@ An additional scan of the repository's historical PR pages recovered original SQ
 - **No unmatched hosted ledger row has yet been proven to have an exact SQL-body match.** The source artifacts above use different migration versions/names, may be revisions, and some PRs are closed without merge.
 - For the next reconciliation pass, reconstruct the final merged body of multi-commit migrations (especially #66–#68) and compare each candidate against live catalog objects, function definitions, policies, constraints, triggers, grants, storage configuration, and realtime publication state.
 - Do not run any recovered historical file as a new production migration, do not use `migration repair`, and do not alter the hosted migration ledger.
+
+## 16. Additional early and event-submission PR source recovery
+
+A further historical PR scan recovered these original SQL artifacts. These improve source provenance, but must still be matched against the specific hosted version/name and live state before any migration-history disposition:
+
+| PR | Recovered SQL | Source finding and current disposition |
+|---|---|---|
+| #40 | `20261020_event_submission_rate_limit.sql` | Exact original 30-line migration recovered. It creates `limit_event_submission_rate()` and a BEFORE INSERT trigger limiting normalized email to 3/hour. The live production catalog previously showed this trigger/function and email/time index absent. This is a genuine candidate missing effect, but the later PR #180 forward-port is stronger (serialized/advisory lock) and includes the Phase 3 admin-review guard. Do not replay the old un-serialized trigger. |
+| #42 | `20261020_admin_mfa_hardening.sql` | Exact original 75-line legacy MFA migration recovered. It uses `public.is_admin_mfa()` and the legacy `admins.role='admin'` model. That helper is absent in production and the newer Phase 3 profiles/AAL2/live-session design supersedes it. Do not apply the legacy migration; retain as superseded historical source. |
+| #66–#68 | `20261112_multi_college_platform.sql` | Original 225-line migration plus successive patches recovered. PR #67 adds Legacy / Unassigned backfill and assigns existing event rows; PR #68 bootstraps the explicitly designated Super Admin and removes anonymous event-archive access. Reconstruct the final merged file from the PR sequence rather than treating the initial #66 patch as final source. Hosted migration `20261112084941_multi_college_platform` is a same-name effect candidate, but exact final body hash is not yet compared. |
+| #73 | `20261115000000_campus_board_email_domains.sql`; `20261115000100_campus_board_posts.sql` | Full initial Campus Board allowlist/member and posts schema source recovered. Later PRs modify policy and image behavior; compare final merged state before source equivalence. |
+| #102 | `20261119000100_campus_board_admin_rbac_hardening.sql` | Original Campus Board author/college immutability trigger and Super Admin policy source recovered. It remains a forward-hardening candidate; confirm current trigger and policies before deciding whether already supplied by a later migration. |
+| #131 | `20261129090000_allow_undated_event_submissions.sql` | Exact five-line nullable-date migration recovered. Hosted ledger contains `20261129114004_allow_undated_event_submissions`; this is a strong same-name candidate, but the catalog's date nullability and constraints must be checked before declaring exact equivalence. |
+| #133 | `20261129000100_scope_event_submissions_to_college_admins.sql`; `20261129120000_college_scoped_event_submission_review.sql` | Two alternative/revised college-scoped review migrations recovered. PR #133's later file broadens College Admin read/update and adds delete scope; PR #131-era source has a different policy set. Hosted `20261129133941_scope_event_submissions_to_college_admins` should be compared to the final merged #133 file, not assumed equivalent from its name. |
+| #153 | `20261130000600_route_campus_reports_to_post_college.sql` | Original 89-line Campus Board report-routing migration recovered. It rewrites existing report/inbox college IDs before changing policy and routing trigger; do not run as a new migration without previewing affected row counts. The live effect is already verified under a later hosted migration, so treat this as historical provenance, not pending work. |
+
+### New evidence-based classifications
+
+- **Legacy admin MFA source recovered, superseded:** PR #42 is now source-backed. The old `is_admin_mfa()` implementation is not the Phase 3 system and must not be applied to current production.
+- **Event submission anti-abuse source recovered, not live:** PR #40 source confirms the old email-only trigger design. Live production did not have this trigger at the last read-only check. PR #180 contains the safer forward-port and MFA review guard, but remains separate from production activation.
+- **Event submission college-scope source recovered:** PR #133 provides two revisions. The hosted policy state must be compared with the final patch, not merely the earlier #133 file.
+- **Campus Board post immutability source recovered:** PR #102 provides the original trigger and Super Admin policies. This closes a source-provenance gap, not the production verification gap.
+- **Undated submissions source recovered:** PR #131 is the original source for the hosted same-name migration candidate.
+- **Multi-college migration history is now traceable across #66, #67 and #68**, but the final migration body must be reconstructed before any exact-content comparison.
+
+None of these findings authorizes `migration repair`, a production SQL write, a migration push, or a manual replay. The hosted ledger remains unchanged.
