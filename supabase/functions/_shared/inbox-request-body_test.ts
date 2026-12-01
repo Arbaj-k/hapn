@@ -22,3 +22,48 @@ Deno.test("rejects oversized chunked body without Content-Length", async () => {
   const stream = new ReadableStream<Uint8Array>({ start(controller) { controller.enqueue(new Uint8Array(9000)); controller.enqueue(new Uint8Array(7001)); }, cancel() {} });
   assertEquals(await readInboxJsonBody(stream, 16000), { ok: false, status: 413, error: "Request is too large." });
 });
+
+
+Deno.test("accepts a valid JSON object split across multiple stream chunks", async () => {
+  const bytes = new TextEncoder().encode('{"turnstile_token":"split-token"}');
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(bytes.slice(0, 9));
+      controller.enqueue(bytes.slice(9, 19));
+      controller.enqueue(bytes.slice(19));
+      controller.close();
+    },
+  });
+  assertEquals(await readInboxJsonBody(stream), {
+    ok: true,
+    body: { turnstile_token: "split-token" },
+  });
+});
+
+Deno.test("accepts a body whose byte length is exactly the configured limit", async () => {
+  const prefix = '{"ok":true}';
+  const exact = prefix + " ".repeat(16000 - new TextEncoder().encode(prefix).byteLength);
+  assertEquals(new TextEncoder().encode(exact).byteLength, 16000);
+  assertEquals(await readInboxJsonBody(streamOf(new TextEncoder().encode(exact)), 16000), {
+    ok: true,
+    body: { ok: true },
+  });
+});
+
+Deno.test("cancels the stream as soon as a chunk crosses the byte limit", async () => {
+  let cancelled = false;
+  const stream = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      controller.enqueue(new Uint8Array(16001));
+    },
+    cancel() {
+      cancelled = true;
+    },
+  });
+  assertEquals(await readInboxJsonBody(stream, 16000), {
+    ok: false,
+    status: 413,
+    error: "Request is too large.",
+  });
+  assertEquals(cancelled, true);
+});
