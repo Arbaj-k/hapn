@@ -622,3 +622,16 @@ None of these findings authorizes `migration repair`, a production SQL write, a 
 - PR #141 was merged at `8723890b138810ddc7ec2389bb0d82060c2586d4`. The merged migration's SQL source and the live catalog agree on the two tables, their column/index/constraint counts, RLS policies, audit triggers, and helper function security configuration. Classify Phase 2 as **applied and live-verified**, not pending.
 - This corrects the older report wording that listed Phase 2 audit tables as absent. The Phase 2 row in the 'Missing or not activated' table has been replaced with the live-applied status.
 - The migration ledger is now confirmed at 69 rows / 68 distinct names, latest version `20261130213826`, with the duplicate `remove_fest_activity_limit` name still present twice. The current `main` tree contains 87 SQL migrations; 42 hosted rows still have no exact normalized filename match. Phase 2 does not change those 42 unmatched rows.
+
+### Early event-schema migration source recovery
+
+An additional scan of the earliest PR patches recovered the original SQL for several local event-schema migrations:
+
+| PR | Recovered source | Disposition |
+|---|---|---|
+| #1 | `20261002_event_end_featured.sql` | Original 18-line migration recovered: optional event end date/time, featured/pinned columns, indexes and end-after-start constraint. Compare the live event constraints/indexes before assigning a final local-file disposition. |
+| #4 | `20261003_allow_multiple_categories.sql` | Original 6-line migration recovered: removes the old category constraint and adds a nonblank category check. Compare the current category constraint set before deciding whether it remains required. |
+| #32 | `20261010_optional_event_date_time.sql` | Original 5-line migration recovered: makes `events.date` and `events.time` nullable. Live schema already has nullable event date/time; retain this as historical source, not a migration to replay. |
+| #35 | `20261010_all_event_fields_optional.sql` | Original 25-line migration recovered: relaxes selected event content fields and recreates length/URL/deadline constraints. Several overlapping legacy CHECK constraints remain in production; exact constraint-by-constraint comparison is still required before marking the file superseded. |
+
+These recovered files are repository-local historical source and do not reduce the 42 hosted ledger rows without exact normalized filename matches. They must not be replayed against production.
