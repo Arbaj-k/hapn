@@ -17,7 +17,7 @@ const server = http.createServer((req,res) => {
   });
 });
 
-const supabaseMock = signedIn => `
+const supabaseMock = (signedIn, failSubmit = false) => `
 (() => {
   const calls = [];
   const user = ${JSON.stringify(signedIn ? {id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',email:'student@example.test',user_metadata:{full_name:'Browser Student'}} : null)};
@@ -45,7 +45,7 @@ const supabaseMock = signedIn => `
     functions: { invoke: async (name,args) => {
       calls.push({name,args});
       window.__inboxCalls = calls;
-      return ok({success:true,id:'cccccccc-cccc-4ccc-8ccc-cccccccccccc'});
+      return ${failSubmit ? "{data:null,error:{message:'Submission temporarily unavailable'}}" : "ok({success:true,id:'cccccccc-cccc-4ccc-8ccc-cccccccccccc'})"};
     }}
   };
   window.supabase = {createClient: () => client};
@@ -58,12 +58,12 @@ async function run() {
   const browser = await chromium.launch({headless:true});
   const base = 'http://127.0.0.1:' + server.address().port;
   try {
-    for (const signedIn of [false,true]) {
+    for (const [signedIn,failSubmit] of [[false,false],[true,false],[false,true]]) {
       const page = await browser.newPage({viewport:{width:390,height:844}});
       const pageErrors = [];
       page.on('pageerror',error=>pageErrors.push(error.message));
       await page.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0',route=>route.fulfill({
-        status:200,contentType:'application/javascript',body:supabaseMock(signedIn)
+        status:200,contentType:'application/javascript',body:supabaseMock(signedIn,failSubmit)
       }));
       await page.route('**/js/config.js',route=>route.fulfill({
         status:200,contentType:'application/javascript',
@@ -79,6 +79,10 @@ async function run() {
       assert.equal(await page.locator('#send-button').isDisabled(),true,'Submit stays disabled until Turnstile succeeds');
       await page.evaluate(()=>window.__turnstileOpts.callback('test-turnstile-token'));
       assert.equal(await page.locator('#send-button').isDisabled(),false);
+      await page.evaluate(()=>window.__turnstileOpts['expired-callback']());
+      assert.equal(await page.locator('#send-button').isDisabled(),true,'Expired Turnstile token must disable submission');
+      await page.evaluate(()=>window.__turnstileOpts.callback('fresh-turnstile-token'));
+      assert.equal(await page.locator('#send-button').isDisabled(),false);
       if (signedIn) {
         await page.waitForFunction(()=>document.querySelector('#first-name').value==='Browser');
         assert.equal(await page.locator('#last-name').inputValue(),'Student');
@@ -91,17 +95,22 @@ async function run() {
       await page.locator('#college').selectOption('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
       await page.locator('#message').fill('Please help me with my Hapn account.');
       await page.locator('#send-button').click();
-      await page.getByText('Your message has been sent. Thank you for contacting Hapn.').waitFor();
+      if (failSubmit) {
+        await page.getByText('Submission temporarily unavailable').waitFor();
+        assert.equal(await page.locator('#send-button').isDisabled(),true,'Failed submission must require a fresh challenge');
+      } else {
+        await page.getByText('Your message has been sent. Thank you for contacting Hapn.').waitFor();
+      }
       const call = await page.evaluate(()=>window.__inboxCalls[0]);
       assert.equal(call.name,'submit-hapn-inbox');
-      assert.equal(call.args.body.turnstile_token,'test-turnstile-token');
+      assert.equal(call.args.body.turnstile_token,'fresh-turnstile-token');
       assert.equal(call.args.body.p_college_id,'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
       assert.equal(call.args.body.p_email,signedIn?'student@example.test':'GUEST@EXAMPLE.TEST');
       assert.equal(Object.hasOwn(call.args.body,'p_user_id'),false,'Client must never submit a trusted user id');
       assert.deepEqual(pageErrors,[]);
       await page.close();
     }
-    console.log('Phase 58 inbox browser E2E passed (guest + authenticated form submission).');
+    console.log('Phase 59 inbox browser E2E passed (guest, authenticated, Turnstile expiry, and failed-submit recovery).');
   } finally {
     await browser.close();
     server.close();
