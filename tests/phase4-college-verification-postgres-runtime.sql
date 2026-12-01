@@ -309,6 +309,14 @@ begin
     rejected := true;
   end;
   if not rejected then raise exception 'Student changed their own protected college verification flag'; end if;
+  rejected := false;
+  begin
+    update public.profiles set public_id=gen_random_uuid()
+    where user_id='20000000-0000-4000-8000-000000000004';
+  exception when insufficient_privilege then
+    rejected := true;
+  end;
+  if not rejected then raise exception 'Student changed their immutable public profile ID'; end if;
   begin
     perform 1 from public.ensure_campus_member();
   exception when others then
