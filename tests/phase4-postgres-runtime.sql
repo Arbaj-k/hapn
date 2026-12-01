@@ -359,3 +359,7 @@ begin
 end $$;
 
 select 'Phase 4 PostgreSQL runtime simulation passed: backfill, admin preservation, invite exclusion, signup, token verification, AAL2 manual review, college-switch invalidation, RLS, and opaque public IDs.' as result;
+update auth.users set email_confirmed_at=null
+where id='20000000-0000-4000-8000-000000000004';
+update auth.users set email_confirmed_at=now()+interval '1 second'
+where id='20000000-0000-4000-8000-000000000004';
