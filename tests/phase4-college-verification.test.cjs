@@ -5,7 +5,7 @@ const path = require('node:path');
 const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 
 const migration = read('supabase/migrations/20261130190000_phase4_college_verification_student_profiles.sql');
-const publicIdsMigration = read('supabase/migrations/20261201130000_phase4_public_student_profile_ids.sql');
+const publicIdsMigration = read('supabase/migrations/20261201180000_phase4_public_student_profile_ids.sql');
 assert.match(publicIdsMigration, /public_id uuid not null default gen_random_uuid/);
 assert.match(publicIdsMigration, /new\.public_id is distinct from old\.public_id/);
 assert.match(publicIdsMigration, /p\.public_id as id/);
