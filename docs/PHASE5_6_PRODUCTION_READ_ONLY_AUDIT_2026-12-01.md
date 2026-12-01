@@ -325,3 +325,24 @@ The race test demonstrates the required serializable outcome for this tested int
 The first race-test draft exposed a fixture issue: starting the second participant through the public matchmaking RPC immediately matched the pair before the intended race began. The fixture was corrected to seed that participant's waiting row directly, then submit only the waiting-row poll and block insert concurrently from separate sessions. This keeps the test focused on the intended serialization boundary and avoids consuming an extra fresh-join attempt. The dedicated PostgreSQL runtime job passed with this corrected setup on commit `d2ef27bdb168d6fda034dfef64489778f7278701`.
 
 A small follow-up makes the asynchronous matcher result retrieval tolerant of a valid serialized error outcome, and CI is running again on latest PR #221 head `44933d038d7e123ec5763875a81cd2216e152a96`. The latest head's complete CI result is not yet established. No production SQL or data was touched.
+
+
+### Final CI reconciliation — PR #221 — 1 December 2026
+
+The latest PR #221 head was rechecked: `44933d038d7e123ec5763875a81cd2216e152a96`.
+
+All eight executed validation checks completed successfully:
+- PostgreSQL functional + two-session concurrency suite
+- Build
+- Smoke
+- Edge Function typecheck
+- PostgreSQL MFA runtime
+- Admin MFA/browser runtime (including responsive Anonchat header checks)
+- Supabase Auth MFA/TOTP runtime
+- Workers preview build for `college-event-site`
+
+The deployment job was skipped, as expected for this non-production validation. The earlier note saying the Supabase Auth TOTP runtime was still running is superseded by this completed successful result.
+
+PR #221 remains open and unmerged. Its migration has not been applied to production. This CI result validates the isolated test workflow and repository checks only; it does not establish production activation or replace the remaining migration-history, dependency, backup, and rollout preflight work.
+
+The PR description was reconciled to the completed check results. No production SQL, data, migration ledger, secrets, Edge Functions, or website deployment was changed.
