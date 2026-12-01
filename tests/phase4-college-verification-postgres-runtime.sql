@@ -162,7 +162,7 @@ values ('20000000-0000-4000-8000-000000000002','existing@college.edu','10000000-
 \ir ../supabase/migrations/20261130200000_phase4_finalize_student_verification.sql
 \ir ../supabase/migrations/20261130210000_phase4_verification_request_cancellation_status.sql
 \ir ../supabase/migrations/20261130220000_phase4_atomic_email_verification_rate_limit.sql
-\ir ../supabase/migrations/20261201130000_phase4_public_student_profile_ids.sql
+\ir ../supabase/migrations/20261201180000_phase4_public_student_profile_ids.sql
 
 do $test$
 begin
