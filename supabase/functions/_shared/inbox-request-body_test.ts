@@ -471,3 +471,22 @@ Deno.test("rejects detached Uint8Array request chunks safely", async () => {
   });
   assertEquals(stream.locked, false);
 });
+
+
+Deno.test("uses intrinsic byte length when a Uint8Array instance shadows byteLength", async () => {
+  const firstChunk = new Uint8Array(new TextEncoder().encode('{"ok":'));
+  Object.defineProperty(firstChunk, "byteLength", { value: 1 });
+  const secondChunk = new TextEncoder().encode("true}");
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(firstChunk);
+      controller.enqueue(secondChunk);
+      controller.close();
+    },
+  });
+  assertEquals(await readInboxJsonBody(stream), {
+    ok: true,
+    body: { ok: true },
+  });
+  assertEquals(stream.locked, false);
+});

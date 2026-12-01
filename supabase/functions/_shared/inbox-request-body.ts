@@ -3,6 +3,10 @@ export type InboxBodyResult =
   | { ok: false; status: 400 | 413; error: "Invalid request body." | "Request is too large." };
 
 const MAX_INBOX_BODY_BYTES = 16000;
+const TYPED_ARRAY_BYTE_LENGTH_GETTER = Object.getOwnPropertyDescriptor(
+  Object.getPrototypeOf(Uint8Array.prototype),
+  "byteLength",
+)?.get;
 
 export async function readInboxJsonBody(stream: ReadableStream<Uint8Array> | null, maxBytes = MAX_INBOX_BODY_BYTES): Promise<InboxBodyResult> {
   if (!stream || !Number.isSafeInteger(maxBytes) || maxBytes < 0 || maxBytes > MAX_INBOX_BODY_BYTES) {
@@ -28,13 +32,19 @@ export async function readInboxJsonBody(stream: ReadableStream<Uint8Array> | nul
         try { await reader.cancel(); } catch { /* best-effort cancellation */ }
         return { ok: false, status: 400, error: "Invalid request body." };
       }
-      if (totalBytes + value.byteLength > maxBytes) {
+      // Read the intrinsic typed-array slot, not an overridable instance property.
+      const chunkByteLength = TYPED_ARRAY_BYTE_LENGTH_GETTER?.call(value);
+      if (typeof chunkByteLength !== "number") {
+        try { await reader.cancel(); } catch { /* best-effort cancellation */ }
+        return { ok: false, status: 400, error: "Invalid request body." };
+      }
+      if (totalBytes + chunkByteLength > maxBytes) {
         // A failed underlying cancellation must not turn an oversized request into an uncaught error.
         try { await reader.cancel(); } catch { /* best-effort cancellation */ }
         return { ok: false, status: 413, error: "Request is too large." };
       }
       bytes.set(value, totalBytes);
-      totalBytes += value.byteLength;
+      totalBytes += chunkByteLength;
     }
   } catch {
     // Treat transport/stream failures as malformed input; do not expose stream internals.
