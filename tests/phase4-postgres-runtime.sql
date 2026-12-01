@@ -288,7 +288,7 @@ values('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','20000000-0000-4000-8000-000000000
 set role authenticated;
 select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000003',false);
 select set_config('request.jwt.claims','{"sub":"20000000-0000-4000-8000-000000000003","aal":"aal2","session_id":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"}',false);
-select public.review_college_verification_request(:'request_id'::uuid,true,'Approved in disposable runtime fixture');
+select public.review_college_verification_request((select id from public.college_verification_requests where user_id='30000000-0000-4000-8000-000000000002' and status='pending'),true,'Approved in disposable runtime fixture');
 reset role;
 do $$ begin
   if not exists(select 1 from public.profiles where user_id='30000000-0000-4000-8000-000000000002' and college_email_verified and verification_method='manual_admin') then
