@@ -24,6 +24,12 @@ to authenticated
 with check (
   bucket_id = 'profile-avatars'
   and (storage.foldername(name))[1] = (select auth.uid())::text
+  and exists (
+    select 1 from public.profiles p
+    where p.user_id = (select auth.uid())
+      and p.role = 'student'
+      and p.is_active = true
+  )
   and storage.filename(name) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}[.](jpg|jpeg|png|webp)$'
 );
 
@@ -36,11 +42,23 @@ using (
   bucket_id = 'profile-avatars'
   and owner_id = (select auth.uid())::text
   and (storage.foldername(name))[1] = (select auth.uid())::text
+  and exists (
+    select 1 from public.profiles p
+    where p.user_id = (select auth.uid())
+      and p.role = 'student'
+      and p.is_active = true
+  )
 )
 with check (
   bucket_id = 'profile-avatars'
   and owner_id = (select auth.uid())::text
   and (storage.foldername(name))[1] = (select auth.uid())::text
+  and exists (
+    select 1 from public.profiles p
+    where p.user_id = (select auth.uid())
+      and p.role = 'student'
+      and p.is_active = true
+  )
   and storage.filename(name) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}[.](jpg|jpeg|png|webp)$'
 );
 
@@ -53,6 +71,12 @@ using (
   bucket_id = 'profile-avatars'
   and owner_id = (select auth.uid())::text
   and (storage.foldername(name))[1] = (select auth.uid())::text
+  and exists (
+    select 1 from public.profiles p
+    where p.user_id = (select auth.uid())
+      and p.role = 'student'
+      and p.is_active = true
+  )
 );
 
 commit;
