@@ -829,3 +829,29 @@ Specific findings:
 **Do not deploy them yet:** current-main functions call `public.is_live_auth_session(uuid,uuid)`, which is not present in production until migration `20261130000500` is installed. Deploying first would make those privileged paths fail closed, potentially interrupting push broadcasts and Super Admin operations. Deployment must follow the Phase 3 DB chain and admin MFA enrollment/testing. No Edge Function was replaced, no secret was read or changed, and no production write was performed during this audit.
 
 Production Edge Function inventory also showed `anonymous-chat-ai` v15, `send-campus-post-push` v3 and `student-brain-ai` v3; these were outside this Phase 3 admin-function comparison.
+
+
+### Remaining deployed Edge Function review — student and anonymous endpoints (1 December)
+
+Reviewed the three other deployed Edge Functions from their actual production source:
+
+**`send-campus-post-push` v3**
+- This is a student-facing, author-triggered workflow, not an admin-only action; an AAL2 requirement is not appropriate for ordinary students.
+- Production source validates the Supabase bearer token with `auth.getUser()`, requires an approved `campus_members` row, verifies the caller owns the requested post, verifies post college matches the caller's college, and requires an active/non-expired post.
+- Delivery is idempotency-claimed through `campus_push_deliveries`; recipients are restricted to other members of the same college; recipient count is capped at 20,000.
+- No admin-role bypass is present in the inspected handler. This endpoint's deployed authorization model is consistent with its student-facing purpose. Keep it outside the Phase 3 admin AAL2 rollout; retain regression tests for membership, post ownership, college scope and idempotency.
+
+**`student-brain-ai` v3**
+- Production source requires a Bearer token and validates it server-side using `auth.getUser(token)` before processing AI requests.
+- It is a signed-in workspace/student assistant endpoint, not an admin privileged-write endpoint. No AAL2 requirement is indicated by its current purpose.
+- It has request field bounds for message, workspace JSON size, allowed source count and inline file base64/MIME types. A separate per-user server-side request quota was not confirmed in the inspected handler; this should be assessed as an AI cost-abuse/rate-limit task, not an admin MFA defect.
+- CORS allowlist contains `one-7na.pages.dev` and `arbaj-k.github.io`; verify that these are still the intended production origins before any future frontend migration.
+
+**`anonymous-chat-ai` v15 — security finding**
+- The production handler does not read or validate an Authorization bearer token.
+- It accepts POST requests with a message and optional history, then uses the server-side `GEMINI_API_KEY` to call Gemini. It falls back to a local reply when the key is absent or the provider fails.
+- No server-side per-IP/per-user rate limit, quota, concurrency cap, or authentication check was found in the deployed source. CORS is restricted to `https://hapn.info`, but CORS is not authentication and does not prevent direct non-browser requests.
+- This creates an unauthenticated AI-provider cost-abuse risk if the Gemini key is configured. The message and history are length-limited after JSON parsing, but the total incoming request body size is not bounded before parsing.
+- This endpoint is intentionally for anonymous chat, so requiring a signed-in student session may break intended guest functionality. The safer remediation is a server-side abuse-control design compatible with guest use: strict request-body cap, per-IP and/or privacy-preserving client quota, per-session limits where an anonymous Supabase identity exists, concurrency/timeout limits, and provider spending/usage alerts. Do not expose the Gemini key or trust CORS as a security control.
+
+**Classification:** `send-campus-post-push` and `student-brain-ai` use user-authenticated flows appropriate to their purposes and are not Phase 3 admin MFA targets. `anonymous-chat-ai` needs a separate guest-compatible abuse/cost-control fix. No Edge Function was deployed or modified during this review.
