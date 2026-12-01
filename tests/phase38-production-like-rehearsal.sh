@@ -49,7 +49,7 @@ uid="$(jq -r '.user.id // .id // empty' <<<"$body")"
 [[ -n "$uid" ]] || { echo "signup did not return Auth user id" >&2; exit 1; }
 psql "$DB_URL" -X -v ON_ERROR_STOP=1 -v uid="$uid" <<'SQL'
 select set_config('phase38.uid', :'uid', false);
-do $
+do $$
 declare v_uid uuid := current_setting('phase38.uid')::uuid;
 begin
  if not exists(select 1 from public.profiles where user_id=v_uid and role='student' and college_email_verified=false) then raise exception 'new personal-email signup did not provision unverified student profile'; end if;
