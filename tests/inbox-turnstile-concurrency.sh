@@ -39,6 +39,8 @@ run_burst() {
 run_burst email null "parallel-limit@example.com" 3 12
 
 # Distinct emails for one account: the account-level lock allows at most five.
+# Reset the sequential fixture's five earlier requests so this burst starts at zero.
+psql -X -v ON_ERROR_STOP=1 -c "delete from public.hapn_inbox where user_id = '11111111-1111-4111-8111-111111111111';"
 run_burst account "11111111-1111-4111-8111-111111111111" "parallel-user" 5 12
 
 echo "Inbox concurrent rate-limit checks passed."
