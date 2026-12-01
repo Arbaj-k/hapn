@@ -490,3 +490,23 @@ Deno.test("uses intrinsic byte length when a Uint8Array instance shadows byteLen
   });
   assertEquals(stream.locked, false);
 });
+
+
+Deno.test("rejects streams exceeding the request chunk-count ceiling", async () => {
+  let cancelCalled = false;
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      for (let i = 0; i < 32769; i++) controller.enqueue(new Uint8Array());
+    },
+    cancel() {
+      cancelCalled = true;
+    },
+  });
+  assertEquals(await readInboxJsonBody(stream), {
+    ok: false,
+    status: 400,
+    error: "Invalid request body.",
+  });
+  assertEquals(cancelCalled, true);
+  assertEquals(stream.locked, false);
+});
