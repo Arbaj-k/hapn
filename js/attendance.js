@@ -5,6 +5,8 @@
   let user = null;
   let stream = null;
   let detector = null;
+  let scanCanvas = null;
+  let scanContext = null;
   let scanTimer = null;
   let submitting = false;
 
@@ -81,15 +83,26 @@
   }
 
   async function scanFrame() {
-    if (!stream || !detector || submitting) return;
+    if (!stream || (!detector && typeof window.jsQR !== 'function') || submitting) return;
     const video = $('camera-preview');
-    if (video.readyState >= 2) {
+    if (video.readyState >= 2 && video.videoWidth && video.videoHeight) {
       try {
-        const codes = await detector.detect(video);
-        if (codes && codes.length && codes[0].rawValue) {
-          $('qr-token').value = codes[0].rawValue;
+        let scannedValue = '';
+        if (detector) {
+          const codes = await detector.detect(video);
+          scannedValue = codes && codes.length ? (codes[0].rawValue || '') : '';
+        } else {
+          scanCanvas.width = video.videoWidth;
+          scanCanvas.height = video.videoHeight;
+          scanContext.drawImage(video, 0, 0, scanCanvas.width, scanCanvas.height);
+          const frame = scanContext.getImageData(0, 0, scanCanvas.width, scanCanvas.height);
+          const code = window.jsQR(frame.data, frame.width, frame.height, { inversionAttempts: 'dontInvert' });
+          scannedValue = code && code.data ? code.data : '';
+        }
+        if (scannedValue) {
+          $('qr-token').value = scannedValue;
           stopCamera();
-          await checkIn(codes[0].rawValue);
+          await checkIn(scannedValue);
           return;
         }
       } catch (_) {
@@ -102,13 +115,20 @@
   }
 
   async function startCamera() {
-    if (!window.BarcodeDetector || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      message('Camera QR scanning is not supported in this browser. Enter the code manually.');
-      $('camera-note').textContent = 'Camera scanning is not available on this device. Paste the 64-character code below.';
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.isSecureContext) {
+      message('Camera access needs a secure HTTPS page and a supported browser. Enter the code manually.', 'error');
+      $('camera-note').textContent = 'Camera access is unavailable here. Open Hapn over HTTPS or paste the 64-character code below.';
+      return;
+    }
+    if (!window.BarcodeDetector && typeof window.jsQR !== 'function') {
+      message('The QR scanner could not load. Check your connection and try again, or enter the code manually.', 'error');
       return;
     }
     try {
-      detector = new BarcodeDetector({ formats: ['qr_code'] });
+      detector = window.BarcodeDetector ? new BarcodeDetector({ formats: ['qr_code'] }) : null;
+      scanCanvas = document.createElement('canvas');
+      scanContext = scanCanvas.getContext('2d', { willReadFrequently: true });
+      if (!scanContext) throw new Error('Canvas scanner unavailable');
       stream = await navigator.mediaDevices.getUserMedia({
         audio: false,
         video: { facingMode: { ideal: 'environment' } }
@@ -145,9 +165,11 @@
     }
     $('attendance-auth-state').textContent = 'Signed in. Your verified student registration will be checked securely.';
     $('attendance-form').hidden = false;
-    if (!window.BarcodeDetector) {
-      $('start-camera').hidden = true;
-      $('camera-note').textContent = 'Camera scanning is not available in this browser. Paste the 64-character code below.';
+    if (!window.BarcodeDetector && typeof window.jsQR !== 'function') {
+      $('start-camera').disabled = true;
+      $('camera-note').textContent = 'The camera QR decoder did not load. Refresh the page or paste the 64-character code below.';
+    } else if (!window.BarcodeDetector) {
+      $('camera-note').textContent = 'Camera scanning is ready. Allow camera access when prompted and point it at the organiser’s QR code.';
     }
     $('start-camera').addEventListener('click', startCamera);
     $('stop-camera').addEventListener('click', stopCamera);
