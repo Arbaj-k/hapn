@@ -412,7 +412,7 @@ The linked production project has no Supabase development branches. The Supabase
 - Keep all production migration and data writes blocked.
 - Do not use `migration repair`, mark migrations applied, or replay the current directory wholesale.
 - Build a version-by-version reconciliation matrix with exact hosted version, hosted name, candidate repository file, Git commit/PR source, and body-confidence status.
-- Recover original SQL for the 43 hosted rows whose names do not match the current repository inventory (the duplicate hosted name is included in the 69-row count); separately inspect the 26 basename matches for exact version/body provenance.
+- Recover original SQL for the 42 distinct hosted migration names that do not match the current repository inventory; separately inspect the 26 basename matches for exact version/body provenance, including both hosted version entries for the duplicated name.
 - Confirm or provision a dedicated isolated staging database, then replay a reviewed migration sequence from a known baseline and run the Phase 2–4 runtime suite plus the profile-backfill dry run there.
 - Preserve the nine existing Campus Board/Auth identities; profile backfill must map existing Auth UUIDs and must not create duplicate Auth users.
 
