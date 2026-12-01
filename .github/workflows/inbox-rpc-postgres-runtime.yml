@@ -6,12 +6,14 @@ on:
     paths:
       - "supabase/migrations/20261130180000_inbox_turnstile_server_verification.sql"
       - "tests/inbox-rpc-postgres-runtime.sql"
+      - "tests/inbox-rpc-postgres-concurrency.sh"
       - ".github/workflows/inbox-rpc-postgres-runtime.yml"
   push:
     branches: ["main"]
     paths:
       - "supabase/migrations/20261130180000_inbox_turnstile_server_verification.sql"
       - "tests/inbox-rpc-postgres-runtime.sql"
+      - "tests/inbox-rpc-postgres-concurrency.sh"
       - ".github/workflows/inbox-rpc-postgres-runtime.yml"
   workflow_dispatch:
 
