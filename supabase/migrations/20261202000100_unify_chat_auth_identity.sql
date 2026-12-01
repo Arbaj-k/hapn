@@ -124,6 +124,52 @@ $function$;
 revoke all on function public.get_or_create_chat_nickname() from public, anon;
 grant execute on function public.get_or_create_chat_nickname() to authenticated;
 
+-- Enforce the account's server-assigned nickname on every user-authored message.
+-- The AI helper response is rendered locally and is never written as a user message.
+create or replace function public.hapn_assign_chat_sender_identity()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_uid uuid := (select auth.uid());
+begin
+  if v_uid is null then
+    raise exception 'Hapn account sign-in required' using errcode = '42501';
+  end if;
+
+  if tg_table_name = 'chat_messages' then
+    if new.user_id is distinct from v_uid then
+      raise exception 'Chat message sender does not match the signed-in account'
+        using errcode = '42501';
+    end if;
+  elsif tg_table_name = 'chat_private_messages' then
+    if new.sender_id is distinct from v_uid then
+      raise exception 'Private-chat sender does not match the signed-in account'
+        using errcode = '42501';
+    end if;
+  else
+    raise exception 'Unsupported chat message table';
+  end if;
+
+  new.nickname := public.get_or_create_chat_nickname();
+  return new;
+end;
+$function$;
+revoke all on function public.hapn_assign_chat_sender_identity() from public, anon, authenticated;
+
+drop trigger if exists hapn_assign_chat_message_identity on public.chat_messages;
+create trigger hapn_assign_chat_message_identity
+before insert on public.chat_messages
+for each row execute function public.hapn_assign_chat_sender_identity();
+
+drop trigger if exists hapn_assign_private_chat_message_identity on public.chat_private_messages;
+create trigger hapn_assign_private_chat_message_identity
+before insert on public.chat_private_messages
+for each row execute function public.hapn_assign_chat_sender_identity();
+
+
 -- Legacy anonymous users and normal Hapn users now share the same participant
 -- policies. A real account's name/email/profile is never selected for chat UI.
 drop policy if exists "Anonymous sessions insert own chat messages" on public.chat_messages;
