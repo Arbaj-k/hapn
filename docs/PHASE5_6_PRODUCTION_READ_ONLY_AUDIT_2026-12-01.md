@@ -384,3 +384,36 @@ These are repository/CI results, not production activation. All four PRs remain 
 ### Activation decision
 
 Do not apply Phase 4 yet. First complete the exact hosted/local migration reconciliation and validate the ordered Phase 4 migration chain on an isolated/staging database. Resolve the remaining two active-admin TOTP enrollments before any dependent admin-enforcement activation. No production writes or deployments were made for this preflight.
+
+## Migration-history reconciliation checkpoint — 1 December 2026
+
+The production ledger was queried again read-only and compared against the current repository inventories.
+
+| Inventory | Count |
+|---|---:|
+| Hosted migration ledger rows | 69 |
+| Distinct hosted migration names | 68 |
+| Duplicate hosted name | `remove_fest_activity_limit` (two different hosted versions) |
+| Current `main` migration files | 85 |
+| Phase 4 branch migration files | 83 |
+| Same normalized basename matches (main vs hosted names) | 26 |
+| Same normalized basename matches (Phase 4 branch vs hosted names) | 26 |
+
+The basename comparison is a triage aid only. It deliberately does not equate migrations based on similar names, nor prove that a repository SQL body is the body historically executed in production. Several migrations use different timestamp/name conventions; the two hosted `remove_fest_activity_limit` rows are distinct version entries and must not be collapsed.
+
+The current `main` inventory contains two files not present on the Phase 4 branch, including the newest unified-chat-identity migration and the Phase 5 matchmaking corrective migration. This is expected branch drift, not a reason to copy or replay migrations blindly. The hosted ledger's 69 version/name records do not contain original SQL bodies. Historical bodies still need recovery from Git commit history, PR patches, backups, or other retained artifacts; any body that cannot be recovered must be marked unknown rather than reconstructed from live catalog effects.
+
+### Staging availability
+
+The linked production project has no Supabase development branches. The Supabase account lists a second project named `student-brain`, but its purpose has not been established; it is not safe to assume that it is a Hapn staging environment. No staging project has therefore been confirmed. Do not run migrations against that project until its ownership, purpose, data isolation, and intended staging role are explicitly verified.
+
+### Decision and next validation gate
+
+- Keep all production migration and data writes blocked.
+- Do not use `migration repair`, mark migrations applied, or replay the current directory wholesale.
+- Build a version-by-version reconciliation matrix with exact hosted version, hosted name, candidate repository file, Git commit/PR source, and body-confidence status.
+- Recover original SQL for the 43 hosted rows whose names do not match the current repository inventory (the duplicate hosted name is included in the 69-row count); separately inspect the 26 basename matches for exact version/body provenance.
+- Confirm or provision a dedicated isolated staging database, then replay a reviewed migration sequence from a known baseline and run the Phase 2–4 runtime suite plus the profile-backfill dry run there.
+- Preserve the nine existing Campus Board/Auth identities; profile backfill must map existing Auth UUIDs and must not create duplicate Auth users.
+
+This checkpoint is metadata/source inventory only. No production DDL, DML, migration-ledger repair, project branching, Edge Function deployment, or website deployment was performed.
