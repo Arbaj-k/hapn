@@ -6,5 +6,6 @@ assert.ok(query, 'Student header must keep its profile lookup explicit');
 assert.equal(query[1], 'role,full_name,is_active', 'Header lookup must use columns present in production');
 assert.doesNotMatch(query[1], /avatar_path|phone|department|graduation_year|bio|college_email/);
 assert.match(source, /const initials=/, 'Header must render an initials fallback without an avatar column');
-assert.doesNotMatch(source, /profile\.avatar_path/, 'Header must not dereference the unavailable avatar_path column');
+assert.match(source, /select\('avatar_path'\)/, 'Avatar lookup must remain a separate optional query');
+assert.match(source, /profile\.avatar_path=avatarError\?null/, 'Missing Phase 4 avatar column must not break the header');
 console.log('Student header profile query is compatible with the current production schema.');
