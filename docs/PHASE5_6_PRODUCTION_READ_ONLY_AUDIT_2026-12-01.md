@@ -237,3 +237,35 @@ The recovered migration order is dependency-sensitive:
 The live catalog confirms the first three migrations' key target effects are absent. The report-retention migration cannot safely be treated as standalone: its explicit preflight requires `chat_moderation_audit` and aborts if stale queue conversation references exist. Preserve the existing Inbox routing triggers and report rows during any future migration review.
 
 No migration was applied, no ledger row was changed, and no production data was modified. This update records recovered source and live catalog evidence only.
+
+
+## Phase 5 migration preflight and matchmaking compatibility review — 1 December 2026
+
+### Live data preflight (read-only)
+
+- `chat_reports`: 0 rows; `chat_private_reports`: 0 rows.
+- No public/private report points to a missing message.
+- `chat_match_queue`: 7 rows (6 matched, 1 waiting); 3 distinct non-null conversation references.
+- `chat_private_conversations`: 16 rows (3 open, 13 ended).
+- No queue row points to a missing conversation.
+- No conversation has an unexpected queue-reference count (every referenced conversation has exactly two queue rows).
+- Current FKs still use ON DELETE CASCADE for both report reporter/message references. Queue `conversation_id` has no FK; `user_id` cascades and `matched_user_id` sets null.
+- The report-retention migration's expected existing FK names match the live catalog names. Its preflight would currently pass the stale-queue check, and there are no existing report rows to backfill.
+
+### Newly identified blocker: block-controls migration drops existing matchmaking abuse limits
+
+The live `chat_match_start(text)` currently enforces:
+- a 15-second cooldown before a new join (with a leave-based immediate-next allowance),
+- a maximum of 8 new join attempts per 10-minute window,
+- polling an existing waiting queue row without consuming a new attempt,
+- advisory-lock serialization using key `784221`.
+
+The recovered `20261130230000_phase5_anonymous_chat_block_controls.sql` replaces `chat_match_start(text)` but its replacement omits all reads/writes to `chat_match_rate_limits`, including cooldown and attempt-window enforcement. It retains the global advisory lock and waiting-row polling, and adds blocked-pair exclusion, but it would silently remove existing anti-abuse controls if applied as written.
+
+**Do not apply the block-controls migration as-is.** Before any deployment, reconcile the replacement function with the live rate-limit behavior and the existing `chat_match_rate_limits` schema, preserving the immediate-next-after-leave behavior and non-consuming waiting polls while excluding blocked pairs. Add regression tests for cooldown, attempt cap, polling, leave/rejoin, concurrent matching, and block-vs-match races.
+
+### Current rollout disposition
+
+The report-retention migration's stale-reference preflight currently has clean data to work with, and report tables are empty. This is not authorization to apply it: moderation audit and block-control prerequisites are absent, and the block migration has the compatibility regression above. Keep all Phase 5 migrations unapplied until a corrected, reviewed migration sequence is available.
+
+No production writes, migration ledger changes, or deployments were performed during this review.
