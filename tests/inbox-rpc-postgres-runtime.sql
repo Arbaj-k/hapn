@@ -34,7 +34,8 @@ select public.submit_hapn_inbox(
 );
 reset role;
 
-do $$declare
+do $
+declare
   v_rpc regprocedure := 'public.submit_hapn_inbox(uuid,uuid,text,text,text,text,text,text,uuid,text)'::regprocedure;
   v_id uuid;
   v_failed boolean;
