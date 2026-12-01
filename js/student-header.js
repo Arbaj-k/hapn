@@ -17,8 +17,11 @@ async function init(){
   const {data,error}=await sb.auth.getSession();if(error||!data.session?.user)return;
   const user=data.session.user;
   // Student profile fields are read only after the Phase 4 profile migration is active.
-  const {data:profile,error:profileError}=await sb.from('profiles').select('role,full_name,is_active,avatar_path').eq('user_id',user.id).maybeSingle();
+  const {data:profile,error:profileError}=await sb.from('profiles').select('role,full_name,is_active').eq('user_id',user.id).maybeSingle();
   if(profileError||!profile||profile.role!=='student'||!profile.is_active)return;
+  // Keep the header working before the Phase 4 avatar column is activated.
+  const {data:avatarProfile,error:avatarError}=await sb.from('profiles').select('avatar_path').eq('user_id',user.id).maybeSingle();
+  profile.avatar_path=avatarError?null:avatarProfile?.avatar_path||null;
   addStyles();
   const menu=document.createElement('div');menu.className='student-header-menu';
   const trigger=document.createElement('button');trigger.type='button';trigger.className='student-header-trigger';trigger.setAttribute('aria-label','Open student account menu');trigger.setAttribute('aria-expanded','false');
