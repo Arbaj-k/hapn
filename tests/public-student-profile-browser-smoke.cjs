@@ -36,7 +36,7 @@ const mock=String.raw`(() => {
    };
    return q;
   },
-  storage:{from:()=>({getPublicUrl:path=>({data:{publicUrl:'/public/'+path}})})}
+  storage:{from:()=>({getPublicUrl:path=>{window.__avatarPath=path;return {data:{publicUrl:'data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs='}};}})}
  };
  window.supabase={createClient:()=>client};
 })();`;
@@ -53,7 +53,8 @@ async function run(){
   assert.equal(await page.locator('#department').innerText(),'Computer Science');
   assert.equal(await page.locator('#bio').innerText(),'Campus volunteer.');
   assert.equal(await page.locator('#verified').isVisible(),true);
-  assert.equal(await page.locator('#avatar img').getAttribute('src'),'/public/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/avatar.jpg');
+  assert.equal(await page.evaluate(()=>window.__avatarPath),'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/avatar.jpg');
+  assert.match(await page.locator('#avatar img').getAttribute('src'),/^data:image\/gif;base64,/);
   const queries=await page.evaluate(()=>window.__profileQueries);
   assert.deepEqual(queries[0].columns,'id,full_name,avatar_url,college_id,department,bio,verified_campus_badge');
   assert.doesNotMatch(await page.locator('body').innerText(),/student@example|@college|phone|roll number/i);
