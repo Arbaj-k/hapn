@@ -104,3 +104,44 @@ The Phase 6 migration `20261130240000_phase6_super_admin_controls.sql` is absent
 **Phase 5–6 production activation is not ready.** The retention, block-control, moderation-audit, browser privilege, and function ACL gaps are confirmed. The migration ledger mismatch remains unresolved, so no automatic migration repair or bulk push is safe.
 
 This document is an audit record only; it does not authorize production changes.
+
+
+## Historical source recovery update — 1 December 2026
+
+### Recovered: combined inbox/chat abuse migration source
+
+The closed, unmerged PR #140 contains commit `faf2dcfc6d690ed0d18b48826a88584894836899` with the original repository file:
+
+`supabase/migrations/20261130000100_harden_inbox_and_anonymous_chat_abuse.sql`
+
+The file was recovered directly from that commit. It defines:
+- `submit_hapn_inbox` with normalized-email advisory locking and limits of 3/hour and 8/day, plus per-user limits of 5/hour and 12/day;
+- private `chat_match_rate_limits` storage with browser grants revoked;
+- anonymous-auth-only `chat_match_start` and `chat_match_leave`, serialized by an advisory lock;
+- 8 matchmaking attempts per 10 minutes and a 15-second cooldown, with a one-time immediate-next allowance after leaving a matched conversation;
+- 15-minute cleanup of abandoned waiting queue rows;
+- revocation of anon grants from selected private Campus Board/community/profile/report tables.
+
+This is valuable original source evidence, but **it is one combined file at version `20261130000100`, not the four hosted versions**:
+- `20261130071034 strengthen_hapn_inbox_abuse_limits`
+- `20261130071051 harden_anonymous_chat_matching_rate_limits`
+- `20261130071120 remove_unneeded_anon_table_privileges`
+- `20261130071303 preserve_next_chat_flow_with_abuse_limits`
+
+PR #140's description states that matching SQL was applied live on 30 November and its live tests were performed with transactions rolled back. However, its branch was closed without merge. The combined SQL cannot be treated as the exact body of each hosted migration, and its combined grants are not a substitute for reconstructing the individual hosted migration boundaries. Do not add it to current `main` under a fabricated timestamp or use it to repair the four hosted ledger entries.
+
+Live function/catalog evidence is consistent with the combined source's intended effects: inbox rolling limits, anonymous-only matchmaking, rate-limit state restricted to backend/service access, and no anon grants on the private chat queue/conversation/message tables. This is **effect corroboration**, not proof of byte-for-byte SQL equivalence for the four hosted entries.
+
+### Recovered: duplicate fest migration source
+
+Git history recovered commit `7b63eccf3066decd833d097f5d7402e1690c81f8` and the exact source file `supabase/migrations/20261021_remove_fest_activity_limit.sql`:
+
+```sql
+alter table public.fests drop constraint if exists fests_activities_array_max_20;
+```
+
+The live database has no `fests_activities_array_max_20` constraint, consistent with this migration's intended effect. The hosted ledger has two rows with the same name at `20261020212123` and `20261020212316`, while Git history surfaced one source commit/file. Therefore the intended schema effect is corroborated, but the exact SQL body associated with each of the two hosted history rows is **not independently recovered**. Do not delete either ledger row or assume that both hosted executions were byte-identical.
+
+### Remaining recovery boundary
+
+The four inbox/chat hosted versions and the duplicate fest history row remain classified as **source partially recovered / exact hosted body unresolved**. A production ledger stores version/name metadata and does not itself preserve the original SQL body. Continue searching repository commits, PR patches, backups and any user-controlled migration archives; do not reconstruct historical SQL by guessing from current live definitions.
