@@ -210,8 +210,8 @@ end $$;
 
 -- A pending admin invitation is excluded until it expires; then confirmation safely provisions a student.
 update public.admin_invitations set expires_at=now()-interval '1 second' where email='invited@hapn.test';
-update auth.users set email_confirmed_at=now()+interval '1 second'
-where id='20000000-0000-4000-8000-000000000004';
+update auth.users set email_confirmed_at=null where id='20000000-0000-4000-8000-000000000004';
+update auth.users set email_confirmed_at=now()+interval '1 second' where id='20000000-0000-4000-8000-000000000004';
 update auth.users set email_confirmed_at=now()+interval '1 second'
 where id='20000000-0000-4000-8000-000000000004';
 do $$ begin
