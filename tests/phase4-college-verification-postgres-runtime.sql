@@ -230,6 +230,24 @@ begin
 end
 $test$;
 
+-- Public profile IDs remain opaque and Campus Board previews never expose Auth UUIDs.
+insert into public.campus_posts(user_id,college_id,display_name,academic_year,post_type,body,status,visibility)
+values ('20000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000001','Existing Member','1st Year','Help','Public profile link test','active','all');
+do $test$
+declare v_auth_id uuid := '20000000-0000-4000-8000-000000000002'; v_public_id uuid; v_post_public_id uuid;
+begin
+  select id into v_public_id from public.public_profiles where full_name='Existing Member';
+  if v_public_id is null or v_public_id=v_auth_id then raise exception 'Public profile ID is missing or exposes the Auth UUID'; end if;
+  select public_profile_id into v_post_public_id from public.campus_posts where user_id=v_auth_id;
+  if v_post_public_id is distinct from v_public_id then raise exception 'Campus post did not receive opaque public profile ID'; end if;
+  select public_profile_id into v_post_public_id from public.get_public_campus_board_posts('10000000-0000-4000-8000-000000000001') where display_name='Existing Member';
+  if v_post_public_id is distinct from v_public_id then raise exception 'Public Campus Board preview did not return public profile ID'; end if;
+  if exists(select 1 from information_schema.columns where table_schema='public' and table_name='public_profiles' and column_name in ('user_id','email','phone','roll_number','college_email')) then
+    raise exception 'Public profile view exposes a private or internal identifier column';
+  end if;
+end
+$test$;
+
 -- Unapproved primary email domains can still create normal Hapn accounts.
 insert into auth.users(id,email,is_anonymous,email_confirmed_at,raw_user_meta_data)
 values ('20000000-0000-4000-8000-000000000003','student@gmail.com',false,now(),'{"full_name":"Gmail Student"}');
