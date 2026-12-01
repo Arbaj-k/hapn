@@ -195,3 +195,45 @@ The production objects and function configurations corroborate that the Campus B
 - The hosted migration history remains unchanged.
 
 Therefore these rows are classified as **candidate source recovered / live object corroborated / exact hosted SQL equivalence pending** unless the exact hosted patch is independently found. Do not use `migration repair`, `--include-all`, or manually edit history to force alignment.
+
+
+## Chat moderation, report retention and block-control reconciliation — 1 December 2026
+
+### Historical source recovery
+
+Exact repository source files were recovered from current `main` for:
+- `20261130170000_restore_chat_moderation_security.sql` (blob `01ca0469c82d9abe1be405f45fc5e2727da946b7`)
+- `20261130230000_phase5_anonymous_chat_block_controls.sql` (blob `dae380ec25b6b11b16c3fe861157f9446c263ee0`)
+- `20261130245000_phase5_chat_report_retention_and_privilege_hardening.sql` (blob `97fcb4aba72e8472fe8167baaae7fc7a1174933b`)
+- `20261201160000_chat_community_abuse_and_private_report_guard.sql` (blob `b594e47042ef9b29150124f17e21a4342c9f3ce9`)
+
+The referenced historical prerequisite `20261119000350_preserve_private_chat_report_evidence.sql` was not found at that path on current `main` (GitHub contents API returned 404). Do not infer its body from the later migration.
+
+### Fresh live evidence: report tables and policies
+
+Read-only catalog inspection confirms:
+- Both `chat_reports` and `chat_private_reports` still have cascading foreign keys from `reporter_id` to `auth.users` and from `message_id` to their message tables.
+- Neither report table has `message_snapshot` or `message_created_at`.
+- The report RLS policies still allow authenticated anonymous sessions to insert reports and read their own reports. Private-report insert policy verifies the reporter is a participant in the referenced conversation; it does not enforce that the conversation is still open.
+- Both report tables have existing AFTER INSERT triggers routing reports to Hapn Inbox. This is present functionality and must be preserved when hardening.
+- `chat_moderation_audit`, `is_chat_moderator()`, `chat_user_blocks`, report snapshot trigger functions, community rate-limit function, and `hapn_guard_private_chat_report_insert()` were not found in the live catalog.
+- Existing public chat message rate-limit trigger remains present. Community post/comment rate-limit triggers are absent.
+
+### Live FK and block/matchmaking state
+
+- `chat_match_queue` has a FK to `auth.users` for `user_id` with ON DELETE CASCADE.
+- Its `matched_user_id` FK uses ON DELETE SET NULL.
+- It has no FK from `conversation_id` to `chat_private_conversations`; the Phase 5 retention migration's preflight/cascade addition is not live.
+- `chat_user_blocks` is absent, so the block controls and blocked-pair matchmaking exclusion are not production-active.
+
+### Important dependency and rollout finding
+
+The recovered migration order is dependency-sensitive:
+1. `restore_chat_moderation_security` creates `is_chat_moderator()`, the audit table, and audit triggers.
+2. `phase5_anonymous_chat_block_controls` creates block storage and replaces matchmaking behavior.
+3. `phase5_chat_report_retention_and_privilege_hardening` requires the report/message tables, moderation audit table, and clean queue references; it changes report FK delete behavior and adds evidence snapshots.
+4. `chat_community_abuse_and_private_report_guard` adds server-timestamped rate limits and an open-conversation private-report guard.
+
+The live catalog confirms the first three migrations' key target effects are absent. The report-retention migration cannot safely be treated as standalone: its explicit preflight requires `chat_moderation_audit` and aborts if stale queue conversation references exist. Preserve the existing Inbox routing triggers and report rows during any future migration review.
+
+No migration was applied, no ledger row was changed, and no production data was modified. This update records recovered source and live catalog evidence only.
