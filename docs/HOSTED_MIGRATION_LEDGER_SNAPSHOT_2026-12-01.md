@@ -128,3 +128,46 @@ A further Git-history pass searched commit messages and fetched the earliest rel
 The commit search also returned no independent original SQL commit for these hosted names. The history now establishes that the admin page and feature usage predate the recovered rate-limit migration, but does not show who created the initial database objects or the exact statements used.
 
 **Decision:** do not synthesize a historical migration from the current catalog or later source. The only safe remaining recovery sources for these exact bodies are historical SQL Editor exports, deployment logs containing submitted SQL, migration archives, or a database backup/snapshot from the relevant period. Preserve the existing live-effect evidence separately from SQL-body provenance.
+
+
+## Follow-up anonymous-chat and Campus Board source recovery — 1 December 2026
+
+### Anonymous chat: distinguish development drafts from production provenance
+
+The current-main repository contains `dev/anonymous-chat-schema.sql` and `dev/anonymous-chat-random-match-migration.sql`. Both are explicitly labeled development-only/draft material. They cannot be retroactively treated as the exact SQL bodies of the hosted bootstrap rows.
+
+The companion `dev/anonymous-chat-setup.md` states that the original public chat tables, RLS, rate-limit trigger and Realtime publication were applied to the existing Hapn project, and that the random private-chat objects/RPCs and private reports were subsequently applied there. It also says the source feature branch was isolated and that browser end-to-end tests had not been completed. This is useful deployment-history testimony, not an SQL deployment artifact or byte-for-byte proof.
+
+Therefore:
+- Hosted `create_anonymous_chat_tables`, `hapn_random_private_chat`, and the early chat policy/Realtime rows remain **original SQL body unrecovered**.
+- The development drafts are evidence of intended design only. They must not be replayed against production or used to mark hosted history rows as exact matches.
+- The setup note's assertion of live application is retained as historical context, but fresh production catalog checks—not the note—remain authoritative for current object state.
+
+### Recovered later chat-report migration
+
+Current-main file `supabase/migrations/20261126000900_centralize_chat_reports_and_protect_private_chats.sql` was fetched and its full SQL inspected. This is an exact repository source for the **later** central report-routing step, including:
+- trigger-based routing for group-chat and private-chat reports into `hapn_inbox`;
+- limiting private-chat report display to the explicitly reported message;
+- participant-only private conversation/message reads;
+- synchronization of inbox status changes back to the relevant report.
+
+This later migration is not a substitute for the original chat table, private chat bootstrap, or early RLS migration bodies. Do not use it to infer their SQL.
+
+### Campus Board: no new original migration body recovered
+
+Searches of current repository commit messages and code for the hosted aliases `campus_board_post_image_storage`, `campus_connect_security_fixes`, and `fix_ensure_campus_member_user_id_ambiguity` did not produce an independent original SQL deployment artifact. Previously mapped same-name/current-main candidates and live-effect checks remain semantic candidates only. The standalone storage migration body and the exact historical bodies for the remaining aliases are still unrecovered.
+
+### Updated recovery matrix
+
+| Hosted source family | Result of this pass | Status |
+|---|---|---|
+| Original public anonymous chat tables/RLS/rate limit/Realtime | Only development draft and setup-history note found | Exact hosted SQL unrecovered |
+| Random private chat queue/conversation/message/RPC bootstrap | Development draft found; not exact production artifact | Exact hosted SQL unrecovered |
+| Early chat policy/Realtime/admin read policy | Setup note records application; no exact hosted SQL export found | Exact hosted SQL unrecovered |
+| Central chat report routing | Full later migration source fetched from current main | Later source recovered; does not replace bootstrap |
+| Campus Board post-image storage | No standalone original migration source found | Exact hosted SQL unrecovered |
+| Campus Board security/Connect/function-fix aliases | Prior candidate/effect evidence only; no new exact source | Exact hosted SQL not proven |
+
+**Next viable source-recovery path:** obtain the historical SQL Editor execution exports, Supabase deployment/audit logs, CI artifacts containing the original SQL, or a dated backup containing the migration source archive. Current GitHub development drafts and present-day database effects are not enough to reconstruct exact historical bodies safely.
+
+**Safety:** no production schema, data, migration ledger, Auth configuration, storage policy, or Edge Function was changed during this source-recovery pass.
