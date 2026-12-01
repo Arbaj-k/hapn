@@ -75,6 +75,8 @@ async function loadColleges(){
  const {data,error}=await sb.from('colleges').select('id,name').eq('is_active',true).order('name');
  if(error)throw error;
  colleges=data||[];
+ if(!colleges.length){$('college-select').innerHTML='<option value="">No active colleges are available right now.</option>';$('college-select').disabled=true;return;}
+ $('college-select').disabled=false;
  $('college-select').innerHTML='<option value="">Choose your college</option>'+colleges.map(c=>'<option value="'+c.id+'">'+window.CE.esc(c.name)+'</option>').join('');
  if(profile?.college_id)$('college-select').value=profile.college_id;
 }
