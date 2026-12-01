@@ -24,15 +24,21 @@ for attempt in $(seq 1 30); do
 done
 [[ -n "$message_id" ]] || { echo "Confirmation email was not captured by local Mailpit." >&2; exit 1; }
 message="$(curl -fsS "$MAILPIT_API/message/$message_id")"
-links="$(jq -r '..|strings|select(test("token_hash="))' <<<"$message" | head -n1)"
-[[ -n "$links" ]] || { echo "Captured confirmation email did not contain token_hash URL." >&2; exit 1; }
-token_hash="$(python3 -c 'import sys,urllib.parse; u=urllib.parse.urlparse(sys.argv[1]); print(urllib.parse.parse_qs(u.query).get("token_hash",[""])[0])' "$links")"
+links="$(jq -r '..|strings|select(test("token(_hash)?="))' <<<"$message" | head -n1)"
+[[ -n "$links" ]] || { echo "Captured confirmation email did not contain a verification token URL." >&2; exit 1; }
+token_hash="$(python3 -c 'import sys,urllib.parse; u=urllib.parse.urlparse(sys.argv[1]); q=urllib.parse.parse_qs(u.query); print(q.get("token_hash",[""])[0])' "$links")"
+otp="$(python3 -c 'import sys,urllib.parse; u=urllib.parse.urlparse(sys.argv[1]); q=urllib.parse.parse_qs(u.query); print(q.get("token",[""])[0])' "$links")"
 type="$(python3 -c 'import sys,urllib.parse; u=urllib.parse.urlparse(sys.argv[1]); print(urllib.parse.parse_qs(u.query).get("type",["signup"])[0])' "$links")"
-[[ -n "$token_hash" && "$type" == "signup" ]] || { echo "Confirmation link missing valid signup token." >&2; exit 1; }
+[[ -n "$token_hash" || -n "$otp" ]] || { echo "Confirmation URL has no supported token parameter." >&2; exit 1; }
+[[ "$type" == "signup" ]] || { echo "Unexpected confirmation link type: $type" >&2; exit 1; }
 
-verified="$(curl -sS -w '\n%{http_code}' -X POST "$API_URL/auth/v1/verify" \
-  -H "apikey: $ANON_KEY" -H "Content-Type: application/json" \
-  -d "$(jq -nc --arg t "$token_hash" --arg type "$type" '{token_hash:$t,type:$type}')")"
+if [[ -n "$token_hash" ]]; then
+  verify_body="$(jq -nc --arg t "$token_hash" --arg type "$type" '{token_hash:$t,type:$type}')"
+else
+  verify_body="$(jq -nc --arg e "$email" --arg t "$otp" --arg type "$type" '{email:$e,token:$t,type:$type}')"
+fi
+verified="$(curl -sS -w '\\n%{http_code}' -X POST "$API_URL/auth/v1/verify" \\
+  -H "apikey: $ANON_KEY" -H "Content-Type: application/json" -d "$verify_body")"
 vcode="$(tail -n1 <<<"$verified")"; vbody="$(sed '$d' <<<"$verified")"
 [[ "$vcode" == "200" ]] || { echo "Email confirmation failed: HTTP $vcode $vbody" >&2; exit 1; }
 access="$(jq -r '.access_token // empty' <<<"$vbody")"
