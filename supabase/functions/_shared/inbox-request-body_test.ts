@@ -164,3 +164,18 @@ Deno.test("rejects invalid or above-ceiling body buffer limits safely", async ()
     error: "Invalid request body.",
   });
 });
+
+
+Deno.test("rejects a partial JSON body when the stream fails after delivering bytes", async () => {
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode('{"ok":true}'));
+      controller.error(new Error("private mid-stream transport failure"));
+    },
+  });
+  assertEquals(await readInboxJsonBody(stream), {
+    ok: false,
+    status: 400,
+    error: "Invalid request body.",
+  });
+});
