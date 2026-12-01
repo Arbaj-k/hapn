@@ -106,8 +106,9 @@ async function saveProfile(event){
   const changes=legacyProfileSchema
    ? {full_name:fullName}
    : {full_name:fullName,phone:phone||null,department:department||null,graduation_year:year,bio:bio||null};
-  const {error}=await sb.from('profiles').update(changes).eq('user_id',user.id);
+  const {data:updated,error}=await sb.from('profiles').update(changes).eq('user_id',user.id).select('user_id').maybeSingle();
   if(error)throw error;
+  if(!updated)throw new Error('Your profile was not updated. Refresh the page and try again.');
   await refreshProfile();
   notice(legacyProfileSchema?'Your name was saved. Other profile fields will unlock after the Hapn profile database update.':'Your profile has been saved.','success');
  }catch(error){notice(error.message||'Could not save your profile.','error');}
@@ -118,8 +119,9 @@ async function changeCollege(){
  if(next===profile.college_id)return;
  $('college-select').disabled=true;
  try{
-  const {error}=await sb.from('profiles').update({college_id:next}).eq('user_id',user.id);
+  const {data:updated,error}=await sb.from('profiles').update({college_id:next}).eq('user_id',user.id).select('user_id').maybeSingle();
   if(error)throw error;
+  if(!updated)throw new Error('Your college selection was not saved. Refresh the page and try again.');
   await refreshProfile();
   if(window.HapnCollegeSelection){
    await window.HapnCollegeSelection.ready;
@@ -176,8 +178,8 @@ async function uploadAvatar(event){
   const {error:uploadError}=await sb.storage.from('profile-avatars').upload(path,file,{cacheControl:'3600',upsert:false,contentType:file.type});
   if(uploadError)throw uploadError;
   const previous=profile.avatar_path;
-  const {error:updateError}=await sb.from('profiles').update({avatar_path:path}).eq('user_id',user.id);
-  if(updateError){await sb.storage.from('profile-avatars').remove([path]);throw updateError;}
+  const {data:updated,error:updateError}=await sb.from('profiles').update({avatar_path:path}).eq('user_id',user.id).select('user_id').maybeSingle();
+  if(updateError||!updated){await sb.storage.from('profile-avatars').remove([path]);throw updateError||new Error('Your profile photo was not saved. Refresh the page and try again.');}
   if(previous&&previous!==path)await sb.storage.from('profile-avatars').remove([previous]).catch(()=>{});
   await refreshProfile();notice('Profile photo updated.','success');
  }catch(error){notice(error.message||'Could not upload your profile photo.','error');}
