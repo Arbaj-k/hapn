@@ -399,3 +399,38 @@ Deno.test("rejects a fragmented body one byte over the configured limit", async 
   });
   assertEquals(stream.locked, false);
 });
+
+
+Deno.test("rejects array-like objects that spoof Uint8Array request chunks", async () => {
+  const spoofedChunk = { byteLength: 2, length: 2, 0: 0x7b, 1: 0x7d };
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(spoofedChunk as unknown as Uint8Array);
+      controller.close();
+    },
+  });
+  assertEquals(await readInboxJsonBody(stream), {
+    ok: false,
+    status: 400,
+    error: "Invalid request body.",
+  });
+  assertEquals(stream.locked, false);
+});
+
+Deno.test("rejects request chunks with throwing byteLength getters safely", async () => {
+  const hostileChunk = Object.defineProperty({}, "byteLength", {
+    get() { throw new Error("private chunk getter failure"); },
+  });
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(hostileChunk as unknown as Uint8Array);
+      controller.close();
+    },
+  });
+  assertEquals(await readInboxJsonBody(stream), {
+    ok: false,
+    status: 400,
+    error: "Invalid request body.",
+  });
+  assertEquals(stream.locked, false);
+});
