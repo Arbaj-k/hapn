@@ -5,6 +5,14 @@ insert into auth.users(id,is_anonymous) values
  ('10000000-0000-4000-8000-000000000005',true),
  ('10000000-0000-4000-8000-000000000006',true);
 
+-- Remove leftovers from the preceding functional suite so only this pair is eligible.
+delete from public.chat_match_queue where user_id in (
+  '10000000-0000-4000-8000-000000000001',
+  '10000000-0000-4000-8000-000000000002',
+  '10000000-0000-4000-8000-000000000003',
+  '10000000-0000-4000-8000-000000000004'
+);
+
 -- Queue two fresh users before the race: user 5 polls for a partner while
 -- user 6 concurrently blocks user 5. Both operations must serialize on 784221.
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000005","is_anonymous":true}',false);
