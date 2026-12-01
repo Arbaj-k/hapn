@@ -45,3 +45,5 @@ jobs:
       - uses: actions/checkout@v4
       - name: Apply exact inbox RPC migration to disposable PostgreSQL
         run: psql -v ON_ERROR_STOP=1 -f tests/inbox-rpc-postgres-runtime.sql
+      - name: Verify email and account rate limits under concurrent load
+        run: bash tests/inbox-rpc-postgres-concurrency.sh
