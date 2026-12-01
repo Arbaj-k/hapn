@@ -142,7 +142,44 @@
       throw new Error('An unfinished authenticator setup already exists for this account. Contact a platform Super Admin to safely reset the pending setup.');
     }
     const enrolled = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Hapn admin authenticator' });
-    if (enrolled.error) throw enrolled.error;
+    if (enrolled.error) {
+      // A second tab or a concurrent login can win the friendly-name race
+      // after listFactors() but before enroll(). Recover by using the factor
+      // that Auth has already created instead of asking the user to retry.
+      const duplicateName = /friendly name.*already exists|factor.*already exists|duplicate/i.test(enrolled.error.message || '');
+      if (!duplicateName) throw enrolled.error;
+      const { data: refreshedFactors, error: refreshedError } = await sb.auth.mfa.listFactors();
+      if (refreshedError) throw refreshedError;
+      const refreshedVerified = (refreshedFactors.totp || []).filter((factor) => factor.status === 'verified');
+      if (refreshedVerified.length) {
+        verifiedFactors = refreshedVerified;
+        mode = 'challenge';
+        $('mfa-title').textContent = 'Two-step verification';
+        $('mfa-description').textContent = verifiedFactors.length > 1
+          ? 'Choose one of your registered authenticator apps, then enter its current six-digit code.'
+          : 'Enter the current six-digit code from your registered authenticator app.';
+        const factorSelect = $('mfa-factor-select');
+        if (verifiedFactors.length > 1) {
+          factorSelect.hidden = false;
+          $('mfa-factor-label').hidden = false;
+          factorSelect.replaceChildren();
+          verifiedFactors.forEach((factor, index) => {
+            const option = document.createElement('option');
+            option.value = factor.id;
+            option.textContent = factor.friendly_name || ('Authenticator ' + (index + 1));
+            factorSelect.appendChild(option);
+          });
+        }
+        await selectFactor(verifiedFactors[0].id);
+        show('An authenticator was already registered. Verify with your existing app.', true);
+        return;
+      }
+      const pendingFactor = (refreshedFactors.totp || []).find((factor) => factor.status !== 'verified');
+      if (pendingFactor) {
+        throw new Error('An authenticator setup was started in another session. Finish that setup or contact a platform Super Admin for help.');
+      }
+      throw enrolled.error;
+    }
     factorId = enrolled.data.id;
     mode = 'enrol';
     $('mfa-title').textContent = 'Set up two-step verification';
