@@ -305,3 +305,22 @@ Deno.test("rejects non-integer and unsafe body buffer limits without acquiring t
     assertEquals(stream.locked, false);
   }
 });
+
+
+Deno.test("rejects null and primitive request stream chunks without throwing", async () => {
+  const malformedChunks: unknown[] = [null, undefined, 0, 17, "not bytes", true];
+  for (const chunk of malformedChunks) {
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(chunk as Uint8Array);
+        controller.close();
+      },
+    });
+    assertEquals(await readInboxJsonBody(stream), {
+      ok: false,
+      status: 400,
+      error: "Invalid request body.",
+    });
+    assertEquals(stream.locked, false);
+  }
+});
