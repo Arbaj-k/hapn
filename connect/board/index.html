@@ -457,7 +457,7 @@ function Post(p, ctx) {
       <div class="who">
         <div class="name">${nameMarkup}${p.verified ? `<span title="Verified student">${ic('verified')}</span>` : ''}</div>
         <div class="meta">${esc(p.college)} · ${esc(p.year)}</div>
-      </div>`;
+      </div>
       ${expired ? '<span class="completed">Expired</span>' : ''}${done ? '<span class="completed">Completed</span>' : ''}
       ${p.type ? `<span class="tag" title="${esc(typeLabel(p))}">${esc(typeLabel(p).toUpperCase())}</span>` : ''}
     </div>
