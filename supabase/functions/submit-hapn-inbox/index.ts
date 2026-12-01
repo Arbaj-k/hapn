@@ -3,6 +3,7 @@ import { classifyTurnstileResponse } from "../_shared/turnstile-siteverify-respo
 import { readInboxJsonBody } from "../_shared/inbox-request-body.ts";
 import { resolveInboxUserId } from "../_shared/inbox-auth.ts";
 import { runInboxSecurityPipeline } from "../_shared/inbox-security-pipeline.ts";
+import { parseInboxPayload } from "../_shared/inbox-payload.ts";
 
 const ALLOWED_ORIGINS = new Set(["https://hapn.info", "https://www.hapn.info"]);
 const SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
@@ -46,6 +47,12 @@ Deno.serve(async (req: Request) => {
     const turnstileToken = typeof body.turnstile_token === "string" ? body.turnstile_token.trim() : "";
     if (!turnstileToken || turnstileToken.length > 2048) return json({ error: "Complete the security check and try again." }, 400);
 
+    const payloadInput = { ...body };
+    delete payloadInput.turnstile_token;
+    const payloadResult = parseInboxPayload(payloadInput);
+    if (!payloadResult.ok) return json({ error: payloadResult.error }, 400);
+    const payload = payloadResult.payload;
+
     const pipeline = await runInboxSecurityPipeline(
       async () => {
         const verifyBody = new URLSearchParams({ secret: turnstileSecret, response: turnstileToken });
@@ -77,15 +84,7 @@ Deno.serve(async (req: Request) => {
         });
         return await adminClient.rpc("submit_hapn_inbox", {
           p_user_id: userId,
-          p_college_id: typeof body.p_college_id === "string" && body.p_college_id ? body.p_college_id : null,
-          p_first_name: body.p_first_name,
-          p_last_name: body.p_last_name,
-          p_email: body.p_email,
-          p_phone: body.p_phone || null,
-          p_message: body.p_message,
-          p_source_type: body.p_source_type || "message",
-          p_source_id: body.p_source_id || null,
-          p_source_label: body.p_source_label || null,
+          ...payload,
         });
       },
     );
