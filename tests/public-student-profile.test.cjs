@@ -28,4 +28,6 @@ assert.doesNotMatch(profileScript,/from\('profiles'\)|college_email|roll_number|
 assert.match(profileScript,/getPublicUrl\(profile\.avatar_url\)/);
 assert.match(header,/avatar_path/);
 assert.match(header,/profile-avatars/);
+assert.match(header,/public_id/);
+assert.match(header,/View public profile/);
 console.log('Public student profile privacy and Campus Board linking checks passed.');
