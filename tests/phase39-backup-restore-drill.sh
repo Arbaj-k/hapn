@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 export PGHOST="${PGHOST:-localhost}" PGPORT="${PGPORT:-5432}" PGUSER="${PGUSER:-postgres}" PGPASSWORD="${PGPASSWORD:-postgres}"
-command -v pg_dump >/dev/null
-command -v pg_restore >/dev/null
+command -v docker >/dev/null
 command -v psql >/dev/null
 for attempt in $(seq 1 30); do
   if pg_isready -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" >/dev/null 2>&1; then break; fi
@@ -25,12 +24,12 @@ INSERT INTO admin_audit_log(entity_type,action) VALUES ('profile','insert'),('pr
 SQL
 # Capture deterministic logical fingerprints before taking a custom-format backup.
 before="$(psql -X -A -t -v ON_ERROR_STOP=1 -d hapn_restore_source -c "SELECT (SELECT count(*) FROM profiles)||':'||(SELECT count(*) FROM campus_members)||':'||(SELECT count(*) FROM admin_audit_log)||':'||(SELECT md5(string_agg(user_id::text||'|'||email||'|'||role||'|'||college_email_verified::text,',' ORDER BY user_id)) FROM profiles)")"
-pg_dump --format=custom --no-owner --no-acl --file=/tmp/hapn-phase39.dump hapn_restore_source
+docker run --rm --network host -v /tmp:/tmp -e PGPASSWORD="$PGPASSWORD" postgres:16 pg_dump -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" --format=custom --no-owner --no-acl --file=/tmp/hapn-phase39.dump hapn_restore_source
 test -s /tmp/hapn-phase39.dump
-pg_restore --list /tmp/hapn-phase39.dump >/tmp/hapn-phase39.toc
+docker run --rm --network host -v /tmp:/tmp postgres:16 pg_restore --list /tmp/hapn-phase39.dump >/tmp/hapn-phase39.toc
 grep -Eq "TABLE DATA public profiles" /tmp/hapn-phase39.toc
 psql -v ON_ERROR_STOP=1 -d postgres -c "CREATE DATABASE hapn_restore_target"
-pg_restore --exit-on-error --no-owner --no-acl --dbname=hapn_restore_target /tmp/hapn-phase39.dump
+docker run --rm --network host -v /tmp:/tmp -e PGPASSWORD="$PGPASSWORD" postgres:16 pg_restore --host "$PGHOST" --port "$PGPORT" --username "$PGUSER" --exit-on-error --no-owner --no-acl --dbname=hapn_restore_target /tmp/hapn-phase39.dump
 after="$(psql -X -A -t -v ON_ERROR_STOP=1 -d hapn_restore_target -c "SELECT (SELECT count(*) FROM profiles)||':'||(SELECT count(*) FROM campus_members)||':'||(SELECT count(*) FROM admin_audit_log)||':'||(SELECT md5(string_agg(user_id::text||'|'||email||'|'||role||'|'||college_email_verified::text,',' ORDER BY user_id)) FROM profiles)")"
 [[ "$before" == "$after" ]] || { echo "restore fingerprint mismatch: before=$before after=$after" >&2; exit 1; }
 # Prove a failed transactional schema/data change leaves the restored database unchanged.
