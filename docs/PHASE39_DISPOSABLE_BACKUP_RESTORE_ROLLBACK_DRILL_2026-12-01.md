@@ -21,6 +21,11 @@ Prove a basic recovery path before any production migration activation: create a
 
 Workflow: [Phase 39 Disposable Backup Restore and Rollback Drill](https://github.com/Arbaj-k/hapn/actions/workflows/phase39-backup-restore-drill.yml)
 
+- Earlier attempts: [46703807103](https://github.com/Arbaj-k/hapn/actions/runs/46703807103), [46704077990](https://github.com/Arbaj-k/hapn/actions/runs/46704077990) — failed.
+- Final corrected run: [46704232815](https://github.com/Arbaj-k/hapn/actions/runs/46704232815) — **success**. Every job step passed: PostgreSQL container setup, custom-format backup, clean restore, logical fingerprint comparison, injected transactional failure, and rollback assertions.
+
+The final run above is the authoritative CI result.
+
 ## Limits and production decision
 
 This validates PostgreSQL logical dump/restore mechanics against a synthetic schema. It is **not** a restore of Hapn's hosted production backup, does not prove storage-object/Auth-secret/Edge-Function recovery, and does not establish RPO/RTO or production-equivalent restore readiness. The source schema intentionally remains small and synthetic.
