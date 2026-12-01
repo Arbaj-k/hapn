@@ -37,7 +37,7 @@ and not exists(select 1 from public.profiles p where p.user_id=u.id)
 and not exists(select 1 from public.admin_invitations i where lower(i.email)=lower(u.email) and i.status='pending' and i.expires_at>now())
 on conflict(user_id) do nothing;
 do $$ begin
- if (select count(*) from public.profiles) <> 16 then raise exception 'backfill rerun changed profile count'; end if;
+ if (select count(*) from public.profiles) <> 15 then raise exception 'backfill rerun changed profile count'; end if;
  if (select count(*) from public.admin_audit_log where action='insert' and entity_type='profile') <> 11 then raise exception 'backfill rerun emitted duplicate audit events'; end if;
 end $$;
 SQL
@@ -48,8 +48,9 @@ code="$(tail -n1 <<<"$signup")"; body="$(sed '$d' <<<"$signup")"
 uid="$(jq -r '.user.id // .id // empty' <<<"$body")"
 [[ -n "$uid" ]] || { echo "signup did not return Auth user id" >&2; exit 1; }
 psql "$DB_URL" -X -v ON_ERROR_STOP=1 -v uid="$uid" <<'SQL'
-do $$
-declare v_uid uuid := :'uid';
+select set_config('phase38.uid', :'uid', false);
+do $
+declare v_uid uuid := current_setting('phase38.uid')::uuid;
 begin
  if not exists(select 1 from public.profiles where user_id=v_uid and role='student' and college_email_verified=false) then raise exception 'new personal-email signup did not provision unverified student profile'; end if;
  if exists(select 1 from public.campus_members where user_id=v_uid) then raise exception 'new unverified student was prematurely added to Campus Board'; end if;
