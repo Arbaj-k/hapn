@@ -64,8 +64,8 @@ select
   (select count(*) from public.college_email_domains) as email_domain_rows,
   (select count(*) from public.college_email_domains where is_active is true) as active_email_domains,
   (select count(*) from public.admin_invitations where status='pending' and expires_at>pg_catalog.now()) as pending_admin_invitations,
-  (select count(*) from storage.buckets where id='profile-avatars') as avatars_bucket_rows,
-  (select count(*) from storage.objects where bucket_id='avatars') as avatar_objects;
+  (select count(*) from storage.buckets where id='profile-avatars') as profile_avatars_bucket_rows,
+  (select count(*) from storage.objects where bucket_id='profile-avatars') as avatar_objects;
 
 -- 4. Phase 2–4 required objects: a false value means the prerequisite is not present.
 select 'phase2_phase3_objects' as check_name, object_name, object_exists
