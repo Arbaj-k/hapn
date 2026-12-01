@@ -104,3 +104,33 @@ Deno.test("rejects an empty stream as an invalid JSON body", async () => {
     error: "Invalid request body.",
   });
 });
+
+
+Deno.test("maps a failed request body stream to a safe invalid-body result", async () => {
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.error(new Error("private transport failure detail"));
+    },
+  });
+  assertEquals(await readInboxJsonBody(stream), {
+    ok: false,
+    status: 400,
+    error: "Invalid request body.",
+  });
+});
+
+Deno.test("keeps the oversized-body response when underlying stream cancellation fails", async () => {
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(new Uint8Array(16001));
+    },
+    cancel() {
+      throw new Error("private cancellation failure detail");
+    },
+  });
+  assertEquals(await readInboxJsonBody(stream, 16000), {
+    ok: false,
+    status: 413,
+    error: "Request is too large.",
+  });
+});
