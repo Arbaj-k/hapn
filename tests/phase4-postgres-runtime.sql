@@ -1,5 +1,7 @@
 \set ON_ERROR_STOP on
 
+-- Phase 29 adds a second-session concurrency harness after this baseline fixture.
+
 -- Disposable PostgreSQL fixture only. This script runs against a fresh CI service
 -- database and must never be pointed at a production or shared Supabase database.
 create extension if not exists pgcrypto;
