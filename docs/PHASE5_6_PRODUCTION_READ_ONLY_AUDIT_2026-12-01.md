@@ -572,3 +572,33 @@ The older `event_submissions_moderation`, `event_submission_poster_uploads`, `ha
 - Not authorized: replaying development SQL, editing the production migration ledger, or applying reconstructed SQL.
 
 Next validation should compare each recovered draft with the schema and policy state at the time of the original hosted migration, then search the original PR/branch commit ancestry for any production-ready migration conversion. If that exact source is absent, classify the hosted SQL body as unrecoverable while retaining the verified live-effect evidence.
+## Event-submission migration ancestry review — 1 December 2026
+
+A targeted review of historical PR file lists, merge commits and migration patches establishes the following source chain for later event-submission changes:
+
+| Evidence | Source | What it proves |
+|---|---|---|
+| PR #40 | `supabase/migrations/20261020_event_submission_rate_limit.sql` | A later rate-limit migration was added through a reviewed PR; it does not recover the earlier hosted moderation/poster/validation SQL bodies. |
+| PR #108 / merge commit `d6cf0c8fa7f2669b60a95e740ffba72c1800efcd` | `20261119001600_scope_event_submission_moderation_to_super_admin.sql` | Exact source for a later Super Admin-only review-policy change. |
+| PR #133 / merge commit `d734c152d9ddad3920630e70f1d6b989a798e701` | `20261129000100_scope_event_submissions_to_college_admins.sql` and `20261129120000_college_scoped_event_submission_review.sql` | Exact source for later college-scoped submission review and UI handling; not the original table/bootstrap migration. |
+| PR #131 / merge commit `adb6a8866fbb8ae21ddb8cb7349b08bca157a76a` | `20261129090000_allow_undated_event_submissions.sql` | Exact source for the later nullable-date behavior and submitter-side validation/upload cleanup changes. |
+| PR #180 / merge commit head `f8f2cc9e6031e07f9646ad827319bdcf476604b4` | `20261201100000_phase_event_submission_rate_limit.sql`, `20261201110000_phase3_event_submission_review_mfa_guard.sql` | Later security hardening was merged to the PR's base branch; this is not evidence that the older hosted migration bodies have been recovered. |
+
+PR #172 was closed without merge. Its two migration filenames overlap PR #180's later security work, so PR #172 must not be treated as the applied source. PR #180 is the merged lineage for those later files.
+
+### Remaining historical gaps
+
+The original hosted names `event_submissions_moderation`, `event_submission_poster_uploads`, `harden_event_submission_validation`, and `harden_event_submission_rules_v2` still do not have exact historical SQL body provenance in the recovered current migration history. The PR ancestry confirms later UI, review-scope, date, rate-limit and MFA changes, but does not supply the original initial CREATE TABLE / storage bucket / validation migration bodies. The current live schema and poster bucket/RLS inspection remains evidence of resulting effects only.
+
+Similarly, the recovered anonymous-chat SQL files are development/manual-application artifacts and cannot be upgraded to exact hosted migration provenance. The initial hosted chat bootstrap and subsequent private-chat changes remain unresolved at SQL-body level.
+
+### PR #222 latest CI check
+
+At head `735baf47c45b733d58ca6982938382c9e95cd9b9`, the commit-associated `Multi-college platform smoke checks` workflow completed successfully, and the `Deploy Hapn to GitHub Pages` workflow completed successfully. These are the workflows associated with this docs-only commit; the Pages deploy workflow's result is a workflow success and does not imply a production site deployment. The PR remains open and unmerged.
+
+### Classification after this pass
+
+- Recovered exact historical source bodies: 15 migration files from prior work; plus three anonymous-chat development SQL drafts (not production migration sources).
+- Confirmed later event-submission lineage: PRs #40, #108, #131, #133 and #180.
+- Not recovered: original hosted SQL bodies for the four early event-submission names and the initial anonymous-chat/private-chat bootstrap names.
+- No production SQL, migration ledger, Auth/profile data, Edge Functions, secrets, or Cloudflare settings changed.
