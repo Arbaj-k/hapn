@@ -103,3 +103,28 @@ Before any production change:
 5. Produce a reviewed, transaction-aware apply/rollback plan and verify backup/restore readiness.
 
 The Phase 4 production schema gap remains real: production `public.profiles` is still the legacy eight-column table, so `profiles.phone` is absent. The canonical Phase 4 chain must not be activated until the reconciliation work above is complete.
+
+
+## Follow-up event-submission bootstrap source search — 1 December 2026
+
+A further Git-history pass searched commit messages and fetched the earliest relevant source commits. It adds timeline evidence but does **not** recover the original hosted bootstrap SQL bodies.
+
+### Confirmed repository chronology
+
+- Commit [`1ac16ee`](https://github.com/Arbaj-k/hapn/commit/1ac16eee372da17d8999629bb1beeabf2c9ea64e), dated 18 October 2026, adds `admin/submissions.html`. Its patch is an admin review-page HTML file only; it already expects the `event_submissions` backend to exist. It contains no CREATE TABLE, RLS, storage bucket, or validation SQL.
+- Commit [`0021ae1`](https://github.com/Arbaj-k/hapn/commit/0021ae1b750fb8d3a8bfdf1a2a2a846db00cf201), merging PR #40 on 20 October 2026, adds `supabase/migrations/20261020_event_submission_rate_limit.sql`. Its exact SQL is a later email-based rate-limit trigger and index. The commit patch does not contain the original table/bootstrap or poster-bucket provisioning SQL.
+- Commit [`47ebd7d`](https://github.com/Arbaj-k/hapn/commit/47ebd7cc381e5cae3a21dda0e463e6defcf69cc5) is the later reviewed-submission deletion workflow, not evidence of the original table creation.
+- Later PRs #108, #131 and #133 provide exact source for subsequent moderation-role scope, optional dates/poster handling, and college-scoped review. They do not reconstruct the earlier hosted bootstrap statements.
+
+### Recovery classification
+
+| Hosted migration | New evidence | Classification |
+|---|---|---|
+| `event_submissions_moderation` | Admin review UI existed by 18 Oct; no initial DDL in fetched patch | Original SQL body still unrecovered |
+| `event_submission_poster_uploads` | Later source confirms `event-posters` usage; no initial bucket/policy SQL in fetched bootstrap-era patches | Original SQL body still unrecovered |
+| `harden_event_submission_validation` | PR #40 rate limit and later client checks are separate later changes | Original hosted body still unrecovered |
+| `harden_event_submission_rules_v2` | Later policy/validation changes found, but no exact hosted patch/body | Original hosted body still unrecovered |
+
+The commit search also returned no independent original SQL commit for these hosted names. The history now establishes that the admin page and feature usage predate the recovered rate-limit migration, but does not show who created the initial database objects or the exact statements used.
+
+**Decision:** do not synthesize a historical migration from the current catalog or later source. The only safe remaining recovery sources for these exact bodies are historical SQL Editor exports, deployment logs containing submitted SQL, migration archives, or a database backup/snapshot from the relevant period. Preserve the existing live-effect evidence separately from SQL-body provenance.
