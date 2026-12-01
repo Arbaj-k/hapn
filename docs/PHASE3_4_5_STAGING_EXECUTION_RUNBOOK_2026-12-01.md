@@ -185,3 +185,22 @@ A second read-only check of `auth.mfa_factors` confirms **2 of 4** active admini
 - `auth.sessions` exposes `id`, `user_id`, and `aal`, among other fields, for the planned live-session check.
 
 This confirms the production DB guards are not partially active at this snapshot. Keep all Phase 3 dependent migrations and protected Edge Function deployments blocked until the four-admin enrollment gate, exact migration provenance, and staging acceptance are complete.
+
+
+## 8. Migration-ledger snapshot recheck — 1 December 2026
+
+A fresh read-only call to the linked production project's migration listing and a fresh GitHub main directory listing were compared after the MFA audit.
+
+| Check | Fresh result |
+|---|---:|
+| Hosted migration ledger rows | 69 |
+| Distinct hosted version values | 69 |
+| Current main SQL migration files | 87 |
+| Exact version-prefix matches between hosted ledger and current files | 1 |
+| Hosted names with a same-name current-main filename candidate | 26 |
+| Hosted migration names without a same-name current-main filename | 42 |
+| Current-main files without a same-name hosted ledger entry | 61 |
+
+The one exact version-prefix match is 20261130213826_phase2_security_audit_and_feature_flags.sql. Same-name matches are only candidate mappings: they do not establish byte-identical SQL, correct execution order, or exact historical provenance. The single exact version match likewise does not prove the remaining hosted SQL bodies.
+
+This fresh snapshot confirms the mismatch remains material. It does not authorize db push --include-all, migration repair, manual replay, or ledger edits. The safe next recovery input is a trusted export of the original hosted migration SQL bodies (or a verified backup/CI artifact containing those exact bodies) so each hosted version can be compared independently. In particular, the duplicated remove_fest_activity_limit name and older event-submission/chat migrations must remain unresolved until their individual bodies are recovered.
