@@ -269,3 +269,12 @@ The recovered `20261130230000_phase5_anonymous_chat_block_controls.sql` replaces
 The report-retention migration's stale-reference preflight currently has clean data to work with, and report tables are empty. This is not authorization to apply it: moderation audit and block-control prerequisites are absent, and the block migration has the compatibility regression above. Keep all Phase 5 migrations unapplied until a corrected, reviewed migration sequence is available.
 
 No production writes, migration ledger changes, or deployments were performed during this review.
+
+
+### Corrective follow-up prepared — PR #221
+
+- Opened [PR #221](https://github.com/Arbaj-k/hapn/pull/221) with a new follow-up migration, `20261201170000_phase5_restore_matchmaking_rate_limits.sql`.
+- The replacement restores the live 15-second cooldown, 8-attempt/10-minute cap, and leave-based `allow_immediate_next` exception. Existing waiting-row polls do not consume attempts.
+- Two-way block exclusion and advisory-lock serialization remain in place. The existing `chat_match_leave()` function is not replaced.
+- Added source-level regression assertions and a Pages workflow step to run them. These are static/source checks, not a live PostgreSQL concurrency test; actual transactional tests for simultaneous match/block operations remain a pre-deployment validation requirement.
+- PR #221 is open and unmerged. No production SQL, migration ledger, data, or deployment was changed.
