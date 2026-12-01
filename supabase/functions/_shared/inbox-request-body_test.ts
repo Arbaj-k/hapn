@@ -194,3 +194,18 @@ Deno.test("rejects an already locked request body stream without throwing", asyn
     heldReader.releaseLock();
   }
 });
+
+
+Deno.test("rejects a non-byte request stream chunk without throwing", async () => {
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue({ unexpected: "object" } as unknown as Uint8Array);
+      controller.close();
+    },
+  });
+  assertEquals(await readInboxJsonBody(stream), {
+    ok: false,
+    status: 400,
+    error: "Invalid request body.",
+  });
+});
