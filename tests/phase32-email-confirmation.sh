@@ -41,7 +41,7 @@ if not parts:
     parts=[json.dumps(message)]
 for part in parts:
     decoded=html.unescape(part).replace("\\u003d","=").replace("\\u0026","&")
-    for candidate in re.findall(r'https?://[^\\s<>"\\']+', decoded):
+    for candidate in re.findall(r'https?://[^\s<>"\\']+', decoded):
         candidate=candidate.rstrip(").,;")
         parsed=urllib.parse.urlparse(candidate)
         query=urllib.parse.parse_qs(parsed.query)
