@@ -138,6 +138,14 @@ insert into public.chat_rooms(id,is_open) values ('group',true);
 insert into public.chat_messages(room_id,user_id,nickname,body)
 values ('group','10000000-0000-4000-8000-000000000005','OldAnon77','legacy message');
 
+-- Seed a legacy private conversation/message before the new sender trigger exists.
+insert into public.chat_private_conversations(id,user_a,user_b)
+values ('20000000-0000-4000-8000-000000000001',
+ '10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002');
+insert into public.chat_private_messages(id,conversation_id,sender_id,nickname,body)
+values ('30000000-0000-4000-8000-000000000001',
+ '20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002','OldNick','test');
+
 \ir ../supabase/migrations/20261202000100_unify_chat_auth_identity.sql
 
 do $least_privilege$
@@ -243,12 +251,6 @@ $blocked_pair$;
 
 -- A participant can report a message only while their private conversation is open.
 reset role;
-insert into public.chat_private_conversations(id,user_a,user_b)
-values ('20000000-0000-4000-8000-000000000001',
- '10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002');
-insert into public.chat_private_messages(id,conversation_id,sender_id,nickname,body)
-values ('30000000-0000-4000-8000-000000000001',
- '20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002','OldNick','test');
 set role authenticated;
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","is_anonymous":false}',false);
 insert into public.chat_private_reports(reporter_id,message_id,reason)
