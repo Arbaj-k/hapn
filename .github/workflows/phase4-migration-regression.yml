@@ -1,0 +1,42 @@
+name: Phase 4 migration regression
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "supabase/migrations/20261130190000_phase4_college_verification_student_profiles.sql"
+      - "supabase/migrations/20261130200000_phase4_finalize_student_verification.sql"
+      - "supabase/migrations/20261130210000_phase4_verification_request_cancellation_status.sql"
+      - "supabase/migrations/20261130220000_phase4_atomic_email_verification_rate_limit.sql"
+      - "supabase/migrations/20261201180000_phase4_public_student_profile_ids.sql"
+      - "tests/phase4-migration-regression.test.cjs"
+      - ".github/workflows/phase4-migration-regression.yml"
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "supabase/migrations/20261130190000_phase4_college_verification_student_profiles.sql"
+      - "supabase/migrations/20261130200000_phase4_finalize_student_verification.sql"
+      - "supabase/migrations/20261130210000_phase4_verification_request_cancellation_status.sql"
+      - "supabase/migrations/20261130220000_phase4_atomic_email_verification_rate_limit.sql"
+      - "supabase/migrations/20261201180000_phase4_public_student_profile_ids.sql"
+      - "tests/phase4-migration-regression.test.cjs"
+      - ".github/workflows/phase4-migration-regression.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  migration-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Validate Phase 4 migration chain and security invariants
+        run: node tests/phase4-migration-regression.test.cjs
+      - name: Validate adjacent profile privacy and browser contracts
+        run: |
+          node tests/public-student-profile.test.cjs
+          node tests/student-header-schema-compatibility.test.cjs
+          node tests/college-selection-loading.test.cjs
