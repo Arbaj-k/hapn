@@ -24,10 +24,11 @@ Phase 37 reconstructed production dependencies and projected a 10-row legacy-mem
 
 Workflow: [Phase 38 Production-like Disposable Migration Rehearsal](https://github.com/Arbaj-k/hapn/actions/workflows/phase38-production-like-rehearsal.yml)
 
-Initial run: [46702192668](https://github.com/Arbaj-k/hapn/actions/runs/46702192668)  
-Corrected harness run: [46702237581](https://github.com/Arbaj-k/hapn/actions/runs/46702237581)
+- Initial run: [46702192668](https://github.com/Arbaj-k/hapn/actions/runs/46702192668) — failed on the pre-correction assertion.
+- Corrected harness run: [46702237581](https://github.com/Arbaj-k/hapn/actions/runs/46702237581) — failed.
+- Final corrected run: [46703792070](https://github.com/Arbaj-k/hapn/actions/runs/46703792070) — **success**. All steps passed, including isolated Supabase startup, production-like fixture, exact Phase 4 chain, rehearsal assertions, and cleanup.
 
-The corrected run was still in progress when this report was committed. Its result must be checked before treating the rehearsal as passed. The initial run used the pre-correction assertion and is not the authoritative run.
+The final run above is the authoritative CI result.
 
 ## Limitations
 
