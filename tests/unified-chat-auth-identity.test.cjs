@@ -28,7 +28,7 @@ assert.match(migration, /revoke update, delete, truncate on public\.chat_private
 assert.match(migration, /revoke update, delete, truncate on public\.chat_reports/);
 assert.match(migration, /revoke update, delete, truncate on public\.chat_private_reports/);
 assert.doesNotMatch(migration, /auth\.jwt\(\)[\s\S]{0,100}is_anonymous/);
-assert.doesNotMatch(migration, /delete from auth\.users|truncate|drop table/i);
+assert.doesNotMatch(migration, /delete from auth\.users|^\s*truncate\s+|^\s*drop table\s+/im);
 
 assert.match(chat, /const legacyChatClient=/);
 assert.match(chat, /let supabase=window\.sb\|\|null/);
