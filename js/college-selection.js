@@ -22,8 +22,7 @@ function retryControl(){
     button=document.createElement('button');button.type='button';button.id='college-retry-load';
     button.textContent='Retry';button.setAttribute('aria-label','Retry loading college list');
     button.style.cssText='margin-inline-start:8px;min-height:36px;padding:6px 12px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#24324a;font:600 13px system-ui;cursor:pointer';
-    select.insertAdjacentElement('afterend',button);
-    button.addEventListener('click',()=>load(true));
+    select.insertAdjacentElement('afterend',button);button.addEventListener('click',()=>load(true));
   }
   button.hidden=!failed;
 }
@@ -45,29 +44,24 @@ async function load(force){
   nodes().forEach(n=>{n.disabled=true;n.innerHTML='<option value="">Loading colleges…</option>'});
   const s=status();if(s)s.textContent='Loading available colleges…';
   try{
-    if(!window.CE?.configured||!window.sbPublic){
-      showFailure('College service is not configured');
-      console.error('College selector: Supabase public client is unavailable.',window.CE?.setupProblem?.()||'Missing public client');
-      return;
+    const client=window.sbPublic;
+    if(!client){
+      const detail=window.CE?.setupProblem?.()||'The public college service is not available.';
+      throw new Error(detail);
     }
-    const request=window.sbPublic.from('colleges').select('id,name').eq('is_active',true).order('name');
+    const request=client.from('colleges').select('id,name').eq('is_active',true).order('name');
     let timer;
     const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('College list request timed out after 12 seconds')),12000)});
     let result;
     try{result=await Promise.race([request,timeout])}finally{clearTimeout(timer)}
     const {data,error}=result||{};
     if(error)throw error;
-    if(!Array.isArray(data)||!data.length)throw new Error('No active colleges were returned. Check the colleges table SELECT policy and active records.');
-    colleges=data;
-    const exists=colleges.some(c=>c.id===selected);
-    if(!exists)selected='';
+    if(!Array.isArray(data)||!data.length)throw new Error('No active colleges were returned. Check the public colleges read policy and active records.');
+    colleges=data;const exists=colleges.some(c=>c.id===selected);if(!exists)selected='';
     nodes().forEach(n=>{
       n.innerHTML='<option value="">Choose your college</option>'+colleges.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join('');
       n.disabled=false;n.value=selected;
-      if(!n.dataset.collegeBound){
-        n.dataset.collegeBound='1';
-        n.addEventListener('change',()=>api.set(n.value));
-      }
+      if(!n.dataset.collegeBound){n.dataset.collegeBound='1';n.addEventListener('change',()=>api.set(n.value));}
     });
     failed=false;paint();
   }catch(error){
