@@ -346,3 +346,41 @@ The deployment job was skipped, as expected for this non-production validation. 
 PR #221 remains open and unmerged. Its migration has not been applied to production. This CI result validates the isolated test workflow and repository checks only; it does not establish production activation or replace the remaining migration-history, dependency, backup, and rollout preflight work.
 
 The PR description was reconciled to the completed check results. No production SQL, data, migration ledger, secrets, Edge Functions, or website deployment was changed.
+
+
+## Fresh Phase 2–4 production preflight — 1 December 2026
+
+A new read-only query against the linked production Supabase project reconfirmed the Phase 2–4 activation boundary:
+
+| Check | Live result |
+|---|---:|
+| Existing `profiles` rows | 4 |
+| Existing student profiles | 0 |
+| Active admin profiles | 4 |
+| Active admins with verified TOTP | 2 |
+| Campus Board member rows | 9 |
+| Campus members without a matching profile | 9 |
+| Non-anonymous Auth users without a profile | 9 |
+| `admin_audit_log` | Present |
+| `college_feature_flags` | Present |
+| Phase 4 verification request/token tables | Absent |
+| `public_profiles` view | Absent |
+| Atomic college verification token RPC | Absent |
+| `profile-avatars` bucket | Absent |
+| Hosted migration ledger | 69 rows / 68 distinct names |
+
+The counts show that Phase 2's audit/feature-flag foundation is present, while Phase 4 has not been activated. The nine existing Campus Board members still need profile backfill by their existing Auth UUIDs; this must not create new Auth identities. Two of four active admins still lack verified TOTP, so sensitive Phase 3/6 admin enforcement must remain gated.
+
+### Phase 2–4 repository PR validation snapshot
+
+The following open PR heads were checked and all executed CI checks passed; deploy jobs were skipped:
+- #216 unified Auth / Anonymous Chat: `c3b3b24939e15639c0bd328ce1230ee0ac0d14f5`
+- #217 Phase 2–4 preflight object-name correction: `ed9655905f7d68d1394f6fabb2f4c67908508604`
+- #218 privacy-safe public student profiles: `9384a3a40baded557246bf6c21a85b36b42819a`
+- #219 Phase 1 architecture inspection: `8d419073f4fcd3b2fd209c774eda05c99a3b3fd8`
+
+These are repository/CI results, not production activation. All four PRs remain open and unmerged. PR #218's Phase 4 runtime test explicitly applies the base student-profile migration plus its subsequent finalization, cancellation-status, and atomic email-verification rate-limit migrations in sequence. The college-verification Edge Function calls the atomic token-issuance RPC defined by that follow-up migration; it is not a missing function in the complete migration chain.
+
+### Activation decision
+
+Do not apply Phase 4 yet. First complete the exact hosted/local migration reconciliation and validate the ordered Phase 4 migration chain on an isolated/staging database. Resolve the remaining two active-admin TOTP enrollments before any dependent admin-enforcement activation. No production writes or deployments were made for this preflight.
