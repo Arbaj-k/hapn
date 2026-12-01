@@ -186,7 +186,7 @@ begin
  n1:=public.get_or_create_chat_nickname();
  n2:=public.get_or_create_chat_nickname();
  if n1 is null or n1<>n2 then raise exception 'Normal account nickname is not stable'; end if;
- if n1 !~ '^[A-Z][a-z]{2,10}[A-Z][a-z]{2,10}[0-9]{2} then raise exception 'Invalid generated nickname'; end if;
+ if n1 !~ '^[A-Z][a-z]{2,10}[A-Z][a-z]{2,10}[0-9]{2}$' then raise exception 'Invalid generated nickname'; end if;
 end
 $normal_account$;
 
