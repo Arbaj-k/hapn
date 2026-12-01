@@ -24,53 +24,35 @@ for attempt in $(seq 1 30); do
 done
 [[ -n "$message_id" ]] || { echo "Confirmation email was not captured by local Mailpit." >&2; exit 1; }
 message="$(curl -fsS "$MAILPIT_API/message/$message_id")"
-echo "Mailpit message top-level keys: $(jq -r 'keys|join(",")' <<<"$message")"
-echo "Mailpit Text type: $(jq -r '.Text|type' <<<"$message"), HTML type: $(jq -r '.HTML|type' <<<"$message")"
-echo "Mailpit subject: $(jq -r '.Subject' <<<"$message")"
-echo "Mailpit text (long credential-like strings redacted):"
-jq -r '.Text // ""' <<<"$message" | sed -E 's/[A-Za-z0-9_-]{24,}/[REDACTED]/g' | head -c 2500
+message="$(curl -fsS "$MAILPIT_API/message/$message_id")"
 links="$(python3 - "$message" <<'PY'
 import html, json, re, sys, urllib.parse
 message=json.loads(sys.argv[1])
-parts=[]
-for key in ("Text","HTML","text","html","Body","body"):
-    value=message.get(key)
-    if isinstance(value,str): parts.append(value)
-    elif isinstance(value,dict): parts.extend(str(v) for v in value.values() if isinstance(v,str))
-if not parts:
-    parts=[json.dumps(message)]
-for part in parts:
-    decoded=html.unescape(part).replace("\\u003d","=").replace("\\u0026","&")
+for key in ("Text","HTML"):
+    part=message.get(key) or ""
+    decoded=html.unescape(part).replace("&amp;","&")
     for candidate in re.findall(r"""https?://[^\s<>"']+""", decoded):
         candidate=candidate.rstrip(").,;")
-        parsed=urllib.parse.urlparse(candidate)
-        query=urllib.parse.parse_qs(parsed.query)
-        if "token_hash" in query or "token" in query:
-            print(candidate)
-            raise SystemExit(0)
+        q=urllib.parse.parse_qs(urllib.parse.urlparse(candidate).query)
+        if "token" in q or "token_hash" in q:
+            print(candidate); raise SystemExit(0)
 PY
 )"
-[[ -n "$links" ]] || { echo "Captured confirmation email did not contain a URL with token or token_hash query parameter." >&2; exit 1; }
-# Exercise the exact confirmation URL delivered by GoTrue rather than
-# treating its opaque URL token as a numeric email OTP.
-verify_status="$(curl -sS -D /tmp/phase32-confirm-headers -o /tmp/phase32-confirm-body -w '%{http_code}' "$links")"
-[[ "$verify_status" == "302" || "$verify_status" == "303" ]] || {
-  echo "GoTrue confirmation URL returned HTTP $verify_status: $(head -c 500 /tmp/phase32-confirm-body)" >&2
-  exit 1
-}
-location="$(awk 'BEGIN{IGNORECASE=1} /^Location:/ {sub(/^[^:]*:[[:space:]]*/, ""); sub(/\r$/, ""); print; exit}' /tmp/phase32-confirm-headers)"
-[[ -n "$location" ]] || { echo "GoTrue confirmation did not return a redirect." >&2; exit 1; }
-access="$(python3 -c 'import sys,urllib.parse; u=urllib.parse.urlparse(sys.argv[1]); q=urllib.parse.parse_qs(u.fragment); print(q.get("access_token",[""])[0])' "$location")"
-[[ -n "$access" ]] || { echo "Confirmation redirect did not contain an access token." >&2; exit 1; }
+[[ -n "$links" ]] || { echo "Confirmation URL was not found in captured email." >&2; exit 1; }
+token_hash="$(python3 -c 'import sys,urllib.parse; q=urllib.parse.parse_qs(urllib.parse.urlparse(sys.argv[1]).query); print(q.get("token_hash",q.get("token",[""]))[0])' "$links")"
+type="$(python3 -c 'import sys,urllib.parse; q=urllib.parse.parse_qs(urllib.parse.urlparse(sys.argv[1]).query); print(q.get("type",["signup"])[0])' "$links")"
+[[ -n "$token_hash" && "$type" == "signup" ]] || { echo "Confirmation URL token or type is invalid." >&2; exit 1; }
+# GoTrue ConfirmationURL's token query value is the opaque token hash.
+verify_body="$(jq -nc --arg t "$token_hash" --arg type "$type" '{token_hash:$t,type:$type}')"
+verified="$(curl -sS -w '\n%{http_code}' -X POST "$API_URL/auth/v1/verify" -H "apikey: $ANON_KEY" -H "Content-Type: application/json" -d "$verify_body")"
+vcode="$(tail -n1 <<<"$verified")"; vbody="$(sed '$d' <<<"$verified")"
+[[ "$vcode" == "200" ]] || { echo "Email confirmation failed: HTTP $vcode $vbody" >&2; exit 1; }
 access="$(jq -r '.access_token // empty' <<<"$vbody")"
 [[ -n "$access" ]] || { echo "Confirmation did not return an authenticated session." >&2; exit 1; }
 profile="$(curl -sS -w '\n%{http_code}' "$API_URL/rest/v1/profiles?select=user_id,role,college_email_verified&user_id=eq.$uid" -H "apikey: $ANON_KEY" -H "Authorization: Bearer $access")"
 pcode="$(tail -n1 <<<"$profile")"; pbody="$(sed '$d' <<<"$profile")"
 [[ "$pcode" == "200" && "$(jq -r '.[0].role // empty' <<<"$pbody")" == "student" ]] || { echo "Confirmed student profile not visible through PostgREST: HTTP $pcode $pbody" >&2; exit 1; }
 [[ "$(jq -r '.[0].college_email_verified' <<<"$pbody")" == "false" ]] || { echo "Auth email confirmation incorrectly implied college verification." >&2; exit 1; }
-
-# A confirmation token is one-time: replay must fail.
 replay="$(curl -sS -o /tmp/phase32-replay.json -w '%{http_code}' -X POST "$API_URL/auth/v1/verify" -H "apikey: $ANON_KEY" -H "Content-Type: application/json" -d "$verify_body")"
 [[ "$replay" != "200" ]] || { echo "Confirmation token replay unexpectedly succeeded." >&2; exit 1; }
-
 echo "Phase 32 email-confirmation lifecycle passed: GoTrue signup without session, email captured by local Inbucket, token_hash extracted and confirmed, authenticated session issued, student profile provisioned and readable through PostgREST, college verification remains separate, and confirmation token replay rejected. Test user: $uid"
