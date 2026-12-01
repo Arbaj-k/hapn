@@ -79,7 +79,7 @@ Deno.serve(async (req: Request) => {
           p_user_id: userId,
           p_college_id: typeof body.p_college_id === "string" && body.p_college_id ? body.p_college_id : null,
           p_first_name: body.p_first_name,
-          p_last_name: body.last_name,
+          p_last_name: body.p_last_name,
           p_email: body.p_email,
           p_phone: body.p_phone || null,
           p_message: body.p_message,
