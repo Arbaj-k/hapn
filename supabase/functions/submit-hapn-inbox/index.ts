@@ -1,6 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { classifyTurnstileResponse } from "../_shared/turnstile-siteverify-response.ts";
 import { readInboxJsonBody } from "../_shared/inbox-request-body.ts";
+import { resolveInboxUserId } from "../_shared/inbox-auth.ts";
 
 const ALLOWED_ORIGINS = new Set(["https://hapn.info", "https://www.hapn.info"]);
 const SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
@@ -41,13 +42,6 @@ Deno.serve(async (req: Request) => {
       return json({ error: "The contact form is temporarily unavailable. Please try again later." }, 503);
     }
 
-    let body: Record<string, unknown>;
-    try {
-      const parsed: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bodyBytes));
-      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return json({ error: "Invalid request body." }, 400);
-      body = parsed as Record<string, unknown>;
-    } catch { return json({ error: "Invalid request body." }, 400); }
-
     const turnstileToken = typeof body.turnstile_token === "string" ? body.turnstile_token.trim() : "";
     if (!turnstileToken || turnstileToken.length > 2048) return json({ error: "Complete the security check and try again." }, 400);
 
@@ -69,18 +63,20 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Security check failed. Please complete it again." }, 403);
     }
 
-    const authorization = req.headers.get("Authorization") || "";
-    const bearer = authorization.replace(/^Bearer\s+/i, "");
-    let userId: string | null = null;
-    if (bearer && bearer !== anonKey) {
-      const authClient = createClient(supabaseUrl, anonKey, {
-        auth: { persistSession: false, autoRefreshToken: false },
-        global: { headers: { Authorization: "Bearer " + bearer } },
-      });
-      const { data, error } = await authClient.auth.getUser(bearer);
-      if (error || !data.user) return json({ error: "Your session could not be verified. Please sign in again." }, 401);
-      userId = data.user.id;
-    }
+    const authResult = await resolveInboxUserId(
+      req.headers.get("Authorization") || "",
+      anonKey,
+      async (accessToken) => {
+        const authClient = createClient(supabaseUrl, anonKey, {
+          auth: { persistSession: false, autoRefreshToken: false },
+          global: { headers: { Authorization: "Bearer " + accessToken } },
+        });
+        const { data, error } = await authClient.auth.getUser(accessToken);
+        return { user: data.user ? { id: data.user.id } : null, error };
+      },
+    );
+    if (!authResult.ok) return json({ error: "Your session could not be verified. Please sign in again." }, 401);
+    const userId = authResult.userId;
 
     const adminClient = createClient(supabaseUrl, serviceRoleKey, {
       auth: { persistSession: false, autoRefreshToken: false },
