@@ -50,6 +50,8 @@ jobs:
         run: node tests/anonchat-header-ui.test.cjs
       - name: Run Phase 4 student profile and college verification checks
         run: node tests/phase4-college-verification.test.cjs
+      - name: Run public student profile privacy checks
+        run: node tests/public-student-profile.test.cjs
       - name: Run Phase 2–4 production preflight object-name checks
         run: node tests/phase2-4-preflight-object-names.test.cjs
       - name: Run Cloudflare Worker smoke checks
@@ -258,6 +260,8 @@ jobs:
         run: node tests/admin-mfa-browser-smoke.cjs
       - name: Exercise Phase 4 student account flows in Chromium
         run: node tests/phase4-student-browser-smoke.cjs
+      - name: Exercise public student profile pages in Chromium
+        run: node tests/public-student-profile-browser-smoke.cjs
       - name: Exercise Phase 5 blocked-user dialog in Chromium
         run: node tests/phase5-blocked-users-browser-smoke.cjs
       - name: Exercise Phase 6 Super Admin control centre in Chromium
