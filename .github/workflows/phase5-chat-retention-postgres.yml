@@ -1,0 +1,66 @@
+name: Phase 5 chat retention PostgreSQL runtime
+
+on:
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "supabase/migrations/20261130170000_restore_chat_moderation_security.sql"
+      - "supabase/migrations/20261130245000_phase5_chat_report_retention_and_privilege_hardening.sql"
+      - "tests/admin-mfa-postgres-runtime.sql"
+      - "tests/chat-moderation-postgres-runtime.sql"
+      - "tests/phase5-chat-retention-postgres-runtime.sql"
+      - ".github/workflows/phase5-chat-retention-postgres.yml"
+  push:
+    branches: ["main"]
+    paths:
+      - "supabase/migrations/20261130170000_restore_chat_moderation_security.sql"
+      - "supabase/migrations/20261130245000_phase5_chat_report_retention_and_privilege_hardening.sql"
+      - "tests/admin-mfa-postgres-runtime.sql"
+      - "tests/chat-moderation-postgres-runtime.sql"
+      - "tests/phase5-chat-retention-postgres-runtime.sql"
+      - ".github/workflows/phase5-chat-retention-postgres.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-runtime:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: hapn_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d hapn_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: hapn_test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+
+      - name: Run admin MFA prerequisite fixture
+        run: psql -v ON_ERROR_STOP=1 -f tests/admin-mfa-postgres-runtime.sql
+
+      - name: Run chat moderation security fixture
+        run: psql -v ON_ERROR_STOP=1 -f tests/chat-moderation-postgres-runtime.sql
+
+      - name: Run Phase 5 retention and legacy audit FK regression
+        run: psql -v ON_ERROR_STOP=1 -f tests/phase5-chat-retention-postgres-runtime.sql
