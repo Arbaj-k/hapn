@@ -136,7 +136,7 @@ insert into auth.users(id,is_anonymous) values
 insert into public.chat_rooms(id,is_open) values ('group',true);
 -- Existing legacy nickname must be reused rather than replaced on first login.
 insert into public.chat_messages(room_id,user_id,nickname,body)
-values ('group','10000000-0000-4000-8000-000000000005','OldAnon77','legacy message');
+values ('group','10000000-0000-4000-8000-000000000005','QuietPanda77','legacy message');
 
 -- Seed a legacy private conversation/message before the new sender trigger exists.
 insert into public.chat_private_conversations(id,user_a,user_b)
@@ -207,7 +207,7 @@ $server_nickname$;
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000005","is_anonymous":true}',false);
 do $legacy_identity$
 begin
- if public.get_or_create_chat_nickname()<>'OldAnon77' then
+ if public.get_or_create_chat_nickname()<>'QuietPanda77' then
   raise exception 'Legacy anonymous nickname was not preserved';
  end if;
 end
