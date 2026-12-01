@@ -721,3 +721,36 @@ Recovered current-main migration source:
 The hosted ledger has no `20261201170000` row. The live `chat_match_start(text)` and `chat_match_leave()` functions still contain the earlier PR #140-style rate-limit logic, but the live `chat_match_start` body does not include PR #221's Phase 5 block-aware partner exclusion (`chat_user_blocks`), stale matched-conversation cleanup, or active-conversation join to `chat_private_conversations`. Thus the old cooldown/attempt cap exists, but the later block-aware restoration is **not live-verified**. The `chat_match_rate_limits` table remains RLS-enabled and inaccessible to browser roles directly.
 
 Classification: **merged in GitHub, not present in hosted ledger, and PR #221's block-aware matchmaking update is not reflected in the live function definition**. Do not apply this migration independently: it explicitly requires `chat_user_blocks` and the Phase 5 table/function state. Resolve migration provenance and verify those prerequisites first. No production writes were performed.
+
+
+### Follow-up: Phase 5 block-controls prerequisite and deployment dependency chain
+
+Recovered the Phase 5 migration from merged PR #163:
+- `supabase/migrations/20261130230000_phase5_anonymous_chat_block_controls.sql`
+- Blob SHA: `dae380ec25b6b11b16c3fe861157f9446c263ee0`
+- PR #163 merge commit: `77e5b5e56601d3ac73ee3b4443bf9d1bd99e060d`
+- PR #163 merged 2026-11-30, but the migration version/name is absent from the hosted migration ledger.
+
+Read-only production catalog check confirms:
+- `public.chat_user_blocks` does **not** exist.
+- The live `chat_match_start(text)` does not reference `chat_user_blocks`.
+- Therefore the Phase 5 block migration's database effects are not installed, despite the merged client code and migration source in GitHub.
+- Supporting Phase 5 tables `chat_match_queue`, `chat_match_rate_limits`, `chat_private_conversations` exist; however this does not satisfy the missing block table / trigger prerequisite.
+
+Deployment dependency:
+1. PR #163 migration `20261130230000_phase5_anonymous_chat_block_controls.sql` must be reconciled and installed before its follow-up.
+2. PR #221 migration `20261201170000_phase5_restore_matchmaking_rate_limits.sql` explicitly preflights `chat_user_blocks`; it cannot safely run while that table is absent. PR #221 is merged, but its version is also absent from the hosted ledger.
+3. PR #221's live function replacement must be verified after the prerequisite is present; do not deploy it alone or bypass its preflight.
+
+### Historical PR #106 chat-abuse migrations: superseded/unmerged
+
+PR #106 is closed and unmerged. Its patch contains:
+- `20261119000400_chat_community_abuse_controls.sql`
+- `20261119000500_chat_match_stale_session_cleanup.sql`, which explicitly refuses to run unless private-chat report evidence retention migration `20261119000350` and its snapshot columns / `ON DELETE SET NULL` FK / report guard are present.
+- The 00400 migration is an earlier community-abuse implementation. The later merged PR #196 migration `20261201160000_chat_community_abuse_and_private_report_guard.sql` is the current forward implementation and adds stronger server timestamp/null-identity protections plus the private-report participant guard.
+
+Classification: PR #106 is **closed/unmerged historical source**, not an instruction to apply. Do not run its 00500 cleanup migration until the separate retention prerequisite is reconciled. PR #196 is the merged forward migration to reconcile for community abuse and report insertion protections.
+
+### PR #228 CI recheck
+
+For documentation commit `dd4b833d35621a2b6b1e61cae3b4f8274acb9f7b`, all eight reported checks completed successfully: Workers build, Edge Function type-check, smoke, PostgreSQL MFA runtime, admin MFA browser runtime, Supabase Auth MFA runtime, and build; deployment was skipped. PR #228 remains a draft.
