@@ -4,20 +4,23 @@
 -- default ACLs: postgres is not a member of that role in the hosted project.
 begin;
 
--- Existing public endpoints need only these narrowly-scoped anonymous grants.
+-- Remove broad anonymous DML/DDL-style table privileges from exposed tables.
 revoke all privileges on table
   public.chat_rooms,
   public.college_email_domains,
   public.colleges,
   public.event_archive,
   public.event_submissions,
+  public.events,
   public.fests
 from anon;
 
+-- Preserve only guest operations backed by explicit anon RLS policies.
 grant select on table
   public.chat_rooms,
   public.college_email_domains,
   public.colleges,
+  public.events,
   public.fests
 to anon;
 
