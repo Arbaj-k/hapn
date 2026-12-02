@@ -39,7 +39,7 @@ begin
 end
 $stub$;
 
-\ir ../../supabase/migrations/20261202100000_hapn_inbox_idempotency.sql
+\ir ../supabase/migrations/20261202100000_hapn_inbox_idempotency.sql
 
 do $assert$
 declare
