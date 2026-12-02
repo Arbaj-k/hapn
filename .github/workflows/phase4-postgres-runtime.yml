@@ -13,6 +13,8 @@ on:
       - "tests/phase4-manual-verification-atomic.test.cjs"
       - "tests/fixtures/phase4-manual-verification-concurrency.sql"
       - "tests/phase4-manual-verification-concurrency.sh"
+      - "tests/phase8-event-registration-postgres-runtime.sql"
+      - ".github/workflows/phase4-manual-verification-atomic.yml"
       - "tests/phase4-postgres-runtime.sql"
       - "tests/phase4-postgres-concurrency.sh"
       - ".github/workflows/phase4-postgres-runtime.yml"
