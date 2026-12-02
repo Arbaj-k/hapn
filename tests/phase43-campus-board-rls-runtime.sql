@@ -123,7 +123,7 @@ select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001'
 select set_config('request.jwt.claims','{"is_anonymous":false}',false);
 do $$
 begin
- if (select count(*) from campus_posts) <> 2 then raise exception 'same-college feed visibility incorrect'; end if;
+ if (select count(*) from campus_posts) <> 2 then raise exception 'same-college feed visibility incorrect: visible=%, college=%', (select count(*) from campus_posts), current_campus_college_id(); end if;
  if (select count(*) from campus_member_private) <> 1 then raise exception 'private phone leaked before approval'; end if;
  if (select count(*) from campus_notifications) <> 1 then raise exception 'notification isolation failed'; end if;
  update campus_notifications set read_at=now() where id='50000000-0000-4000-8000-000000000001';
