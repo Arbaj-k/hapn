@@ -1,5 +1,6 @@
 name: Turnstile verification behavior tests
 # Includes public inbox browser contract checks for submit locking.
+# Request body limit is asserted at the Edge Function call site.
 
 on:
   pull_request:
