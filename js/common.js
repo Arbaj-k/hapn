@@ -307,7 +307,7 @@
     });
   }
 
-  /* Share event details and attach the poster image when the receiving app supports files. */
+  /* Share event details and attach the actual poster file when sharing an event. */
   document.addEventListener('click', async function (event) {
     const button = event.target.closest('.share-button');
     if (!button) return;
@@ -318,33 +318,46 @@
     const imageValue = button.getAttribute('data-share-image') || '';
     const imageUrl = imageValue ? new URL(imageValue, location.href).href : '';
     const description = button.getAttribute('data-share-text') || 'Check this out on Hapn:';
-    const text = description + '\n' + url;
+    const text = description + '\\n' + url;
 
+    // Event poster shares must contain the image file. Never silently downgrade
+    // an event-poster share to a link-only share.
+    if (imageUrl) {
+      if (!navigator.share || !navigator.canShare || !window.File) {
+        CE.toast('This browser cannot share poster images. Try Chrome on Android or download the poster.', 'error');
+        return;
+      }
+      try {
+        const response = await fetch(imageUrl, { mode: 'cors', credentials: 'omit' });
+        if (!response.ok) throw new Error('Poster download failed: ' + response.status);
+        const blob = await response.blob();
+        if (!blob.type || !blob.type.startsWith('image/')) throw new Error('Poster is not a supported image');
+        const extension = blob.type.indexOf('png') !== -1 ? 'png' :
+          blob.type.indexOf('webp') !== -1 ? 'webp' :
+          blob.type.indexOf('gif') !== -1 ? 'gif' : 'jpg';
+        const file = new File([blob], 'hapn-event-poster.' + extension, { type: blob.type });
+        const shareData = { files: [file], title: title, text: text };
+        if (!navigator.canShare(shareData)) {
+          CE.toast('This browser cannot attach the poster image. Try Chrome on Android or download the poster.', 'error');
+          return;
+        }
+        await navigator.share(shareData);
+      } catch (error) {
+        if (error && error.name === 'AbortError') return;
+        console.warn('Hapn poster-file sharing failed:', error);
+        CE.toast('Poster could not be attached. Please try again or download the poster.', 'error');
+      }
+      return;
+    }
+
+    // Non-event share buttons (for example Share N Care) retain normal sharing.
     if (navigator.share) {
       try {
-        // Web Share Level 2: send the actual poster file, not merely its URL.
-        if (imageUrl && navigator.canShare && window.File) {
-          const response = await fetch(imageUrl, { mode: 'cors', credentials: 'omit' });
-          if (!response.ok) throw new Error('Poster download failed: ' + response.status);
-          const blob = await response.blob();
-          if (!blob.type || !blob.type.startsWith('image/')) throw new Error('Poster is not a supported image');
-          const extension = blob.type.indexOf('png') !== -1 ? 'png' :
-            blob.type.indexOf('webp') !== -1 ? 'webp' :
-            blob.type.indexOf('gif') !== -1 ? 'gif' : 'jpg';
-          const file = new File([blob], 'hapn-event-poster.' + extension, { type: blob.type });
-          const shareData = { files: [file], title: title, text: text };
-          if (navigator.canShare(shareData)) {
-            await navigator.share(shareData);
-            return;
-          }
-        }
-
-        // Fallback: share the event URL; social apps can render its OG poster preview.
         await navigator.share({ title: title, text: text, url: url });
         return;
       } catch (error) {
         if (error && error.name === 'AbortError') return;
-        console.warn('Native event sharing failed; falling back to link copy:', error);
+        console.warn('Hapn link sharing failed:', error);
       }
     }
 
@@ -357,7 +370,7 @@
         const copied = document.execCommand('copy'); input.remove();
         if (!copied) throw new Error('Copy failed');
       }
-      CE.toast('Event link and details copied. Open the link to view the poster.', 'success');
+      CE.toast('Event link and details copied.', 'success');
     } catch (error) {
       CE.toast('Could not copy the event link. Please copy the page URL from your browser.', 'error');
     }
