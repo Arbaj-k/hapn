@@ -3,8 +3,25 @@
 const $=id=>document.getElementById(id),form=$('inbox-form'),status=$('inbox-status'),button=$('send-button');
 const params=new URLSearchParams(location.search),sourceType=['event_report','campus_post_report'].includes(params.get('source'))?params.get('source'):'message',sourceId=params.get('id')||null,sourceLabel=params.get('label')||'',esc=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const TURNSTILE_SITEKEY='0x4AAAAAAGZcszvUjRbQM44Q'; // Existing Cloudflare Managed widget: Hapn Public Contact Form.
-let turnstileWidget=null,turnstileToken='',submissionInFlight=false;
+let turnstileWidget=null,turnstileToken='',submissionInFlight=false,memorySubmissionFingerprint='',memorySubmissionKey='';
 function note(text,error){status.hidden=false;status.className='inbox-status'+(error?' error':'');status.textContent=text;}
+function submissionKeyFor(payload){
+ const fingerprint=JSON.stringify(payload);
+ if(fingerprint===memorySubmissionFingerprint&&memorySubmissionKey)return memorySubmissionKey;
+ try{
+  const saved=JSON.parse(sessionStorage.getItem('hapn_inbox_submission')||'null');
+  if(saved&&saved.fingerprint===fingerprint&&/^[0-9a-f-]{36}$/i.test(saved.key)){
+   memorySubmissionFingerprint=fingerprint;memorySubmissionKey=saved.key;return saved.key;
+  }
+ }catch(_){}
+ const key=crypto.randomUUID();memorySubmissionFingerprint=fingerprint;memorySubmissionKey=key;
+ try{sessionStorage.setItem('hapn_inbox_submission',JSON.stringify({fingerprint,key}));}catch(_){}
+ return key;
+}
+function clearSubmissionKey(){
+ memorySubmissionFingerprint='';memorySubmissionKey='';
+ try{sessionStorage.removeItem('hapn_inbox_submission');}catch(_){}
+}
 function resetChallenge(){turnstileToken='';button.disabled=true;if(turnstileWidget!==null&&window.turnstile)window.turnstile.reset(turnstileWidget);}
 function mountTurnstile(){
  if(!TURNSTILE_SITEKEY){note('Security verification is not configured yet. Please try again later.',true);button.disabled=true;return;}
@@ -48,14 +65,17 @@ async function init(){
   if(!turnstileToken){note('Please complete the security check before sending.',true);button.disabled=true;return;}
   submissionInFlight=true;button.disabled=true;button.textContent='Sending…';status.hidden=true;
   try{
-   const {data,error}=await sb.functions.invoke('submit-hapn-inbox',{body:{
-    p_college_id:$('college').value,p_first_name:$('first-name').value.trim(),p_last_name:$('last-name').value.trim(),
+   const requestPayload={
+    p_college_id:$('college').value||null,p_first_name:$('first-name').value.trim(),p_last_name:$('last-name').value.trim(),
     p_email:$('email').value.trim(),p_phone:$('phone').value.trim()||null,p_message:$('message').value.trim(),
-    p_source_type:sourceType,p_source_id:sourceId,p_source_label:sourceLabel||null,turnstile_token:turnstileToken
-   }});
+    p_source_type:sourceType,p_source_id:sourceId,p_source_label:sourceLabel||null
+   };
+   requestPayload.p_idempotency_key=submissionKeyFor(requestPayload);
+   requestPayload.turnstile_token=turnstileToken;
+   const {data,error}=await sb.functions.invoke('submit-hapn-inbox',{body:requestPayload});
    if(error)throw error;
    if(!data?.success)throw new Error(data?.error||'Could not submit your message.');
-   form.reset();$('college').value='';note('Your message has been sent. Thank you for contacting Hapn.');window.scrollTo({top:0,behavior:'smooth'});
+   clearSubmissionKey();form.reset();$('college').value='';note('Your message has been sent. Thank you for contacting Hapn.');window.scrollTo({top:0,behavior:'smooth'});
   }catch(err){note(err.message||'Could not send your message. Please try again.',true);}
   finally{submissionInFlight=false;button.textContent='Send Message';resetChallenge();}
  });
