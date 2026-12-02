@@ -223,3 +223,61 @@ Deno.test("handles a zero-byte body limit without allocating or accepting bytes"
     error: "Request is too large.",
   });
 });
+
+
+Deno.test("preserves the oversized response when underlying stream cancellation fails", async () => {
+  let cancelCalled = false;
+  const stream = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      controller.enqueue(new TextEncoder().encode("12345"));
+    },
+    cancel() {
+      cancelCalled = true;
+      throw new Error("private cancellation failure");
+    },
+  });
+  assertEquals(await readInboxJsonBody(stream, 4), {
+    ok: false,
+    status: 413,
+    error: "Request is too large.",
+  });
+  assertEquals(cancelCalled, true);
+});
+
+
+Deno.test("releases request stream reader locks after success and failure paths", async () => {
+  const validStream = streamOf(new TextEncoder().encode('{"ok":true}'));
+  assertEquals((await readInboxJsonBody(validStream)).ok, true);
+  assertEquals(validStream.locked, false);
+
+  const invalidJsonStream = streamOf(new TextEncoder().encode("{"));
+  assertEquals((await readInboxJsonBody(invalidJsonStream)).ok, false);
+  assertEquals(invalidJsonStream.locked, false);
+
+  const oversizedStream = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      controller.enqueue(new TextEncoder().encode("12345"));
+    },
+    cancel() {
+      throw new Error("private cancellation failure");
+    },
+  });
+  assertEquals(await readInboxJsonBody(oversizedStream, 4), {
+    ok: false,
+    status: 413,
+    error: "Request is too large.",
+  });
+  assertEquals(oversizedStream.locked, false);
+
+  const erroredStream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.error(new Error("private stream failure"));
+    },
+  });
+  assertEquals(await readInboxJsonBody(erroredStream), {
+    ok: false,
+    status: 400,
+    error: "Invalid request body.",
+  });
+  assertEquals(erroredStream.locked, false);
+});
