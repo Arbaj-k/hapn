@@ -194,3 +194,32 @@ Deno.test("rejects an already locked request body stream without throwing", asyn
     heldReader.releaseLock();
   }
 });
+
+
+Deno.test("rejects a non-byte request stream chunk without throwing", async () => {
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue({ unexpected: "object" } as unknown as Uint8Array);
+      controller.close();
+    },
+  });
+  assertEquals(await readInboxJsonBody(stream), {
+    ok: false,
+    status: 400,
+    error: "Invalid request body.",
+  });
+});
+
+
+Deno.test("handles a zero-byte body limit without allocating or accepting bytes", async () => {
+  assertEquals(await readInboxJsonBody(streamOf(new Uint8Array()), 0), {
+    ok: false,
+    status: 400,
+    error: "Invalid request body.",
+  });
+  assertEquals(await readInboxJsonBody(streamOf(new TextEncoder().encode("{}")), 0), {
+    ok: false,
+    status: 413,
+    error: "Request is too large.",
+  });
+});
