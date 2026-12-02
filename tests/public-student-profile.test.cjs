@@ -1,7 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const migration = fs.readFileSync('supabase/migrations/20261130190000_phase4_college_verification_student_profiles.sql','utf8');
+const migration = fs.readFileSync('supabase/migrations/20261130213827_phase4_college_verification_student_profiles.sql','utf8');
 const publicIdsMigration = fs.readFileSync('supabase/migrations/20261201180000_phase4_public_student_profile_ids.sql','utf8');
 const board = fs.readFileSync('connect/board/index.html','utf8');
 const profilePage = fs.readFileSync('student/index.html','utf8');

@@ -49,9 +49,9 @@ The second migration is a required correction to the first, not an optional alte
 
 After Phase 3 and its tests:
 
-5. `20261130190000_phase4_college_verification_student_profiles.sql`
-6. `20261130200000_phase4_finalize_student_verification.sql`
-7. `20261130210000_phase4_verification_request_cancellation_status.sql`
+5. `20261130213827_phase4_college_verification_student_profiles.sql`
+6. `20261130213828_phase4_finalize_student_verification.sql`
+7. `20261130213829_phase4_verification_request_cancellation_status.sql`
 8. `20261130220000_phase4_atomic_email_verification_rate_limit.sql`
 9. `20261201180000_phase4_public_student_profile_ids.sql`
 

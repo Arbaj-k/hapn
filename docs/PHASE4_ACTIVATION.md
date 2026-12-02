@@ -18,16 +18,16 @@ This runbook covers the Phase 4 implementation merged into `main` via PRs #160â€
 
 ## Production activation prerequisites
 
-1. **Resolve migration history first.** The Phase 3 migration history mismatch must be reconciled against the hosted project's actual migration history. Do not run `migration repair` or push a migration merely to silence a mismatch.
+1. **Resolve migration history first.** The Phase 3 migration history mismatch must be reconciled against the hosted project's actual migration history. Phase 4's first three execution filenames have been re-sequenced to immediately follow the current hosted ledger version `20261130213826`; this does not resolve the separate Phase 3 history/MFA prerequisites. Do not run `migration repair` or push a migration merely to silence a mismatch.
 2. Clone the repository (do not use a ZIP-only project folder) and inspect the linked migration list:
    ```sh
    npx -y supabase@latest migration list --linked
    npx -y supabase@latest db push --dry-run
    ```
 3. Confirm that every pending migration is expected and ordered. Phase 3 migrations dated `20261130160000`, `20261130170000`, and `20261130180000` precede these five Phase 4 migrations in this exact order:
-   - `20261130190000_phase4_college_verification_student_profiles.sql`
-   - `20261130200000_phase4_finalize_student_verification.sql`
-   - `20261130210000_phase4_verification_request_cancellation_status.sql`
+   - `20261130213827_phase4_college_verification_student_profiles.sql`
+   - `20261130213828_phase4_finalize_student_verification.sql`
+   - `20261130213829_phase4_verification_request_cancellation_status.sql`
    - `20261130220000_phase4_atomic_email_verification_rate_limit.sql`
    - `20261201180000_phase4_public_student_profile_ids.sql`
 

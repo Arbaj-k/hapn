@@ -177,9 +177,9 @@ insert into public.campus_member_private(user_id,college_id,whatsapp_phone)
 select user_id,college_id,'+911234567890' from public.campus_members;
 
 -- Apply the exact repository migration files in timestamp order.
-\ir ../supabase/migrations/20261130190000_phase4_college_verification_student_profiles.sql
-\ir ../supabase/migrations/20261130200000_phase4_finalize_student_verification.sql
-\ir ../supabase/migrations/20261130210000_phase4_verification_request_cancellation_status.sql
+\ir ../supabase/migrations/20261130213827_phase4_college_verification_student_profiles.sql
+\ir ../supabase/migrations/20261130213828_phase4_finalize_student_verification.sql
+\ir ../supabase/migrations/20261130213829_phase4_verification_request_cancellation_status.sql
 \ir ../supabase/migrations/20261130220000_phase4_atomic_email_verification_rate_limit.sql
 \ir ../supabase/migrations/20261201180000_phase4_public_student_profile_ids.sql
 

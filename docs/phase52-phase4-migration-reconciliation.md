@@ -62,3 +62,10 @@ The hosted migration ledger is materially out of sync with the repository migrat
 ## Execution status
 
 **No production schema, data, trigger, policy, or migration-ledger writes were performed for Phase 52.** This document records the audit and is not evidence that Phase 4 is deployed.
+
+
+## Deployment filename reconciliation (2026-12-02)
+
+The original source filenames above are retained in this provenance table because their commit history is part of the source record. For an ordered future deployment after the verified hosted ledger head `20261130213826`, the first three unapplied Phase 4 files have been assigned execution versions `20261130213827`, `20261130213828`, and `20261130213829`. Their SQL bodies are copied unchanged from the corresponding original source commits. The remaining Phase 4 files retain versions `20261130220000` and `20261201180000`, which remain before Phase 19 avatar storage at `20261201190000`.
+
+This is a repository-side ordering correction only. It does not change or repair the hosted ledger and does not establish a restorable backup. Production execution remains gated on the backup/restore proof and the separate Phase 3/MFA prerequisites.
