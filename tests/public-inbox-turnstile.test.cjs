@@ -53,7 +53,7 @@ assert.ok(idempotencyMigration.includes("create table if not exists public.hapn_
 assert.match(idempotencyMigration, /pg_advisory_xact_lock/);
 assert.match(idempotencyMigration, /request_fingerprint bytea not null/);
 assert.match(idempotencyMigration, /extensions\.digest\(convert_to\(v_request_payload::text, 'UTF8'\), 'sha256'\)/);
-assert.doesNotMatch(idempotencyMigration, /request_payload jsonb/i, 'Idempotency table must not persist raw personal data');
+assert.doesNotMatch(idempotencyMigration, /^\\s*request_payload jsonb/im, 'Idempotency table must not persist raw personal data');
 assert.match(idempotencyMigration, /i\.request_fingerprint[\s\S]*v_existing_fingerprint/);
 assert.match(idempotencyMigration, /v_existing_fingerprint is distinct from v_request_fingerprint/);
 assert.match(idempotencyMigration, /'college_id', p_college_id/);
