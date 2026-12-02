@@ -13,7 +13,7 @@ function safeNext(value){
  try{
   const u=new URL(value||'/profile/',location.origin);
   if(u.origin!==location.origin||!u.pathname.startsWith('/')||u.pathname.startsWith('//'))return '/profile/';
-  if(/^\/(login|signup|forgot-password)\//.test(u.pathname))return '/profile/';
+  if(/^\/(?:login|signup|forgot-password)(?:\/|$)/.test(u.pathname))return '/profile/';
   return u.pathname+u.search+u.hash;
  }catch(_){return '/profile/';}
 }
