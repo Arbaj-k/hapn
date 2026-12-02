@@ -40,7 +40,10 @@ assert.ok(migration.includes("'720be4a2-d704-4021-8fdd-80d23272a3da', 'mdarbaj62
 assert.ok(migration.includes('from public.admins a'), 'Existing Admin accounts must be preserved');
 assert.ok(!/super-admin-login|super-admin\.html/i.test(home + publicEvents));
 assert.ok(adminAuth.includes("profile.role !== 'college_admin'"));
-assert.ok(adminEvents.includes('payload.college_id = CE.currentProfile.college_id'));
+assert.ok(adminEvents.includes('payload.college_id = currentProfile.college_id'));
+assert.ok(adminEvents.includes("currentProfile.role === 'super_admin'"), 'Super Admin must be allowed to edit events across colleges');
+assert.ok(adminEvents.includes("!isSuperAdmin && editing.college_id !== currentProfile.college_id"), 'College Admin event edits must remain limited to the assigned college');
+assert.ok(adminEvents.includes("!isSuperAdmin && !currentProfile.college_id"), 'College Admin uploads must require an assigned college');
 assert.ok(supabaseClient.includes('window.sbPublic'));
 assert.ok(publicEventsJs.includes('const publicDb = window.sbPublic || window.sb'));
 assert.ok(superPage.includes('name="robots" content="noindex,nofollow"'));
