@@ -147,6 +147,8 @@ jobs:
           psql -h 127.0.0.1 -U postgres -d hapn_inbox_runtime -v ON_ERROR_STOP=1 -f tests/inbox-turnstile-postgres-runtime.sql
           createdb -h 127.0.0.1 -U postgres hapn_phase4_runtime
           psql -h 127.0.0.1 -U postgres -d hapn_phase4_runtime -v ON_ERROR_STOP=1 -f tests/phase4-college-verification-postgres-runtime.sql
+          createdb -h 127.0.0.1 -U postgres hapn_phase19_avatar_runtime
+          psql -h 127.0.0.1 -U postgres -d hapn_phase19_avatar_runtime -v ON_ERROR_STOP=1 -f tests/phase19-profile-avatar-storage-postgres-runtime.sql
           createdb -h 127.0.0.1 -U postgres hapn_phase5_runtime
           psql -h 127.0.0.1 -U postgres -d hapn_phase5_runtime -v ON_ERROR_STOP=1 -f tests/phase5-chat-block-controls-postgres-runtime.sql
           createdb -h 127.0.0.1 -U postgres hapn_unified_chat_runtime
