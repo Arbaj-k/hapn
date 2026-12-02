@@ -55,3 +55,50 @@ Deno.test("verified user id is passed to privileged RPC only after both gates", 
   assertEquals(result.kind, "submitted");
   assertEquals(calls, ["turnstile", "auth", "rpc:verified-user"]);
 });
+
+
+Deno.test("Turnstile verifier exception propagates without attempting auth or privileged RPC", async () => {
+  const calls: string[] = [];
+  let caught = false;
+  try {
+    await runInboxSecurityPipeline(
+      async () => { calls.push("turnstile"); throw new Error("private verifier failure"); },
+      async () => { calls.push("auth"); return { ok: true, userId: null }; },
+      async () => { calls.push("rpc"); return { data: "id", error: null }; },
+    );
+  } catch (error) {
+    caught = error instanceof Error && error.message === "private verifier failure";
+  }
+  assertEquals(caught, true);
+  assertEquals(calls, ["turnstile"]);
+});
+
+Deno.test("auth resolver exception propagates without attempting privileged RPC", async () => {
+  const calls: string[] = [];
+  let caught = false;
+  try {
+    await runInboxSecurityPipeline(
+      async () => { calls.push("turnstile"); return "valid"; },
+      async () => { calls.push("auth"); throw new Error("private auth failure"); },
+      async () => { calls.push("rpc"); return { data: "id", error: null }; },
+    );
+  } catch (error) {
+    caught = error instanceof Error && error.message === "private auth failure";
+  }
+  assertEquals(caught, true);
+  assertEquals(calls, ["turnstile", "auth"]);
+});
+
+
+Deno.test("unexpected Turnstile verifier results fail closed before auth and privileged RPC", async () => {
+  for (const unexpected of [undefined, null, "maybe", { success: true }]) {
+    const calls: string[] = [];
+    const result = await runInboxSecurityPipeline(
+      async () => unexpected as "valid" | "rejected" | "unavailable",
+      async () => { calls.push("auth"); return { ok: true, userId: null }; },
+      async () => { calls.push("rpc"); return { data: "id", error: null }; },
+    );
+    assertEquals(result, { kind: "turnstile-rejected" });
+    assertEquals(calls, []);
+  }
+});
