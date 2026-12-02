@@ -170,70 +170,36 @@ drop policy if exists "Admins can update events" on public.events;
 drop policy if exists "Admins can delete events" on public.events;
 drop policy if exists "Public can read published events only" on public.events;
 drop policy if exists "Admins can manage events" on public.events;
--- Remove the earlier legacy MFA policies too: permissive policies OR together
--- and would let legacy admins bypass the college-scoped event policies.
-drop policy if exists "Admins with MFA can read all events" on public.events;
-drop policy if exists "Admins with MFA can insert events" on public.events;
-drop policy if exists "Admins with MFA can update events" on public.events;
-drop policy if exists "Admins with MFA can delete events" on public.events;
 
 create policy "Public read published events" on public.events for select to anon using (is_published = true);
-create policy "Super admins read all events" on public.events for select to authenticated
-  using (public.is_super_admin() and (select auth.jwt() ->> 'aal') = 'aal2');
-create policy "College admins read own events" on public.events for select to authenticated
-  using (public.is_college_admin() and college_id = public.current_college_id() and (select auth.jwt() ->> 'aal') = 'aal2');
-create policy "Super admins insert events" on public.events for insert to authenticated
-  with check (public.is_super_admin() and (select auth.jwt() ->> 'aal') = 'aal2');
-create policy "College admins insert own events" on public.events for insert to authenticated
-  with check (public.is_college_admin() and college_id = public.current_college_id() and (select auth.jwt() ->> 'aal') = 'aal2');
-create policy "Super admins update events" on public.events for update to authenticated
-  using (public.is_super_admin() and (select auth.jwt() ->> 'aal') = 'aal2')
-  with check (public.is_super_admin() and (select auth.jwt() ->> 'aal') = 'aal2');
-create policy "College admins update own events" on public.events for update to authenticated
-  using (public.is_college_admin() and college_id = public.current_college_id() and (select auth.jwt() ->> 'aal') = 'aal2')
-  with check (public.is_college_admin() and college_id = public.current_college_id() and (select auth.jwt() ->> 'aal') = 'aal2');
-create policy "Super admins delete events" on public.events for delete to authenticated
-  using (public.is_super_admin() and (select auth.jwt() ->> 'aal') = 'aal2');
-create policy "College admins delete own events" on public.events for delete to authenticated
-  using (public.is_college_admin() and college_id = public.current_college_id() and (select auth.jwt() ->> 'aal') = 'aal2');
+create policy "Super admins read all events" on public.events for select to authenticated using (public.is_super_admin());
+create policy "College admins read own events" on public.events for select to authenticated using (college_id = public.current_college_id());
+create policy "Super admins insert events" on public.events for insert to authenticated with check (public.is_super_admin());
+create policy "College admins insert own events" on public.events for insert to authenticated with check (public.is_college_admin() and college_id = public.current_college_id());
+create policy "Super admins update events" on public.events for update to authenticated using (public.is_super_admin()) with check (public.is_super_admin());
+create policy "College admins update own events" on public.events for update to authenticated using (college_id = public.current_college_id() and public.is_college_admin()) with check (college_id = public.current_college_id() and public.is_college_admin());
+create policy "Super admins delete events" on public.events for delete to authenticated using (public.is_super_admin());
+create policy "College admins delete own events" on public.events for delete to authenticated using (college_id = public.current_college_id() and public.is_college_admin());
 
 -- Storage writes are restricted to Super Admins or the assigned college folder.
 drop policy if exists "Admins can upload event posters" on storage.objects;
 drop policy if exists "Admins can update event posters" on storage.objects;
 drop policy if exists "Admins can delete event posters" on storage.objects;
--- The earlier legacy MFA policies are permissive and OR together with every
--- other policy. Remove them so a legacy admins-table row cannot bypass college
--- folder isolation through a second, broader policy.
-drop policy if exists "Admins with MFA can upload event posters" on storage.objects;
-drop policy if exists "Admins with MFA can update event posters" on storage.objects;
-drop policy if exists "Admins with MFA can delete event posters" on storage.objects;
 drop policy if exists "Super admins upload posters" on storage.objects;
 create policy "Super admins upload posters" on storage.objects for insert to authenticated
-  with check (bucket_id = 'event-posters' and public.is_super_admin()
-    and (select auth.jwt() ->> 'aal') = 'aal2');
+  with check (bucket_id = 'event-posters' and public.is_super_admin());
 create policy "College admins upload own posters" on storage.objects for insert to authenticated
-  with check (bucket_id = 'event-posters' and public.is_college_admin()
-    and (storage.foldername(name))[1] = public.current_college_id()::text
-    and (select auth.jwt() ->> 'aal') = 'aal2');
+  with check (bucket_id = 'event-posters' and public.is_college_admin() and (storage.foldername(name))[1] = public.current_college_id()::text);
 create policy "Super admins update posters" on storage.objects for update to authenticated
-  using (bucket_id = 'event-posters' and public.is_super_admin()
-    and (select auth.jwt() ->> 'aal') = 'aal2')
-  with check (bucket_id = 'event-posters' and public.is_super_admin()
-    and (select auth.jwt() ->> 'aal') = 'aal2');
+  using (bucket_id = 'event-posters' and public.is_super_admin())
+  with check (bucket_id = 'event-posters' and public.is_super_admin());
 create policy "College admins update own posters" on storage.objects for update to authenticated
-  using (bucket_id = 'event-posters' and public.is_college_admin()
-    and (storage.foldername(name))[1] = public.current_college_id()::text
-    and (select auth.jwt() ->> 'aal') = 'aal2')
-  with check (bucket_id = 'event-posters' and public.is_college_admin()
-    and (storage.foldername(name))[1] = public.current_college_id()::text
-    and (select auth.jwt() ->> 'aal') = 'aal2');
+  using (bucket_id = 'event-posters' and public.is_college_admin() and (storage.foldername(name))[1] = public.current_college_id()::text)
+  with check (bucket_id = 'event-posters' and public.is_college_admin() and (storage.foldername(name))[1] = public.current_college_id()::text);
 create policy "Super admins delete posters" on storage.objects for delete to authenticated
-  using (bucket_id = 'event-posters' and public.is_super_admin()
-    and (select auth.jwt() ->> 'aal') = 'aal2');
+  using (bucket_id = 'event-posters' and public.is_super_admin());
 create policy "College admins delete own posters" on storage.objects for delete to authenticated
-  using (bucket_id = 'event-posters' and public.is_college_admin()
-    and (storage.foldername(name))[1] = public.current_college_id()::text
-    and (select auth.jwt() ->> 'aal') = 'aal2');
+  using (bucket_id = 'event-posters' and public.is_college_admin() and (storage.foldername(name))[1] = public.current_college_id()::text);
 
 -- Non-destructive archive: preserve a full JSON snapshot and leave source event rows intact.
 create or replace function public.archive_expired_events()
