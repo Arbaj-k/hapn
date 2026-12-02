@@ -61,7 +61,7 @@ if [ "$successes" -ne 0 ]; then
   exit 1
 fi
 for i in $(seq 1 8); do
-  if ! grep -q "too many manual verification requests" "$tmp/two-$i.err"; then
+  if ! grep -qi "submitted too many manual verification requests" "$tmp/two-$i.err"; then
     echo "Rate-limit request $i failed for an unexpected reason:"
     cat "$tmp/two-$i.err"
     exit 1
