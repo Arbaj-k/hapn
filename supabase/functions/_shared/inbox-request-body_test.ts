@@ -358,3 +358,44 @@ Deno.test("decodes UTF-8 code points split across inbox stream chunks", async ()
   });
   assertEquals(stream.locked, false);
 });
+
+
+Deno.test("accepts an exact-limit JSON body split across many chunks and empty chunks", async () => {
+  const prefix = '{"ok":true}';
+  const encodedPrefix = new TextEncoder().encode(prefix);
+  const exact = new Uint8Array(64);
+  exact.fill(0x20);
+  exact.set(encodedPrefix);
+  const chunks: Uint8Array[] = [new Uint8Array()];
+  for (let offset = 0; offset < exact.byteLength; offset += 7) {
+    chunks.push(exact.slice(offset, Math.min(offset + 7, exact.byteLength)));
+    chunks.push(new Uint8Array());
+  }
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      for (const chunk of chunks) controller.enqueue(chunk);
+      controller.close();
+    },
+  });
+  assertEquals(await readInboxJsonBody(stream, exact.byteLength), {
+    ok: true,
+    body: { ok: true },
+  });
+  assertEquals(stream.locked, false);
+});
+
+Deno.test("rejects a fragmented body one byte over the configured limit", async () => {
+  const bytes = new TextEncoder().encode('{"ok":true} ');
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      for (const byte of bytes) controller.enqueue(new Uint8Array([byte]));
+      controller.close();
+    },
+  });
+  assertEquals(await readInboxJsonBody(stream, bytes.byteLength - 1), {
+    ok: false,
+    status: 413,
+    error: "Request is too large.",
+  });
+  assertEquals(stream.locked, false);
+});
