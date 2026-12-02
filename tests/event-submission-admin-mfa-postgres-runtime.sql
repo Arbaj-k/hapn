@@ -129,6 +129,20 @@ select set_config('request.jwt.claim.sub','',false);
 select set_config('request.jwt.claims','{}',false);
 insert into public.event_submissions(status) values ('pending');
 
+-- Trusted database/service context has no end-user JWT. The current trigger
+-- helpers intentionally bypass admin identity checks when auth.uid() is NULL.
+-- This is NOT an anonymous browser test: browser requests remain subject to RLS.
+-- Any SECURITY DEFINER approval RPC must reject NULL auth.uid() before writes.
+do $null_identity$
+begin
+  update public.event_submissions set status='pending' where id=1;
+  if not exists (select 1 from public.event_submissions where id=1 and status='pending') then
+    raise exception 'FAIL: NULL-identity trigger boundary fixture changed unexpectedly';
+  end if;
+  raise notice 'PASS: NULL end-user identity is not gated by the admin trigger; RPC must fail closed';
+end
+$null_identity$;
+
 -- College Admin with a live session but AAL1 cannot review.
 select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
 select set_config('request.jwt.claims','{"sub":"11111111-1111-4111-8111-111111111111","aal":"aal1","session_id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"}',false);
