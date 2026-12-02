@@ -7,7 +7,7 @@ psql "$DB_URL" -v ON_ERROR_STOP=1 -f "$GITHUB_WORKSPACE/tests/phase31-supabase-p
 psql "$DB_URL" -v ON_ERROR_STOP=1 -f "$GITHUB_WORKSPACE/tests/phase38-production-like-overlay.sql"
 # Confirm the old production-style trigger is present before migration.
 psql "$DB_URL" -X -v ON_ERROR_STOP=1 -Atc "select case when exists(select 1 from pg_trigger where tgname='on_auth_user_created_campus_member' and not tgisinternal) then 'legacy-trigger-present' else 'missing' end" | grep -qx legacy-trigger-present
-for migration in "$GITHUB_WORKSPACE"/supabase/migrations/20261130190000_phase4_college_verification_student_profiles.sql "$GITHUB_WORKSPACE"/supabase/migrations/20261130200000_phase4_finalize_student_verification.sql "$GITHUB_WORKSPACE"/supabase/migrations/20261130210000_phase4_verification_request_cancellation_status.sql "$GITHUB_WORKSPACE"/supabase/migrations/20261130220000_phase4_atomic_email_verification_rate_limit.sql "$GITHUB_WORKSPACE"/supabase/migrations/20261201180000_phase4_public_student_profile_ids.sql; do
+for migration in "$GITHUB_WORKSPACE"/supabase/migrations/20261202170000_phase4_college_verification_student_profiles.sql "$GITHUB_WORKSPACE"/supabase/migrations/20261202170100_phase4_finalize_student_verification.sql "$GITHUB_WORKSPACE"/supabase/migrations/20261202170200_phase4_verification_request_cancellation_status.sql "$GITHUB_WORKSPACE"/supabase/migrations/20261202170300_phase4_atomic_email_verification_rate_limit.sql "$GITHUB_WORKSPACE"/supabase/migrations/20261202170400_phase4_public_student_profile_ids.sql; do
  psql "$DB_URL" -v ON_ERROR_STOP=1 -f "$migration"
 done
 # Verify legacy admin preservation, ten verified legacy-member backfills, generic backfill,
