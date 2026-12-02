@@ -29,16 +29,12 @@ assert.ok(migration.includes('Public read published events" on public.events for
 assert.ok(!migration.includes('Public read published events" on public.events for select to anon, authenticated'));
 assert.ok(migration.includes('College admins read own events'));
 assert.ok(migration.includes('college_id = public.current_college_id()'));
-for (const legacyPolicy of ['Admins with MFA can upload event posters','Admins with MFA can update event posters','Admins with MFA can delete event posters']) {
-  assert.ok(migration.includes('drop policy if exists "' + legacyPolicy + '" on storage.objects'), 'Legacy broad Storage policy must be removed: ' + legacyPolicy);
-}
-assert.ok(migration.includes("and (select auth.jwt() ->> 'aal') = 'aal2'"), 'Poster writes must require AAL2');
 assert.ok(migration.includes("(storage.foldername(name))[1] = public.current_college_id()::text"), 'College Admin poster writes must stay inside their assigned college folder');
 for (const legacyPolicy of ['Admins with MFA can upload event posters','Admins with MFA can update event posters','Admins with MFA can delete event posters']) {
   assert.ok(eventPosterHardening.includes('drop policy if exists "' + legacyPolicy + '" on storage.objects'), 'Forward migration must remove broad legacy policy: ' + legacyPolicy);
 }
-assert.ok(eventPosterHardening.includes("and (select auth.jwt() ->> 'aal') = 'aal2'"), 'Forward poster policy must require AAL2');
 assert.ok(eventPosterHardening.includes("(storage.foldername(name))[1] = public.current_college_id()::text"), 'Forward poster policy must enforce college folder isolation');
+assert.ok(eventPosterHardening.includes("and (select auth.jwt() ->> 'aal') = 'aal2'"), 'Forward event and poster writes must require AAL2');
 for (const legacyPolicy of ['Admins with MFA can read all events','Admins with MFA can insert events','Admins with MFA can update events','Admins with MFA can delete events']) {
   assert.ok(eventPosterHardening.includes('drop policy if exists "' + legacyPolicy + '" on public.events'), 'Forward migration must remove broad global event policy: ' + legacyPolicy);
 }
