@@ -594,23 +594,6 @@ p { margin: 0 0 1rem; }
 .poster-share-button:hover { transform:scale(1.08); background:rgba(15,23,42,.94); }
 .poster-share-button:focus-visible { outline:3px solid #fff; outline-offset:3px; }
 
-.poster-download-button {
-  position:absolute; z-index:6; top:12px; right:60px;
-  display:inline-flex; align-items:center; justify-content:center;
-  width:40px; height:40px; min-width:40px; padding:0;
-  color:#fff; background:rgba(15,23,42,.76);
-  border:1px solid rgba(255,255,255,.82); border-radius:50%;
-  box-shadow:0 4px 14px rgba(0,0,0,.24);
-  backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
-  cursor:pointer; transition:transform .18s ease, background .18s ease;
-}
-.poster-download-button:hover { transform:scale(1.08); background:rgba(15,23,42,.94); }
-.poster-download-button:focus-visible { outline:3px solid #fff; outline-offset:3px; }
-.poster-download-button:disabled { opacity:.6; cursor:wait; }
-.event-card .poster-download-button { top:9px; right:51px; width:36px; height:36px; min-width:36px; }
-.detail-poster-wrap > .poster-download-button { top:12px; right:60px; }
-#next-up .featured-poster-wrap > .poster-download-button { top:10px; right:60px; }
-body[data-page="event"] .detail-poster-wrap .poster-download-button { top:14px; right:66px; width:48px; height:48px; }
 
 
 
