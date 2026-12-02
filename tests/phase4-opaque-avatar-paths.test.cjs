@@ -13,7 +13,7 @@ const board = fs.readFileSync('connect/board/index.html','utf8');
 assert.match(migration,/^--[\s\S]*?begin;/);
 assert.match(migration,/commit;\s*$/i);
 assert.match(migration,/position\('\/' in name\) = 0/i,'new avatar objects must be stored at the bucket root');
-assert.equal((migration.match(/owner_id = \(select auth\.uid\(\)\)::text/gi)||[]).length,5,'insert, update USING/WITH CHECK, and delete must enforce owner_id');
+assert.equal((migration.match(/owner_id = \(select auth\.uid\(\)\)::text/gi)||[]).length,4,'insert, update USING/WITH CHECK, and delete must enforce owner_id');
 assert.match(migration,/create policy "Students upload own profile avatars"[\s\S]*?with check \([\s\S]*?owner_id = \(select auth\.uid\(\)\)::text[\s\S]*?position\('\/' in name\) = 0/i,'insert policy must bind owner and require a root-level object name');
 assert.match(migration,/create policy "Students update own profile avatars"[\s\S]*?using \([\s\S]*?owner_id = \(select auth\.uid\(\)\)::text[\s\S]*?with check \([\s\S]*?owner_id = \(select auth\.uid\(\)\)::text[\s\S]*?position\('\/' in name\) = 0/i,'update must preserve ownership and root-level opaque names');
 assert.match(migration,/create policy "Students delete own profile avatars"[\s\S]*?using \([\s\S]*?owner_id = \(select auth\.uid\(\)\)::text/i,'delete policy must be owner-scoped');
