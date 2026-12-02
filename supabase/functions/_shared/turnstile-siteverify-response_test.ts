@@ -34,3 +34,23 @@ Deno.test("treats wrong hostname and wrong action as rejected", async () => {
     );
   }
 });
+
+
+Deno.test("treats Siteverify response stream read failures as unavailable", async () => {
+  const response = new Response(
+    new ReadableStream({
+      start(controller) {
+        controller.error(new Error("private provider stream failure"));
+      },
+    }),
+    { status: 200 },
+  );
+  assertEquals(await classifyTurnstileResponse(response), { kind: "unavailable" });
+});
+
+Deno.test("treats an empty successful Siteverify response body as unavailable", async () => {
+  assertEquals(
+    await classifyTurnstileResponse(new Response(null, { status: 200 })),
+    { kind: "unavailable" },
+  );
+});
