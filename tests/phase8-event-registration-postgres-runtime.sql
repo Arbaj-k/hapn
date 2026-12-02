@@ -29,19 +29,26 @@ create table public.events(
 );
 insert into public.colleges(id,name) values
 ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','College A'),
-('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','College B');
+('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','College B'),
+('cccccccc-cccc-4ccc-8ccc-cccccccccccc','Inactive College',false);
 insert into auth.users(id,email) values
 ('11111111-1111-4111-8111-111111111111','one@a.edu'),
 ('22222222-2222-4222-8222-222222222222','two@a.edu'),
 ('33333333-3333-4333-8333-333333333333','three@a.edu'),
 ('44444444-4444-4444-8444-444444444444','four@b.edu'),
-('99999999-9999-4999-8999-999999999999','admin@a.edu');
+('99999999-9999-4999-8999-999999999999','admin@a.edu'),
+('55555555-5555-4555-8555-555555555555','inactive@a.edu'),
+('66666666-6666-4666-8666-666666666666','inactivecollege@c.edu'),
+('77777777-7777-4777-8777-777777777777','admin@b.edu');
 insert into public.profiles(user_id,email,full_name,department,role,is_active,college_id,college_email_verified) values
 ('11111111-1111-4111-8111-111111111111','one@a.edu','Student One','CS','student',true,'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',true),
 ('22222222-2222-4222-8222-222222222222','two@a.edu','Student Two','IT','student',true,'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',true),
 ('33333333-3333-4333-8333-333333333333','three@a.edu','Student Three','CS','student',true,'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false),
 ('44444444-4444-4444-8444-444444444444','four@b.edu','Student Four','ME','student',true,'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',true),
-('99999999-9999-4999-8999-999999999999','admin@a.edu','College Admin','Admin','college_admin',true,'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
+('99999999-9999-4999-8999-999999999999','admin@a.edu','College Admin','Admin','college_admin',true,'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false),
+('55555555-5555-4555-8555-555555555555','inactive@a.edu','Inactive Student','CS','student',false,'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',true),
+('66666666-6666-4666-8666-666666666666','inactivecollege@c.edu','Inactive College Student','CS','student',true,'cccccccc-cccc-4ccc-8ccc-cccccccccccc',true),
+('77777777-7777-4777-8777-777777777777','admin@b.edu','College B Admin','Admin','college_admin',true,'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',false);
 insert into public.events(id,title,"date","time",is_published,visibility_scope,college_id)
 values
 ('aaaaaaaa-0000-4000-8000-000000000001','Capacity One',date '2099-12-01',time '12:00',true,'college','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
@@ -50,7 +57,8 @@ values
 ('aaaaaaaa-0000-4000-8000-000000000004','Expired Deadline',date '2099-12-01',time '12:00',true,'college','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
 ('aaaaaaaa-0000-4000-8000-000000000005','Other College',date '2099-12-01',time '12:00',true,'college','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
 ('aaaaaaaa-0000-4000-8000-000000000006','Already Started',date '2000-01-01',time '12:00',true,'college','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
-('aaaaaaaa-0000-4000-8000-000000000007','Missing Start Date',null,null,true,'college','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+('aaaaaaaa-0000-4000-8000-000000000007','Missing Start Date',null,null,true,'college','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
+('aaaaaaaa-0000-4000-8000-000000000008','Cancellation After Start',date '2099-12-01',time '12:00',true,'college','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
 alter table public.events add column registration_mode text not null default 'external';
 alter table public.events add column registration_capacity integer;
 alter table public.events add column internal_registration_deadline timestamptz;
@@ -65,7 +73,8 @@ update public.events set registration_mode='internal' where id in (
 );
 \ir ../supabase/migrations/20261130290000_phase8_event_registration.sql
 insert into auth.sessions(id,user_id) values
-('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','99999999-9999-4999-8999-999999999999');
+('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','99999999-9999-4999-8999-999999999999'),
+('ffffffff-ffff-4fff-8fff-ffffffffffff','77777777-7777-4777-8777-777777777777');
 set role authenticated;
 do $$
 declare v record; v_count integer; v_failed boolean;
@@ -121,6 +130,32 @@ begin
   select count(*) into v_count from public.event_registrations;
   if v_count<>1 then raise exception 're-registration RLS exposed another student record'; end if;
 
+
+  -- Inactive students and students whose college is inactive are rejected.
+  perform set_config('request.jwt.claim.sub','55555555-5555-4555-8555-555555555555',true);
+  perform set_config('request.jwt.claims','{"sub":"55555555-5555-4555-8555-555555555555","aal":"aal1"}',true);
+  v_failed:=false;
+  begin perform * from public.register_for_event('aaaaaaaa-0000-4000-8000-000000000008');
+  exception when others then if sqlstate='42501' then v_failed:=true; else raise; end if; end;
+  if not v_failed then raise exception 'inactive student registration was accepted'; end if;
+
+  perform set_config('request.jwt.claim.sub','66666666-6666-4666-8666-666666666666',true);
+  perform set_config('request.jwt.claims','{"sub":"66666666-6666-4666-8666-666666666666","aal":"aal1"}',true);
+  v_failed:=false;
+  begin perform * from public.register_for_event('aaaaaaaa-0000-4000-8000-000000000008');
+  exception when others then if sqlstate='42501' then v_failed:=true; else raise; end if; end;
+  if not v_failed then raise exception 'student from inactive college was accepted'; end if;
+
+  -- Cancellation must be rejected once the event has started.
+  perform set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
+  perform set_config('request.jwt.claims','{"sub":"11111111-1111-4111-8111-111111111111","aal":"aal1"}',true);
+  perform * from public.register_for_event('aaaaaaaa-0000-4000-8000-000000000008');
+  update public.events set "date"=date '2000-01-01' where id='aaaaaaaa-0000-4000-8000-000000000008';
+  v_failed:=false;
+  begin perform public.cancel_event_registration('aaaaaaaa-0000-4000-8000-000000000008');
+  exception when others then if sqlstate='22023' then v_failed:=true; else raise; end if; end;
+  if not v_failed then raise exception 'cancellation after event start was accepted'; end if;
+
   perform set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333',true);
   perform set_config('request.jwt.claims','{"sub":"33333333-3333-4333-8333-333333333333","aal":"aal1"}',true);
   v_failed:=false;
@@ -162,6 +197,15 @@ begin
   perform set_config('request.jwt.claims','{"sub":"99999999-9999-4999-8999-999999999999","aal":"aal2","session_id":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"}',true);
   select count(*) into v_count from public.college_event_registration_roster('aaaaaaaa-0000-4000-8000-000000000001');
   if v_count<>2 then raise exception 'College Admin roster did not return the two historical registration records'; end if;
+
+  -- A College B Admin must not read a College A event roster.
+  perform set_config('request.jwt.claim.sub','77777777-7777-4777-8777-777777777777',true);
+  perform set_config('request.jwt.claims','{"sub":"77777777-7777-4777-8777-777777777777","aal":"aal2","session_id":"ffffffff-ffff-4fff-8fff-ffffffffffff"}',true);
+  v_failed:=false;
+  begin perform * from public.college_event_registration_roster('aaaaaaaa-0000-4000-8000-000000000001');
+  exception when others then if sqlstate='42501' then v_failed:=true; else raise; end if; end;
+  if not v_failed then raise exception 'cross-college College Admin read another college roster'; end if;
+
 end $$;
 reset role;
 do $$ begin
