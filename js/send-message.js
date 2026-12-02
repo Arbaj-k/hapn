@@ -3,23 +3,22 @@
 const $=id=>document.getElementById(id),form=$('inbox-form'),status=$('inbox-status'),button=$('send-button');
 const params=new URLSearchParams(location.search),sourceType=['event_report','campus_post_report'].includes(params.get('source'))?params.get('source'):'message',sourceId=params.get('id')||null,sourceLabel=params.get('label')||'',esc=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const TURNSTILE_SITEKEY='0x4AAAAAAGZcszvUjRbQM44Q'; // Existing Cloudflare Managed widget: Hapn Public Contact Form.
-let turnstileWidget=null,turnstileToken='',submissionInFlight=false,memorySubmissionFingerprint='',memorySubmissionKey='';
+let turnstileWidget=null,turnstileToken='',submissionInFlight=false,memorySubmissionKey='';
 function note(text,error){status.hidden=false;status.className='inbox-status'+(error?' error':'');status.textContent=text;}
-function submissionKeyFor(payload){
- const fingerprint=JSON.stringify(payload);
- if(fingerprint===memorySubmissionFingerprint&&memorySubmissionKey)return memorySubmissionKey;
+function submissionKeyFor(){
+ if(memorySubmissionKey)return memorySubmissionKey;
  try{
-  const saved=JSON.parse(sessionStorage.getItem('hapn_inbox_submission')||'null');
-  if(saved&&saved.fingerprint===fingerprint&&/^[0-9a-f-]{36}$/i.test(saved.key)){
-   memorySubmissionFingerprint=fingerprint;memorySubmissionKey=saved.key;return saved.key;
+  const saved=sessionStorage.getItem('hapn_inbox_submission');
+  if(saved&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(saved)){
+   memorySubmissionKey=saved;return saved;
   }
  }catch(_){}
- const key=crypto.randomUUID();memorySubmissionFingerprint=fingerprint;memorySubmissionKey=key;
- try{sessionStorage.setItem('hapn_inbox_submission',JSON.stringify({fingerprint,key}));}catch(_){}
+ const key=crypto.randomUUID();memorySubmissionKey=key;
+ try{sessionStorage.setItem('hapn_inbox_submission',key);}catch(_){}
  return key;
 }
 function clearSubmissionKey(){
- memorySubmissionFingerprint='';memorySubmissionKey='';
+ memorySubmissionKey='';
  try{sessionStorage.removeItem('hapn_inbox_submission');}catch(_){}
 }
 function resetChallenge(){turnstileToken='';button.disabled=true;if(turnstileWidget!==null&&window.turnstile)window.turnstile.reset(turnstileWidget);}
@@ -59,6 +58,8 @@ async function init(){
   const {data:p}=await sb.from('campus_member_private').select('whatsapp_phone').eq('user_id',user.id).maybeSingle();
   if(p?.whatsapp_phone)$('phone').value=p.whatsapp_phone;
  }
+ form.addEventListener('input',()=>{if(!submissionInFlight)clearSubmissionKey();});
+ form.addEventListener('change',()=>{if(!submissionInFlight)clearSubmissionKey();});
  form.addEventListener('submit',async e=>{
   e.preventDefault();
   if(submissionInFlight)return;
@@ -70,7 +71,7 @@ async function init(){
     p_email:$('email').value.trim(),p_phone:$('phone').value.trim()||null,p_message:$('message').value.trim(),
     p_source_type:sourceType,p_source_id:sourceId,p_source_label:sourceLabel||null
    };
-   requestPayload.p_idempotency_key=submissionKeyFor(requestPayload);
+   requestPayload.p_idempotency_key=submissionKeyFor();
    requestPayload.turnstile_token=turnstileToken;
    const {data,error}=await sb.functions.invoke('submit-hapn-inbox',{body:requestPayload});
    if(error)throw error;
