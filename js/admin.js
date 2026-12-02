@@ -202,6 +202,41 @@
     };
   }
 
+  // Phase 8 registration columns are not present in every production schema yet.
+  // Keep ordinary external-link event publishing working until that migration is activated.
+  function isMissingRegistrationColumn(error) {
+    const message = String(error && error.message || '');
+    return !!error && ['42703', 'PGRST204', 'PGRST200'].includes(error.code) &&
+      /registration_mode|registration_capacity|internal_registration_deadline/i.test(message);
+  }
+
+  function withoutPhase8RegistrationFields(payload) {
+    const legacyPayload = Object.assign({}, payload);
+    delete legacyPayload.registration_mode;
+    delete legacyPayload.registration_capacity;
+    delete legacyPayload.internal_registration_deadline;
+    return legacyPayload;
+  }
+
+  async function persistEvent(payload, isEdit, eventId, registrationMode) {
+    let result = isEdit
+      ? await sb.from('events').update(payload).eq('id', eventId).select('id')
+      : await sb.from('events').insert(payload).select('id').single();
+
+    if (!result.error || !isMissingRegistrationColumn(result.error)) return result;
+    if (registrationMode === 'internal') {
+      throw new Error('Hapn registration is not enabled on this database yet. Choose External link to publish this event; internal registration will be available after the registration database update.');
+    }
+
+    // Retry only the legacy/external registration mode. Never silently discard
+    // a requested internal-registration configuration.
+    const legacyPayload = withoutPhase8RegistrationFields(payload);
+    result = isEdit
+      ? await sb.from('events').update(legacyPayload).eq('id', eventId).select('id')
+      : await sb.from('events').insert(legacyPayload).select('id').single();
+    return result;
+  }
+
   function validate(values, file) {
     if (values.registration_link && !CE.httpsUrl(values.registration_link)) return 'Enter a valid registration link starting with https://, or leave it blank.';
     if (values.end_date && values.date && values.end_date < values.date) return 'The end date cannot be before the start date.';
@@ -287,13 +322,13 @@
       }
 
       if (editing) {
-        const { data, error } = await sb.from('events').update(payload).eq('id', editing.id).select('id');
+        const { data, error } = await persistEvent(payload, true, editing.id, values.registration_mode);
         if (error) throw error;
         if (!data || !data.length) throw new Error('The event was not updated. You may not have permission.');
         if (uploaded) await removePoster(editing.poster_url);   // replace old poster
         CE.toast('Event updated successfully!');
       } else {
-        const { data: insertedEvent, error } = await sb.from('events').insert(payload).select('id').single();
+        const { data: insertedEvent, error } = await persistEvent(payload, false, null, values.registration_mode);
         if (error) throw error;
         CE.toast('Event published successfully!');
 
