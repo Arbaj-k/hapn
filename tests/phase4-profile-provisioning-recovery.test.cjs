@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const read = file => fs.readFileSync(path.join(__dirname,'..',file),'utf8');
 
-const migration = read('supabase/migrations/20261130190000_phase4_college_verification_student_profiles.sql');
+const migration = read('supabase/migrations/20261130213827_phase4_college_verification_student_profiles.sql');
 const connect = read('connect/index.html');
 
 // Explicitly guard the production schema mismatch that triggered this recovery.
