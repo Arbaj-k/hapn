@@ -1,0 +1,34 @@
+name: Phase 25 migration activation preflight
+
+on:
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "supabase/migrations/20261130000200_phase3_admin_mfa_enforcement.sql"
+      - "supabase/migrations/20261130000300_phase3_inactive_admin_mfa_guard.sql"
+      - "supabase/migrations/20261130000400_phase3_admin_session_revocation.sql"
+      - "supabase/migrations/20261130000500_phase3_edge_live_session_guard.sql"
+      - "supabase/migrations/20261130190000_phase4_college_verification_student_profiles.sql"
+      - "supabase/migrations/20261130200000_phase4_finalize_student_verification.sql"
+      - "supabase/migrations/20261130210000_phase4_verification_request_cancellation_status.sql"
+      - "supabase/migrations/20261130220000_phase4_atomic_email_verification_rate_limit.sql"
+      - "supabase/migrations/20261201180000_phase4_public_student_profile_ids.sql"
+      - "supabase/migrations/20261201190000_phase19_profile_avatar_storage.sql"
+      - "docs/PHASE24_PRODUCTION_ACTIVATION_PACKAGE.md"
+      - "tests/phase25-migration-activation-preflight.test.cjs"
+      - ".github/workflows/phase25-migration-activation-preflight.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  migration-activation-preflight:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check Phase 3 → Phase 4 → Phase 19 order and safety contracts
+        run: node tests/phase25-migration-activation-preflight.test.cjs
