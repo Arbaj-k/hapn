@@ -24,7 +24,6 @@ assert.match(edge, /Access-Control-Allow-Headers.*authorization, apikey, content
 assert.match(edge, /Deno\.env\.get\(["']TURNSTILE_SECRET_KEY["']/);
 assert.match(edge, /challenges\.cloudflare\.com\/turnstile\/v0\/siteverify/);
 assert.ok(edge.includes("readInboxJsonBody(req.body, 16000)"), "Edge Function must enforce the 16KB request limit");
-  'The extracted request-body helper must enforce the 16KB limit');
 assert.match(requestBody, /getReader\(\)/,
   'Request body size must be enforced from the stream, even when Content-Length is absent');
 assert.doesNotMatch(edge, /Number\(req\.headers\.get\(["']content-length["']\)/,
