@@ -65,3 +65,7 @@ assert.ok(idempotencyMigration.includes("from public, anon, authenticated"));
 assert.ok(client.includes("sessionStorage.setItem('hapn_inbox_submission',key)"), "Only the opaque idempotency key should persist across reloads");
 assert.ok(client.includes("form.addEventListener('input'"), "Editing the form must invalidate a previous submission key");
 assert.ok(client.includes("p_idempotency_key=submissionKeyFor()"), "Each request must carry a stable key");
+
+assert.match(client, /function hasSubmissionKey\(\)[\s\S]*sessionStorage\.getItem\('hapn_inbox_submission'\)/, 'Reloaded retry keys must be detected before form edits');
+assert.match(client, /form\.addEventListener\('input',[\s\S]*hasSubmissionKey\(\)/, 'Editing after reload must invalidate a stale retry key');
+assert.match(client, /form\.addEventListener\('change',[\s\S]*hasSubmissionKey\(\)/, 'Changing a select after reload must invalidate a stale retry key');

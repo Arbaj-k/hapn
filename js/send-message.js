@@ -21,6 +21,10 @@ function clearSubmissionKey(){
  memorySubmissionKey='';
  try{sessionStorage.removeItem('hapn_inbox_submission');}catch(_){}
 }
+function hasSubmissionKey(){
+ if(memorySubmissionKey)return true;
+ try{return !!sessionStorage.getItem('hapn_inbox_submission');}catch(_){return false;}
+}
 function resetChallenge(){turnstileToken='';button.disabled=true;if(turnstileWidget!==null&&window.turnstile)window.turnstile.reset(turnstileWidget);}
 function mountTurnstile(){
  if(!TURNSTILE_SITEKEY){note('Security verification is not configured yet. Please try again later.',true);button.disabled=true;return;}
@@ -58,8 +62,8 @@ async function init(){
   const {data:p}=await sb.from('campus_member_private').select('whatsapp_phone').eq('user_id',user.id).maybeSingle();
   if(p?.whatsapp_phone)$('phone').value=p.whatsapp_phone;
  }
- form.addEventListener('input',()=>{if(submissionAttempted&&!submissionInFlight){clearSubmissionKey();submissionAttempted=false;}});
- form.addEventListener('change',()=>{if(submissionAttempted&&!submissionInFlight){clearSubmissionKey();submissionAttempted=false;}});
+ form.addEventListener('input',()=>{if(hasSubmissionKey()&&!submissionInFlight){clearSubmissionKey();submissionAttempted=false;}});
+ form.addEventListener('change',()=>{if(hasSubmissionKey()&&!submissionInFlight){clearSubmissionKey();submissionAttempted=false;}});
  form.addEventListener('submit',async e=>{
   e.preventDefault();
   if(submissionInFlight)return;
