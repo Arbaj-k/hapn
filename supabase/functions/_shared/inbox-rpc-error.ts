@@ -1,4 +1,4 @@
-export type InboxRpcFailure = { status: 400 | 429 | 500; message: string };
+export type InboxRpcFailure = { status: 400 | 409 | 429 | 500; message: string };
 
 const SAFE_VALIDATION_PATTERNS = [
   /^Enter your first name\.$/,
@@ -26,6 +26,9 @@ function getErrorMessage(error: unknown): string {
 /** Convert database errors into a small, safe public response contract. */
 export function classifyInboxRpcFailure(error: unknown): InboxRpcFailure {
   const message = getErrorMessage(error);
+  if (message === "This submission key was already used for different details.") {
+    return { status: 409, message };
+  }
   if (/^Too many messages from (this email|this account)\. Please try again later\.$/.test(message)) {
     return { status: 429, message };
   }
