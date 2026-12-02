@@ -57,7 +57,8 @@ insert into public.colleges(id,name) values
  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','Reporter College'),
  ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','Post Owner College');
 insert into public.campus_members(user_id,college_id,full_name,email) values
- ('11111111-1111-4111-8111-111111111111','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','A Reporter','reporter@example.com');
+ ('11111111-1111-4111-8111-111111111111','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','Legacy Reporter','legacy@example.com'),
+ ('33333333-3333-4333-8333-333333333333','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','New Reporter','reporter@example.com');
 insert into public.campus_posts(id,college_id,user_id,body,visibility) values
  ('dddddddd-dddd-4ddd-8ddd-dddddddddddd','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
   '22222222-2222-4222-8222-222222222222','A public post owned by College B','all'),
@@ -100,13 +101,13 @@ begin
 end $$;
 
 set role authenticated;
-select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
+select set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333',false);
 select set_config('request.test_college_id','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
 
 -- A College A member may report a globally visible College B post; evidence
 -- must be routed to College B, not to the reporter's college.
 insert into public.campus_post_reports(reporter_id,college_id,post_id,reason)
-values ('11111111-1111-4111-8111-111111111111',
+values ('33333333-3333-4333-8333-333333333333',
  'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
  'dddddddd-dddd-4ddd-8ddd-dddddddddddd','New cross-college report');
 
@@ -115,7 +116,7 @@ do $$
 begin
   begin
     insert into public.campus_post_reports(reporter_id,college_id,post_id,reason)
-    values ('11111111-1111-4111-8111-111111111111',
+    values ('33333333-3333-4333-8333-333333333333',
       'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
       'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','Should be blocked');
     raise exception 'Cross-college private post report unexpectedly succeeded';
