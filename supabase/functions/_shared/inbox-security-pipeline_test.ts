@@ -88,3 +88,17 @@ Deno.test("auth resolver exception propagates without attempting privileged RPC"
   assertEquals(caught, true);
   assertEquals(calls, ["turnstile", "auth"]);
 });
+
+
+Deno.test("unexpected Turnstile verifier results fail closed before auth and privileged RPC", async () => {
+  for (const unexpected of [undefined, null, "maybe", { success: true }]) {
+    const calls: string[] = [];
+    const result = await runInboxSecurityPipeline(
+      async () => unexpected as "valid" | "rejected" | "unavailable",
+      async () => { calls.push("auth"); return { ok: true, userId: null }; },
+      async () => { calls.push("rpc"); return { data: "id", error: null }; },
+    );
+    assertEquals(result, { kind: "turnstile-rejected" });
+    assertEquals(calls, []);
+  }
+});
