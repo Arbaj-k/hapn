@@ -101,7 +101,7 @@ Deno.serve(async (req: Request) => {
             }),
           },
         });
-        return await adminClient.rpc("submit_hapn_inbox", {
+        return await adminClient.rpc("submit_hapn_inbox_idempotent", {
           p_user_id: userId,
           ...payload,
         });
