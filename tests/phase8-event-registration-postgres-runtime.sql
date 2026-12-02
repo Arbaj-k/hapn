@@ -100,6 +100,15 @@ begin
   exception when others then if sqlstate='23505' then v_failed:=true; else raise; end if; end;
   if not v_failed then raise exception 'second duplicate registration was accepted'; end if;
 
+  -- A cancelled student may re-register after the active seat is freed.
+  perform public.cancel_event_registration('aaaaaaaa-0000-4000-8000-000000000001');
+  perform set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
+  perform set_config('request.jwt.claims','{"sub":"11111111-1111-4111-8111-111111111111","aal":"aal1"}',true);
+  select * into v from public.register_for_event('aaaaaaaa-0000-4000-8000-000000000001');
+  if v.registration_status<>'registered' then raise exception 'cancelled student could not re-register'; end if;
+  select count(*) into v_count from public.event_registrations;
+  if v_count<>1 then raise exception 're-registration RLS exposed another student record'; end if;
+
   perform set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333',true);
   perform set_config('request.jwt.claims','{"sub":"33333333-3333-4333-8333-333333333333","aal":"aal1"}',true);
   v_failed:=false;
