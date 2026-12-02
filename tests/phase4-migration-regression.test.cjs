@@ -4,9 +4,9 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 
 const files = {
-  core: 'supabase/migrations/20261130190000_phase4_college_verification_student_profiles.sql',
-  finalize: 'supabase/migrations/20261130200000_phase4_finalize_student_verification.sql',
-  cancel: 'supabase/migrations/20261130210000_phase4_verification_request_cancellation_status.sql',
+  core: 'supabase/migrations/20261130213827_phase4_college_verification_student_profiles.sql',
+  finalize: 'supabase/migrations/20261130213828_phase4_finalize_student_verification.sql',
+  cancel: 'supabase/migrations/20261130213829_phase4_verification_request_cancellation_status.sql',
   atomic: 'supabase/migrations/20261130220000_phase4_atomic_email_verification_rate_limit.sql',
   publicIds: 'supabase/migrations/20261201180000_phase4_public_student_profile_ids.sql'
 };
