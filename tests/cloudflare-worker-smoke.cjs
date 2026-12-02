@@ -108,6 +108,21 @@ async function main() {
   assert.match(previewHtml, /og:image" content="https:\/\/hapn\.info\/uploads\/fest-poster\.jpg"/);
   assert.match(previewHtml, /twitter:card" content="summary_large_image"/);
   assert.match(previewHtml, /canonical" href="https:\/\/hapn\.info\/event\/\?id=/);
+
+  const cleanPath = "/event/hapn-campus-fest-11111111-1111-4111-8111-111111111111/";
+  const cleanPreview = await loadWorker("text/html", { events: [event] });
+  const cleanResponse = await cleanPreview.worker.fetch(new Request(
+    "https://hapn.info" + cleanPath,
+    { headers: { "user-agent": "WhatsApp/2.24.1" } }
+  ));
+  const cleanHtml = await cleanResponse.text();
+  assert.equal(cleanResponse.status, 200, "clean event URLs must receive server-side social metadata");
+  assert.match(cleanHtml, /og:image" content="https:\/\/hapn\.info\/uploads\/fest-poster\.jpg"/);
+  assert.match(cleanHtml, /og:title" content="Hapn Campus Fest"/);
+  assert.match(cleanHtml, /canonical" href="https:\/\/hapn\.info\/event\/hapn-campus-fest-11111111-1111-4111-8111-111111111111\//);
+  const cleanApiCall = cleanPreview.calls.find(call => call.target.startsWith("https://xeablvxtlxdwuiiawsgq.supabase.co/"));
+  assert.ok(cleanApiCall, "clean event URLs must fetch the event poster metadata");
+  assert.equal(new URL(cleanApiCall.target).searchParams.get("id"), "eq." + event.id);
   assert.equal(previewResponse.headers.get("permissions-policy"), "camera=(self), microphone=(), geolocation=()");
   assert.equal(previewResponse.headers.get("cache-control"), "private, max-age=300", "crawler HTML must not enter a shared cache");
   assert.equal(previewResponse.headers.get("vary"), "User-Agent", "crawler and human responses must be cache-separated");
