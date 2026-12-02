@@ -320,9 +320,9 @@ Deno.test("decodes valid UTF-8 code points split across request stream chunks", 
 
   const stream = new ReadableStream<Uint8Array>({
     start(controller) {
-      controller.enqueue(encoded.slice(0, splitAt + 1));
-      controller.enqueue(encoded.slice(splitAt + 1, splitAt + 2));
-      controller.enqueue(encoded.slice(splitAt + 2));
+      controller.enqueue(encoded.slice(0, splitAt));
+      controller.enqueue(encoded.slice(splitAt, splitAt + 1));
+      controller.enqueue(encoded.slice(splitAt + 1));
       controller.close();
     },
   });
