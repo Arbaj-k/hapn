@@ -145,6 +145,8 @@ jobs:
           PGPASSWORD: postgres
         run: |
           psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f tests/admin-mfa-postgres-runtime.sql
+          createdb -h 127.0.0.1 -U postgres hapn_event_admin_tenant_runtime
+          psql -h 127.0.0.1 -U postgres -d hapn_event_admin_tenant_runtime -v ON_ERROR_STOP=1 -f tests/event-admin-tenant-storage-postgres-runtime.sql
           psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f tests/chat-moderation-postgres-runtime.sql
           psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f tests/phase5-chat-retention-postgres-runtime.sql
           createdb -h 127.0.0.1 -U postgres hapn_inbox_runtime

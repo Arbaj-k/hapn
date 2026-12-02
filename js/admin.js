@@ -202,6 +202,43 @@
     };
   }
 
+  // Phase 8 registration columns are not present in every production schema yet.
+  // Keep ordinary external-link event publishing working until that migration is activated.
+  function isMissingRegistrationColumn(error) {
+    if (!error || !['42703', 'PGRST204'].includes(error.code)) return false;
+    const message = [error.message, error.details, error.hint]
+      .filter(Boolean).join(' ');
+    return /Could not find the ['"]?(registration_mode|registration_capacity|internal_registration_deadline)['"]? column/i.test(message) ||
+      /column ['"]?(registration_mode|registration_capacity|internal_registration_deadline)['"]? .*does not exist/i.test(message);
+  }
+
+  function withoutPhase8RegistrationFields(payload) {
+    const legacyPayload = Object.assign({}, payload);
+    delete legacyPayload.registration_mode;
+    delete legacyPayload.registration_capacity;
+    delete legacyPayload.internal_registration_deadline;
+    return legacyPayload;
+  }
+
+  async function persistEvent(payload, isEdit, eventId, registrationMode) {
+    let result = isEdit
+      ? await sb.from('events').update(payload).eq('id', eventId).select('id')
+      : await sb.from('events').insert(payload).select('id').single();
+
+    if (!result.error || !isMissingRegistrationColumn(result.error)) return result;
+    if (registrationMode === 'internal') {
+      throw new Error('Hapn registration is not enabled on this database yet. Choose External link to publish this event; internal registration will be available after the registration database update.');
+    }
+
+    // Retry only the legacy/external registration mode. Never silently discard
+    // a requested internal-registration configuration.
+    const legacyPayload = withoutPhase8RegistrationFields(payload);
+    result = isEdit
+      ? await sb.from('events').update(legacyPayload).eq('id', eventId).select('id')
+      : await sb.from('events').insert(legacyPayload).select('id').single();
+    return result;
+  }
+
   function validate(values, file) {
     if (values.registration_link && !CE.httpsUrl(values.registration_link)) return 'Enter a valid registration link starting with https://, or leave it blank.';
     if (values.end_date && values.date && values.end_date < values.date) return 'The end date cannot be before the start date.';
@@ -279,21 +316,31 @@
 
     try {
       const payload = Object.assign({}, values);
-      if (!editing) payload.college_id = CE.currentProfile.college_id;
-      if (editing && editing.college_id !== CE.currentProfile.college_id) throw new Error('You can only edit events assigned to your college.');
+      const currentProfile = CE.currentProfile;
+      if (!currentProfile || !['super_admin', 'college_admin'].includes(currentProfile.role)) {
+        throw new Error('Your active Hapn admin profile could not be verified. Please sign in again.');
+      }
+      const isSuperAdmin = currentProfile.role === 'super_admin';
+      if (!isSuperAdmin && !currentProfile.college_id) {
+        throw new Error('Your College Admin account must be assigned to an active college before uploading events.');
+      }
+      if (!editing) payload.college_id = currentProfile.college_id;
+      if (editing && !isSuperAdmin && editing.college_id !== currentProfile.college_id) {
+        throw new Error('You can only edit events assigned to your college.');
+      }
       if (file) {
         uploaded = await uploadPoster(file);
         payload.poster_url = uploaded.url;
       }
 
       if (editing) {
-        const { data, error } = await sb.from('events').update(payload).eq('id', editing.id).select('id');
+        const { data, error } = await persistEvent(payload, true, editing.id, values.registration_mode);
         if (error) throw error;
         if (!data || !data.length) throw new Error('The event was not updated. You may not have permission.');
         if (uploaded) await removePoster(editing.poster_url);   // replace old poster
         CE.toast('Event updated successfully!');
       } else {
-        const { data: insertedEvent, error } = await sb.from('events').insert(payload).select('id').single();
+        const { data: insertedEvent, error } = await persistEvent(payload, false, null, values.registration_mode);
         if (error) throw error;
         CE.toast('Event published successfully!');
 

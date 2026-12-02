@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const read = (p) => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
 const migration = read('supabase/migrations/20261112_multi_college_platform.sql');
+const eventPosterHardening = read('supabase/migrations/20261202123000_harden_event_poster_college_scope.sql');
 const disableArchiveMigration = read('supabase/migrations/20261115000600_disable_event_archive.sql');
 const home = read('index.html');
 const publicEvents = read('events.html');
@@ -28,6 +29,18 @@ assert.ok(migration.includes('Public read published events" on public.events for
 assert.ok(!migration.includes('Public read published events" on public.events for select to anon, authenticated'));
 assert.ok(migration.includes('College admins read own events'));
 assert.ok(migration.includes('college_id = public.current_college_id()'));
+assert.ok(migration.includes("(storage.foldername(name))[1] = public.current_college_id()::text"), 'College Admin poster writes must stay inside their assigned college folder');
+for (const legacyPolicy of ['Admins with MFA can upload event posters','Admins with MFA can update event posters','Admins with MFA can delete event posters']) {
+  assert.ok(eventPosterHardening.includes('drop policy if exists "' + legacyPolicy + '" on storage.objects'), 'Forward migration must remove broad legacy policy: ' + legacyPolicy);
+}
+assert.ok(eventPosterHardening.includes("(storage.foldername(name))[1] = public.current_college_id()::text"), 'Forward poster policy must enforce college folder isolation');
+assert.ok(eventPosterHardening.includes("and (select auth.jwt() ->> 'aal') = 'aal2'"), 'Forward event and poster writes must require AAL2');
+for (const legacyPolicy of ['Admins with MFA can read all events','Admins with MFA can insert events','Admins with MFA can update events','Admins with MFA can delete events']) {
+  assert.ok(eventPosterHardening.includes('drop policy if exists "' + legacyPolicy + '" on public.events'), 'Forward migration must remove broad global event policy: ' + legacyPolicy);
+}
+assert.ok(eventPosterHardening.includes('create policy "College admins insert own events"'), 'College Admin event insert must remain available');
+assert.ok(eventPosterHardening.includes('college_id = public.current_college_id()'), 'College Admin event writes must be restricted to their college');
+assert.ok(eventPosterHardening.includes("and (select auth.jwt() ->> 'aal') = 'aal2'"), 'Event and poster writes must require AAL2');
 assert.ok(!/grant\s+select\s+on\s+public\.event_archive\s+to\s+anon/i.test(migration), 'Archive must not be readable by anon');
 assert.ok(!/create\s+policy\s+\"Public can read archived event summaries\"/i.test(migration), 'Archive must not have a public read policy');
 assert.ok(migration.includes('create policy "Super admins manage archive"'), 'Archive must be Super Admin-only');
@@ -40,7 +53,10 @@ assert.ok(migration.includes("'720be4a2-d704-4021-8fdd-80d23272a3da', 'mdarbaj62
 assert.ok(migration.includes('from public.admins a'), 'Existing Admin accounts must be preserved');
 assert.ok(!/super-admin-login|super-admin\.html/i.test(home + publicEvents));
 assert.ok(adminAuth.includes("profile.role !== 'college_admin'"));
-assert.ok(adminEvents.includes('payload.college_id = CE.currentProfile.college_id'));
+assert.ok(adminEvents.includes('payload.college_id = currentProfile.college_id'));
+assert.ok(adminEvents.includes("currentProfile.role === 'super_admin'"), 'Super Admin must be allowed to edit events across colleges');
+assert.ok(adminEvents.includes("!isSuperAdmin && editing.college_id !== currentProfile.college_id"), 'College Admin event edits must remain limited to the assigned college');
+assert.ok(adminEvents.includes("!isSuperAdmin && !currentProfile.college_id"), 'College Admin uploads must require an assigned college');
 assert.ok(supabaseClient.includes('window.sbPublic'));
 assert.ok(publicEventsJs.includes('const publicDb = window.sbPublic || window.sb'));
 assert.ok(superPage.includes('name="robots" content="noindex,nofollow"'));

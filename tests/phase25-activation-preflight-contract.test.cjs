@@ -8,9 +8,9 @@ const migrationPaths = [
   'supabase/migrations/20261130000300_phase3_inactive_admin_mfa_guard.sql',
   'supabase/migrations/20261130000400_phase3_admin_session_revocation.sql',
   'supabase/migrations/20261130000500_phase3_edge_live_session_guard.sql',
-  'supabase/migrations/20261130190000_phase4_college_verification_student_profiles.sql',
-  'supabase/migrations/20261130200000_phase4_finalize_student_verification.sql',
-  'supabase/migrations/20261130210000_phase4_verification_request_cancellation_status.sql',
+  'supabase/migrations/20261130213827_phase4_college_verification_student_profiles.sql',
+  'supabase/migrations/20261130213828_phase4_finalize_student_verification.sql',
+  'supabase/migrations/20261130213829_phase4_verification_request_cancellation_status.sql',
   'supabase/migrations/20261130220000_phase4_atomic_email_verification_rate_limit.sql',
   'supabase/migrations/20261201180000_phase4_public_student_profile_ids.sql',
   'supabase/migrations/20261201190000_phase19_profile_avatar_storage.sql'
@@ -23,7 +23,7 @@ assert.ok(migrationPaths.every((p, i) => sql[i].length > 100), 'Every activation
 // Keep the dependency chain explicit: Phase 3 -> Phase 4 -> public IDs -> avatar storage.
 assert.deepEqual(migrationPaths.map(p => p.match(/\/(\d{14})_/)[1]), [
   '20261130000200','20261130000300','20261130000400','20261130000500',
-  '20261130190000','20261130200000','20261130210000','20261130220000',
+  '20261130213827','20261130213828','20261130213829','20261130220000',
   '20261201180000','20261201190000'
 ]);
 
@@ -50,12 +50,12 @@ assert.match(sql[9], /profile-avatars/i);
 
 // The operator-facing preflight is intentionally SELECT-only and must never mutate production.
 const preflight = read('supabase/preflight/phase2-4-production-readiness.sql');
-const uncommented = preflight.replace(/--[^\\n]*/g, '');
+const uncommented = preflight.replace(/--[^\n]*/g, '');
 const normalizedPreflight = uncommented.trim();
-assert.match(normalizedPreflight, /^select\\b/i, 'Production preflight must start with a SELECT');
-assert.ok((normalizedPreflight.match(/\\bselect\\b/gi) || []).length >= 10,
+assert.match(normalizedPreflight, /^select\b/i, 'Production preflight must start with a SELECT');
+assert.ok((normalizedPreflight.match(/\bselect\b/gi) || []).length >= 10,
   'Expected the production inventory queries to remain in the preflight');
-assert.doesNotMatch(normalizedPreflight, /\\b(insert|update|delete|alter|drop|truncate|grant|revoke|create|do)\\b/i,
+assert.doesNotMatch(normalizedPreflight, /\b(insert|update|delete|alter|drop|truncate|grant|revoke|create|do)\b/i,
   'Production preflight must not contain mutation/DDL statements');
 assert.match(preflight, /hosted_migration_history/i);
 assert.match(preflight, /auth\.mfa_factors/i);
