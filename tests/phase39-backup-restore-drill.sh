@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 export PGHOST="${PGHOST:-localhost}" PGPORT="${PGPORT:-5432}" PGUSER="${PGUSER:-postgres}" PGPASSWORD="${PGPASSWORD:-postgres}"
-trap 'rm -f /tmp/hapn-phase39.dump /tmp/hapn-phase39.toc' EXIT
+trap 'sudo rm -f /tmp/hapn-phase39.dump /tmp/hapn-phase39.toc' EXIT
 command -v docker >/dev/null
 command -v psql >/dev/null
 for attempt in $(seq 1 30); do
