@@ -1,5 +1,8 @@
 name: Phase 39 Disposable Backup Restore and Rollback Drill
 
+permissions:
+  contents: read
+
 on:
   push:
     branches: [main]
