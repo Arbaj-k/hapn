@@ -94,6 +94,12 @@ Deno.serve(async (req: Request) => {
       async (userId) => {
         const adminClient = createClient(inboxConfig.SUPABASE_URL, inboxConfig.SUPABASE_SERVICE_ROLE_KEY, {
           auth: { persistSession: false, autoRefreshToken: false },
+          global: {
+            fetch: (input, init) => fetch(input, {
+              ...init,
+              signal: init?.signal ?? AbortSignal.timeout(10000),
+            }),
+          },
         });
         return await adminClient.rpc("submit_hapn_inbox", {
           p_user_id: userId,
@@ -110,6 +116,10 @@ Deno.serve(async (req: Request) => {
     }
     if (pipeline.kind === "auth-rejected") {
       return json({ error: "Your session could not be verified. Please sign in again." }, 401);
+    }
+    if (pipeline.kind === "rpc-unavailable") {
+      console.error("[submit-hapn-inbox] Privileged submission service unavailable.");
+      return json({ error: "The request could not be completed right now. Please try again." }, 503);
     }
     const { data, error } = pipeline;
 
