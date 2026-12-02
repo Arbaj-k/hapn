@@ -20,7 +20,7 @@ begin
  if not exists(select 1 from public.profiles where user_id='30000000-0000-4000-8000-000000000001' and role='student' and college_email_verified=false) then raise exception 'generic Auth backfill missing'; end if;
  if exists(select 1 from public.profiles where user_id='30000000-0000-4000-8000-000000000002') then raise exception 'pending invited identity was provisioned'; end if;
  if (select count(*) from public.campus_members) <> 10 then raise exception 'legacy memberships changed during migration'; end if;
- if (select count(*) from public.admin_audit_log where action='insert' and entity_type='profile') <> 11 then raise exception 'expected 11 profile backfill audit events'; end if;
+ if (select count(*) from public.admin_audit_log where action='profiles.insert' and target_table='profiles') <> 11 then raise exception 'expected 11 profile backfill audit events'; end if;
  if not exists(select 1 from pg_trigger where tgname='on_auth_user_created_campus_member' and not tgisinternal) then raise exception 'replacement Auth trigger missing'; end if;
 end $$;
 SQL
@@ -38,7 +38,7 @@ and not exists(select 1 from public.admin_invitations i where lower(i.email)=low
 on conflict(user_id) do nothing;
 do $$ begin
  if (select count(*) from public.profiles) <> 15 then raise exception 'backfill rerun changed profile count'; end if;
- if (select count(*) from public.admin_audit_log where action='insert' and entity_type='profile') <> 11 then raise exception 'backfill rerun emitted duplicate audit events'; end if;
+ if (select count(*) from public.admin_audit_log where action='profiles.insert' and target_table='profiles') <> 11 then raise exception 'backfill rerun emitted duplicate audit events'; end if;
 end $$;
 SQL
 # Test new personal-email signup: student profile is provisioned, but no college membership.
@@ -47,13 +47,11 @@ code="$(tail -n1 <<<"$signup")"; body="$(sed '$d' <<<"$signup")"
 [[ "$code" == "200" || "$code" == "201" ]] || { echo "personal-email signup failed: HTTP $code $body" >&2; exit 1; }
 uid="$(jq -r '.user.id // .id // empty' <<<"$body")"
 [[ -n "$uid" ]] || { echo "signup did not return Auth user id" >&2; exit 1; }
-psql "$DB_URL" -X -v ON_ERROR_STOP=1 -v uid="$uid" <<'SQL'
-select set_config('phase38.uid', :'uid', false);
-do $$
-declare v_uid uuid := current_setting('phase38.uid')::uuid;
-begin
- if not exists(select 1 from public.profiles where user_id=v_uid and role='student' and college_email_verified=false) then raise exception 'new personal-email signup did not provision unverified student profile'; end if;
- if exists(select 1 from public.campus_members where user_id=v_uid) then raise exception 'new unverified student was prematurely added to Campus Board'; end if;
-end $$;
-SQL
+# Keep the assertion outside a dollar-quoted DO block: psql variable interpolation
+# and dollar-quote parsing differ across the bundled client versions.
+signup_check="$(psql "$DB_URL" -X -v ON_ERROR_STOP=1 -Atc "select case
+ when exists(select 1 from public.profiles where user_id='$uid'::uuid and role='student' and college_email_verified=false)
+  and not exists(select 1 from public.campus_members where user_id='$uid'::uuid)
+ then 'pass' else 'fail' end")"
+[[ "$signup_check" == "pass" ]] || { echo "new personal-email signup was not provisioned as an unverified student outside Campus Board" >&2; exit 1; }
 echo "Phase 38 PASS: production-like legacy trigger replaced; 4 admin profiles preserved; 10 verified Campus Member rows backfilled; generic Auth backfill and pending-invite exclusion verified; 11 audit events; idempotent backfill rerun; new personal-email signup remains unverified and outside Campus Board."
