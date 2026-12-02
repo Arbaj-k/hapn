@@ -94,6 +94,9 @@ declare
   v_before integer;
   v_after integer;
   v_mapping_count integer;
+  v_id uuid;
+  v_rollback_key uuid := '423e4567-e89b-12d3-a456-426614174000';
+  v_cleanup_key uuid := '523e4567-e89b-12d3-a456-426614174000';
   v_fn text := 'public.submit_hapn_inbox_idempotent(uuid,uuid,uuid,text,text,text,text,text,text,uuid,text)';
 begin
   if not (select relrowsecurity from pg_catalog.pg_class where oid = 'public.hapn_inbox_idempotency'::regclass) then
@@ -135,6 +138,37 @@ begin
    where idempotency_key = '323e4567-e89b-12d3-a456-426614174000';
   if v_after <> v_before or v_mapping_count <> 0 then
     raise exception 'Rate-limited attempt must not persist an inbox row or idempotency mapping';
+  end if;
+
+  -- An outer transaction rollback must undo both the inbox row and its key mapping.
+  begin
+    begin
+      perform public.submit_hapn_inbox_idempotent(
+        v_rollback_key, null, null, 'Rollback', 'Student', 'rollback@example.com',
+        null, 'Rollback this request', 'message', null, null
+      );
+      raise exception 'simulate caller rollback';
+    exception when others then
+      if sqlerrm <> 'simulate caller rollback' then
+        raise;
+      end if;
+    end;
+  end;
+  if exists (select 1 from public.hapn_inbox_idempotency where idempotency_key = v_rollback_key) then
+    raise exception 'Caller rollback left an idempotency mapping behind';
+  end if;
+  if (select count(*) from public.hapn_inbox) <> v_before then
+    raise exception 'Caller rollback left an inbox row behind';
+  end if;
+
+  -- Existing inbox retention governs mapping retention; deleting an inbox row cascades.
+  v_id := public.submit_hapn_inbox_idempotent(
+    v_cleanup_key, null, null, 'Cleanup', 'Student', 'cleanup@example.com',
+    null, 'Cleanup test row', 'message', null, null
+  );
+  delete from public.hapn_inbox where id = v_id;
+  if exists (select 1 from public.hapn_inbox_idempotency where idempotency_key = v_cleanup_key) then
+    raise exception 'Deleting the inbox row must cascade its idempotency mapping';
   end if;
 end
 $security_assert$;
