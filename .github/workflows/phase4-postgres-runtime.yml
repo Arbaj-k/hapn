@@ -15,8 +15,6 @@ on:
       - "tests/phase4-manual-verification-integrated-concurrency.sh"
       - "tests/phase4-postgres-runtime.sql"
       - "tests/phase4-postgres-concurrency.sh"
-      - "supabase/migrations/20261202160000_phase4_atomic_manual_verification_requests.sql"
-      - "tests/phase4-manual-verification-integrated-concurrency.sh"
       - ".github/workflows/phase4-postgres-runtime.yml"
   pull_request:
     branches: ["main"]
@@ -28,12 +26,8 @@ on:
       - "supabase/migrations/20261201180000_phase4_public_student_profile_ids.sql"
       - "supabase/migrations/20261201190000_phase19_profile_avatar_storage.sql"
       - "supabase/migrations/20261202170000_phase4_opaque_profile_avatar_paths.sql"
-      - "supabase/migrations/20261202160000_phase4_atomic_manual_verification_requests.sql"
-      - "tests/phase4-manual-verification-integrated-concurrency.sh"
       - "tests/phase4-postgres-runtime.sql"
       - "tests/phase4-postgres-concurrency.sh"
-      - "supabase/migrations/20261202160000_phase4_atomic_manual_verification_requests.sql"
-      - "tests/phase4-manual-verification-integrated-concurrency.sh"
       - ".github/workflows/phase4-postgres-runtime.yml"
   workflow_dispatch:
 
