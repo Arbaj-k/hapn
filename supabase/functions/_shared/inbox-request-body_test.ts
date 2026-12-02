@@ -311,3 +311,24 @@ Deno.test("rejects a range of malformed UTF-8 encodings with the same safe respo
     });
   }
 });
+
+
+Deno.test("decodes valid UTF-8 code points split across request stream chunks", async () => {
+  const encoded = new TextEncoder().encode('{"message":"café 🌍"}');
+  const splitAt = encoded.findIndex((byte, index) => index > 0 && (byte & 0xc0) === 0x80);
+  if (splitAt < 1) throw new Error("Expected a multibyte UTF-8 continuation byte");
+
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(encoded.slice(0, splitAt + 1));
+      controller.enqueue(encoded.slice(splitAt + 1, splitAt + 2));
+      controller.enqueue(encoded.slice(splitAt + 2));
+      controller.close();
+    },
+  });
+
+  assertEquals(await readInboxJsonBody(stream), {
+    ok: true,
+    body: { message: "café 🌍" },
+  });
+});
