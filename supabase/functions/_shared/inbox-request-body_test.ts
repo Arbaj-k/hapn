@@ -311,3 +311,35 @@ Deno.test("rejects a range of malformed UTF-8 encodings with the same safe respo
     });
   }
 });
+
+
+Deno.test("decodes valid UTF-8 code points split across request stream chunks", async () => {
+  const encoded = new TextEncoder().encode('{"message":"café 🌍"}');
+  const splitAt = encoded.findIndex((byte, index) => index > 0 && (byte & 0xc0) === 0x80);
+  if (splitAt < 1) throw new Error("Expected a multibyte UTF-8 continuation byte");
+
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(encoded.slice(0, splitAt));
+      controller.enqueue(encoded.slice(splitAt, splitAt + 1));
+      controller.enqueue(encoded.slice(splitAt + 1));
+      controller.close();
+    },
+  });
+
+  assertEquals(await readInboxJsonBody(stream), {
+    ok: true,
+    body: { message: "café 🌍" },
+  });
+});
+
+
+Deno.test("releases the request stream reader lock after malformed UTF-8 decoding", async () => {
+  const stream = streamOf(new Uint8Array([0x7b, 0x22, 0x78, 0x22, 0x3a, 0xff, 0x7d]));
+  assertEquals(await readInboxJsonBody(stream), {
+    ok: false,
+    status: 400,
+    error: "Invalid request body.",
+  });
+  assertEquals(stream.locked, false);
+});
