@@ -18,11 +18,19 @@ create table public.event_submissions (
   reviewed_at timestamptz
 );
 
+create table public.chat_rooms (id bigint primary key);
+create table public.college_email_domains (id bigint primary key);
+create table public.event_archive (id bigint primary key);
+create table public.events (id bigint primary key);
+create table public.fests (id bigint primary key);
+
 insert into public.colleges(id,is_active) values
  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',true),
  ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',false);
 
-grant all on table public.colleges, public.event_submissions to anon, authenticated, service_role;
+grant all on table public.chat_rooms, public.college_email_domains, public.colleges,
+  public.event_archive, public.event_submissions, public.events, public.fests
+  to anon, authenticated, service_role;
 grant usage, select on all sequences in schema public to anon, authenticated, service_role;
 
 alter table public.colleges enable row level security;
