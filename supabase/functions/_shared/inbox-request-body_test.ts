@@ -324,3 +324,37 @@ Deno.test("rejects null and primitive request stream chunks without throwing", a
     assertEquals(stream.locked, false);
   }
 });
+
+
+Deno.test("ignores empty chunks between valid inbox JSON byte chunks", async () => {
+  const encoded = new TextEncoder().encode('{"message":"hello"}');
+  const chunks = [new Uint8Array(), encoded.slice(0, 5), new Uint8Array(), encoded.slice(5), new Uint8Array()];
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      for (const chunk of chunks) controller.enqueue(chunk);
+      controller.close();
+    },
+  });
+  assertEquals(await readInboxJsonBody(stream), {
+    ok: true,
+    body: { message: "hello" },
+  });
+  assertEquals(stream.locked, false);
+});
+
+Deno.test("decodes UTF-8 code points split across inbox stream chunks", async () => {
+  const encoded = new TextEncoder().encode('{"message":"café"}');
+  const splitAt = encoded.indexOf(0xc3) + 1;
+  const chunks = [encoded.slice(0, splitAt), new Uint8Array(), encoded.slice(splitAt)];
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      for (const chunk of chunks) controller.enqueue(chunk);
+      controller.close();
+    },
+  });
+  assertEquals(await readInboxJsonBody(stream), {
+    ok: true,
+    body: { message: "café" },
+  });
+  assertEquals(stream.locked, false);
+});
