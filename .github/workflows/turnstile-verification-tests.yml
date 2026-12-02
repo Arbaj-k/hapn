@@ -1,4 +1,5 @@
 name: Turnstile verification behavior tests
+# Includes public inbox browser contract checks for submit locking.
 
 on:
   pull_request:
