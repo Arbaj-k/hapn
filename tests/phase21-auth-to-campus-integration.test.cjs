@@ -6,7 +6,7 @@ const auth=fs.readFileSync('js/student-auth.js','utf8');
 const profile=fs.readFileSync('js/student-profile.js','utf8');
 const connect=fs.readFileSync('connect/index.html','utf8');
 const board=fs.readFileSync('connect/board/index.html','utf8');
-const migration=fs.readFileSync('supabase/migrations/20261130190000_phase4_college_verification_student_profiles.sql','utf8');
+const migration=fs.readFileSync('supabase/migrations/20261130213827_phase4_college_verification_student_profiles.sql','utf8');
 
 assert.match(auth,/sb\.auth\.signUp\(\{email,password,options:\{data:\{full_name:name\}/);
 assert.match(auth,/Your Hapn account is created\. Check your email and confirm it/);
