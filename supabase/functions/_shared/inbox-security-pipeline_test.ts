@@ -102,3 +102,29 @@ Deno.test("unexpected Turnstile verifier results fail closed before auth and pri
     assertEquals(calls, []);
   }
 });
+
+
+Deno.test("malformed successful auth results fail closed before privileged RPC", async () => {
+  const invalidIdentities = [undefined, "", "   ", " user-id ", 42, {}];
+  for (const userId of invalidIdentities) {
+    const calls: string[] = [];
+    const result = await runInboxSecurityPipeline(
+      async () => "valid",
+      async () => ({ ok: true, userId } as unknown as { ok: true; userId: string | null }),
+      async () => { calls.push("rpc"); return { data: "id", error: null }; },
+    );
+    assertEquals(result, { kind: "auth-rejected" });
+    assertEquals(calls, []);
+  }
+});
+
+Deno.test("explicit guest identity remains valid after auth result validation", async () => {
+  const calls: string[] = [];
+  const result = await runInboxSecurityPipeline(
+    async () => "valid",
+    async () => ({ ok: true, userId: null }),
+    async (userId) => { calls.push(String(userId)); return { data: "guest-row", error: null }; },
+  );
+  assertEquals(result, { kind: "submitted", data: "guest-row", error: null });
+  assertEquals(calls, ["null"]);
+});
