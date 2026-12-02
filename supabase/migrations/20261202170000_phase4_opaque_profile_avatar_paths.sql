@@ -57,6 +57,7 @@ create policy "Students upload own profile avatars"
 on storage.objects for insert to authenticated
 with check (
   bucket_id = 'profile-avatars'
+  and owner_id = (select auth.uid())::text
   and position('/' in name) = 0
   and storage.filename(name) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}[.](jpg|jpeg|png|webp)$'
   and exists (
