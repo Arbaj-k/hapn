@@ -159,6 +159,46 @@ $function$;
 
 revoke all on function public.sync_student_avatar_to_campus_posts() from public, anon, authenticated;
 
+-- New posts must also filter legacy Auth-UUID avatar paths. The earlier
+-- public-profile migration has a BEFORE trigger that otherwise copies avatar_path
+-- directly from profiles on every new post.
+create or replace function public.sync_campus_post_public_profile_id()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+begin
+  select p.public_id,
+         case
+           when p.avatar_path ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}[.](jpg|jpeg|png|webp)
+set public_avatar_path = case
+  when p.avatar_path ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}[.](jpg|jpeg|png|webp)$' then p.avatar_path
+  else null
+end
+from public.profiles p
+where p.user_id = cp.user_id
+  and cp.public_avatar_path is distinct from case
+    when p.avatar_path ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}[.](jpg|jpeg|png|webp)$' then p.avatar_path
+    else null
+  end;
+
+commit;
+
+             then p.avatar_path
+           else null
+         end
+    into new.public_profile_id,new.public_avatar_path
+  from public.profiles p
+  where p.user_id=new.user_id
+    and p.role='student'
+    and p.is_active=true;
+  return new;
+end
+$function$;
+
+revoke all on function public.sync_campus_post_public_profile_id() from public, anon, authenticated;
+
 update public.campus_posts cp
 set public_avatar_path = case
   when p.avatar_path ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}[.](jpg|jpeg|png|webp)$' then p.avatar_path
