@@ -18,10 +18,17 @@ Deno.test("allows only explicitly approved validation messages", () => {
   });
 });
 Deno.test("hides SQL, schema, and unexpected provider details", () => {
-  const generic = { status: 400, message: "Could not submit your message. Please check your details and try again." };
+  const generic = { status: 500, message: "The request could not be completed. Please try again later." };
   assertEquals(classifyInboxRpcFailure({ message: "relation public.hapn_inbox does not exist" }), generic);
   assertEquals(classifyInboxRpcFailure({ message: "permission denied for table hapn_inbox" }), generic);
   assertEquals(classifyInboxRpcFailure(new Error("secret detail")), generic);
   assertEquals(classifyInboxRpcFailure(null), generic);
   assertEquals(classifyInboxRpcFailure({}), generic);
+});
+
+Deno.test("unknown, malformed, and provider failures map to generic HTTP 500", () => {
+  const expected = { status: 500, message: "The request could not be completed. Please try again later." };
+  for (const error of [null, undefined, {}, new Error("connection reset"), { message: "permission denied for table hapn_inbox" }, { message: "relation does not exist" }]) {
+    assertEquals(classifyInboxRpcFailure(error), expected);
+  }
 });
