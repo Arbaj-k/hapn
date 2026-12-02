@@ -185,6 +185,16 @@ $test$;
 
 insert into auth.users(id,email,is_anonymous,email_confirmed_at,raw_user_meta_data)
 values ('20000000-0000-4000-8000-000000000008','repeat-callback@gmail.com',false,null,'{"full_name":"Repeat Callback"}');
+-- Test-only replay hook: invoke the same signup trigger function for repeated
+-- Auth callback deliveries without changing the production trigger definition.
+create trigger phase4_test_replayed_signup_callback
+after update of email on auth.users
+for each row execute function public.handle_campus_member_signup();
+update auth.users set email='repeat-callback@gmail.com'
+where id='20000000-0000-4000-8000-000000000008';
+update auth.users set email='repeat-callback@gmail.com'
+where id='20000000-0000-4000-8000-000000000008';
+drop trigger phase4_test_replayed_signup_callback on auth.users;
 update auth.users set email_confirmed_at=now()
 where id='20000000-0000-4000-8000-000000000008';
 update auth.users set email_confirmed_at=now()+interval '1 second'
