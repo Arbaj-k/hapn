@@ -8,9 +8,9 @@ const migrationPaths = [
   'supabase/migrations/20261130000300_phase3_inactive_admin_mfa_guard.sql',
   'supabase/migrations/20261130000400_phase3_admin_session_revocation.sql',
   'supabase/migrations/20261130000500_phase3_edge_live_session_guard.sql',
-  'supabase/migrations/20261130190000_phase4_college_verification_student_profiles.sql',
-  'supabase/migrations/20261130200000_phase4_finalize_student_verification.sql',
-  'supabase/migrations/20261130210000_phase4_verification_request_cancellation_status.sql',
+  'supabase/migrations/20261130213827_phase4_college_verification_student_profiles.sql',
+  'supabase/migrations/20261130213828_phase4_finalize_student_verification.sql',
+  'supabase/migrations/20261130213829_phase4_verification_request_cancellation_status.sql',
   'supabase/migrations/20261130220000_phase4_atomic_email_verification_rate_limit.sql',
   'supabase/migrations/20261201180000_phase4_public_student_profile_ids.sql',
   'supabase/migrations/20261201190000_phase19_profile_avatar_storage.sql'
