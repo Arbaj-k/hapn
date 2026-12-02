@@ -6,6 +6,7 @@ create table if not exists public.hapn_inbox_idempotency (
   idempotency_key uuid primary key,
   submission_id uuid not null unique
     references public.hapn_inbox(id) on delete cascade,
+  request_payload jsonb not null,
   created_at timestamptz not null default pg_catalog.now()
 );
 
@@ -33,18 +34,34 @@ as $function$
 declare
   v_submission_id uuid;
   v_submission public.hapn_inbox%rowtype;
+  v_existing_payload jsonb;
+  v_request_payload jsonb;
 begin
   if p_idempotency_key is null then
     raise exception 'A valid submission key is required.';
   end if;
+
+  -- Compare every normalized input, including nullable fields.
+  v_request_payload := pg_catalog.jsonb_build_object(
+    'user_id', p_user_id,
+    'college_id', p_college_id,
+    'first_name', pg_catalog.btrim(p_first_name),
+    'last_name', pg_catalog.btrim(p_last_name),
+    'email', pg_catalog.lower(pg_catalog.btrim(p_email)),
+    'phone', nullif(pg_catalog.btrim(p_phone), ''),
+    'message', pg_catalog.btrim(p_message),
+    'source_type', p_source_type,
+    'source_id', p_source_id,
+    'source_label', nullif(pg_catalog.btrim(p_source_label), '')
+  );
 
   -- Serialize identical keys. The lock and mapping insert share the same transaction.
   perform pg_catalog.pg_advisory_xact_lock(
     pg_catalog.hashtextextended('hapn-inbox-idempotency:' || p_idempotency_key::text, 0)
   );
 
-  select i.submission_id
-    into v_submission_id
+  select i.submission_id, i.request_payload
+    into v_submission_id, v_existing_payload
     from public.hapn_inbox_idempotency i
    where i.idempotency_key = p_idempotency_key;
 
@@ -57,17 +74,8 @@ begin
       raise exception 'The previous submission could not be recovered.';
     end if;
 
-    -- A key may only replay the exact same logical submission.
-    if v_submission.user_id is distinct from p_user_id
-       or v_submission.first_name is distinct from pg_catalog.btrim(p_first_name)
-       or v_submission.last_name is distinct from pg_catalog.btrim(p_last_name)
-       or v_submission.email is distinct from pg_catalog.lower(pg_catalog.btrim(p_email))
-       or v_submission.phone is distinct from nullif(pg_catalog.btrim(p_phone), '')
-       or v_submission.message is distinct from pg_catalog.btrim(p_message)
-       or v_submission.source_type is distinct from p_source_type
-       or v_submission.source_id is distinct from p_source_id
-       or (p_college_id is not null and v_submission.college_id is distinct from p_college_id)
-       or (p_source_label is not null and v_submission.source_label is distinct from nullif(pg_catalog.btrim(p_source_label), '')) then
+    -- Exact normalized payload equality prevents nullable inputs becoming wildcards.
+    if v_existing_payload is distinct from v_request_payload then
       raise exception 'This submission key was already used for different details.';
     end if;
 
@@ -88,8 +96,8 @@ begin
     p_source_label => p_source_label
   );
 
-  insert into public.hapn_inbox_idempotency(idempotency_key, submission_id)
-  values (p_idempotency_key, v_submission_id);
+  insert into public.hapn_inbox_idempotency(idempotency_key, submission_id, request_payload)
+  values (p_idempotency_key, v_submission_id, v_request_payload);
 
   return v_submission_id;
 end
