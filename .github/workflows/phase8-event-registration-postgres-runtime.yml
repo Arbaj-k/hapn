@@ -7,6 +7,8 @@ on:
       - ".github/workflows/phase8-event-registration-postgres-runtime.yml"
       - "tests/phase8-event-registration-postgres-runtime.sql"
       - "supabase/migrations/20261130290000_phase8_event_registration.sql"
+      - "tests/phase8-registration-concurrency-*.sql"
+      - "tests/phase8-registration-concurrency.sh"
   workflow_dispatch:
 
 permissions:
@@ -50,4 +52,6 @@ jobs:
           PGUSER: postgres
           PGPASSWORD: postgres
           PGDATABASE: hapn_phase8_test
-        run: psql -v ON_ERROR_STOP=1 -f tests/phase8-event-registration-postgres-runtime.sql
+        run: |
+          psql -v ON_ERROR_STOP=1 -f tests/phase8-event-registration-postgres-runtime.sql
+          bash tests/phase8-registration-concurrency.sh
