@@ -56,6 +56,8 @@ jobs:
         run: node tests/public-student-profile.test.cjs
       - name: Run Phase 2–4 production preflight object-name checks
         run: node tests/phase2-4-preflight-object-names.test.cjs
+      - name: Run Phase 25 activation dependency and read-only preflight contract checks
+        run: node tests/phase25-activation-preflight-contract.test.cjs
       - name: Run Cloudflare Worker smoke checks
         run: node tests/cloudflare-worker-smoke.cjs
       - name: Run public inbox Turnstile enforcement checks
