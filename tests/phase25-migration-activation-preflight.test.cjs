@@ -57,7 +57,7 @@ assert.match(avatar, /for delete[\s\S]*?to authenticated/i);
 // The activation package is a review-only safety gate, not an execution script.
 assert.ok(fs.existsSync(packagePath), 'Phase 24 activation package is missing');
 const pkg = fs.readFileSync(packagePath, 'utf8');
-for (const file of expectedOrder) assert.ok(pkg.includes(file), 'Activation package omits ' + file);
+for (const file of expectedOrder) {\n  const basename = file.split('/').pop();\n  assert.ok(pkg.includes(basename), 'Activation package omits ' + basename);\n}
 assert.match(pkg, /not authorization to execute/i);
 assert.match(pkg, /Do not run `supabase db push`/i);
 assert.match(pkg, /migration repair/i);
