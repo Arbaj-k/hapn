@@ -85,7 +85,8 @@ async function completeGoogleLogin(){
   throw new Error('We could not load your student profile right now. Please refresh once. Your sign-in has not been removed.');
  }
  if(!profile){
-  throw new Error('Your student profile setup is still pending. Open My Profile to retry setup, or contact Hapn support if this continues.');
+  location.replace('/profile/?next='+encodeURIComponent(nextPath));
+  return;
  }
  if(profile.role!=='student'||!profile.is_active){
   throw new Error('This Hapn account is not an active student account. Please contact Hapn support.');
