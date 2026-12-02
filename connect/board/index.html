@@ -290,7 +290,7 @@ const api={
   const {data:{session},error:sessionError}=await DB.auth.getSession();
   if(sessionError)dbError(sessionError);
   if(!session?.user){S.authenticated=false;return null;}
-  S.authenticated=true;
+  S.authenticated=session.user.is_anonymous!==true;
   const accountName=String(session.user.user_metadata?.full_name||session.user.user_metadata?.name||session.user.email?.split('@')[0]||'Hapn student').trim();
   S.me={id:session.user.id,email:session.user.email,name:accountName};
 
