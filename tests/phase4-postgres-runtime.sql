@@ -183,6 +183,38 @@ select user_id,college_id,'+911234567890' from public.campus_members;
 \ir ../supabase/migrations/20261130220000_phase4_atomic_email_verification_rate_limit.sql
 \ir ../supabase/migrations/20261201180000_phase4_public_student_profile_ids.sql
 
+-- Avatar storage provisioning must be present and constrained by the documented contract.
+do $$
+declare
+  v_bucket storage.buckets%rowtype;
+  v_policy_count integer;
+begin
+  select * into v_bucket from storage.buckets where id='profile-avatars';
+  if not found then
+    raise exception 'profile-avatars storage bucket was not provisioned';
+  end if;
+  if v_bucket.public is distinct from true
+     or v_bucket.file_size_limit is distinct from 2097152
+     or v_bucket.allowed_mime_types is distinct from array['image/jpeg','image/png','image/webp']::text[] then
+    raise exception 'profile-avatars bucket settings differ from the 2 MB JPEG/PNG/WebP contract';
+  end if;
+  if not (select relrowsecurity from pg_class where oid='storage.objects'::regclass) then
+    raise exception 'storage.objects RLS is not enabled';
+  end if;
+  select count(*) into v_policy_count
+  from pg_policies
+  where schemaname='storage' and tablename='objects'
+    and policyname in (
+      'Public can view profile avatars',
+      'Students upload own profile avatars',
+      'Students update own profile avatars',
+      'Students delete own profile avatars'
+    );
+  if v_policy_count<>4 then
+    raise exception 'expected four profile avatar storage policies, found %',v_policy_count;
+  end if;
+end $$;
+
 -- Backfill, role preservation, pending invitation exclusion, and idempotency.
 do $$
 declare v_count integer; v_role text; v_college uuid; v_active boolean;
