@@ -51,6 +51,11 @@ assert.ok(client.includes('finally{submissionInFlight=false;'), 'The in-flight l
 assert.match(edge, /submit_hapn_inbox_idempotent/);
 assert.ok(idempotencyMigration.includes("create table if not exists public.hapn_inbox_idempotency"));
 assert.match(idempotencyMigration, /pg_advisory_xact_lock/);
+assert.match(idempotencyMigration, /request_payload jsonb not null/);
+assert.match(idempotencyMigration, /i\.request_payload[\s\S]*v_existing_payload/);
+assert.match(idempotencyMigration, /v_existing_payload is distinct from v_request_payload/);
+assert.match(idempotencyMigration, /'college_id', p_college_id/);
+assert.match(idempotencyMigration, /'source_label', nullif\(pg_catalog\.btrim\(p_source_label\), ''\)/);
 assert.match(idempotencyMigration, /return v_submission_id/);
 assert.match(idempotencyMigration, /already used for different details/);
 assert.ok(idempotencyMigration.includes("to service_role"));
