@@ -316,8 +316,18 @@
 
     try {
       const payload = Object.assign({}, values);
-      if (!editing) payload.college_id = CE.currentProfile.college_id;
-      if (editing && editing.college_id !== CE.currentProfile.college_id) throw new Error('You can only edit events assigned to your college.');
+      const currentProfile = CE.currentProfile;
+      if (!currentProfile || !['super_admin', 'college_admin'].includes(currentProfile.role)) {
+        throw new Error('Your active Hapn admin profile could not be verified. Please sign in again.');
+      }
+      const isSuperAdmin = currentProfile.role === 'super_admin';
+      if (!isSuperAdmin && !currentProfile.college_id) {
+        throw new Error('Your College Admin account must be assigned to an active college before uploading events.');
+      }
+      if (!editing) payload.college_id = currentProfile.college_id;
+      if (editing && !isSuperAdmin && editing.college_id !== currentProfile.college_id) {
+        throw new Error('You can only edit events assigned to your college.');
+      }
       if (file) {
         uploaded = await uploadPoster(file);
         payload.poster_url = uploaded.url;
