@@ -2,6 +2,7 @@ import { assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { parseInboxPayload } from "./inbox-payload.ts";
 
 const valid = {
+  p_idempotency_key: "123e4567-e89b-12d3-a456-426614174000",
   p_first_name: " Ada ", p_last_name: " Lovelace ", p_email: "ADA@example.com",
   p_message: " Please contact me ", p_phone: "", p_college_id: null,
 };
@@ -10,7 +11,7 @@ Deno.test("projects and normalizes only the supported RPC fields", () => {
   assertEquals(parseInboxPayload(valid), {
     ok: true,
     payload: {
-      p_college_id: null, p_first_name: "Ada", p_last_name: "Lovelace",
+      p_idempotency_key: "123e4567-e89b-12d3-a456-426614174000", p_college_id: null, p_first_name: "Ada", p_last_name: "Lovelace",
       p_email: "ada@example.com", p_phone: null, p_message: "Please contact me",
       p_source_type: "message", p_source_id: null, p_source_label: null,
     },
@@ -29,6 +30,10 @@ Deno.test("enforces first name, last name, email and message bounds", () => {
   assertEquals(parseInboxPayload({ ...valid, p_email: "x".repeat(255) }).ok, false);
   assertEquals(parseInboxPayload({ ...valid, p_message: "tiny" }).ok, false);
   assertEquals(parseInboxPayload({ ...valid, p_message: "x".repeat(5001) }).ok, false);
+});
+Deno.test("requires a valid idempotency UUID", () => {
+  assertEquals(parseInboxPayload({ ...valid, p_idempotency_key: "bad" }).ok, false);
+  assertEquals(parseInboxPayload({ ...valid, p_idempotency_key: null }).ok, false);
 });
 Deno.test("validates UUID fields and source type allowlist", () => {
   assertEquals(parseInboxPayload({ ...valid, p_college_id: "not-a-uuid" }).ok, false);

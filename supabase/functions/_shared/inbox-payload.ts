@@ -1,4 +1,5 @@
 export type InboxPayload = {
+  p_idempotency_key: string;
   p_college_id: string | null;
   p_first_name: string;
   p_last_name: string;
@@ -14,7 +15,7 @@ export type InboxPayloadResult =
   | { ok: false; error: string };
 
 const ALLOWED_KEYS = new Set([
-  "p_college_id", "p_first_name", "p_last_name", "p_email", "p_phone",
+  "p_idempotency_key", "p_college_id", "p_first_name", "p_last_name", "p_email", "p_phone",
   "p_message", "p_source_type", "p_source_id", "p_source_label",
 ]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -31,6 +32,7 @@ export function parseInboxPayload(input: Record<string, unknown>): InboxPayloadR
   if (Object.keys(input).some((key) => !ALLOWED_KEYS.has(key))) {
     return { ok: false, error: "The request contains unsupported fields." };
   }
+  const idempotencyKey = optionalText(input.p_idempotency_key, 36);
   const first = optionalText(input.p_first_name, 60);
   const last = optionalText(input.p_last_name, 60);
   const email = optionalText(input.p_email, 254);
@@ -41,6 +43,7 @@ export function parseInboxPayload(input: Record<string, unknown>): InboxPayloadR
   const sourceLabel = optionalText(input.p_source_label, 160);
   const sourceType = input.p_source_type === undefined ? "message" : input.p_source_type;
 
+  if (!idempotencyKey || !UUID.test(idempotencyKey)) return { ok: false, error: "A valid submission key is required." };
   if (!first || !last || !email || !message ||
       first.length > 60 || last.length > 60 || email.length > 254 ||
       message.length < 5 || message.length > 5000) {
@@ -61,6 +64,7 @@ export function parseInboxPayload(input: Record<string, unknown>): InboxPayloadR
   return {
     ok: true,
     payload: {
+      p_idempotency_key: idempotencyKey,
       p_college_id: college, p_first_name: first, p_last_name: last,
       p_email: email.toLowerCase(), p_phone: phone, p_message: message,
       p_source_type: sourceType as InboxPayload["p_source_type"],

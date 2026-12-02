@@ -32,3 +32,9 @@ Deno.test("unknown, malformed, and provider failures map to generic HTTP 500", (
     assertEquals(classifyInboxRpcFailure(error), expected);
   }
 });
+
+Deno.test("maps idempotency key payload conflicts to HTTP 409", () => {
+  assertEquals(classifyInboxRpcFailure({ message: "This submission key was already used for different details." }), {
+    status: 409, message: "This submission key was already used for different details.",
+  });
+});
