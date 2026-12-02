@@ -18,9 +18,14 @@ export async function resolveInboxUserId(
   const bearer = match[1];
   if (bearer === anonKey) return { ok: true, userId: null };
 
-  const { user, error } = await getUser(bearer);
-  if (error || !user || typeof user.id !== "string" || !user.id || user.id.trim() !== user.id) {
+  try {
+    const { user, error } = await getUser(bearer);
+    if (error || !user || typeof user.id !== "string" || !user.id || user.id.trim() !== user.id) {
+      return { ok: false };
+    }
+    return { ok: true, userId: user.id };
+  } catch {
+    // Auth/network/runtime failures must fail closed, never escape into guest access.
     return { ok: false };
   }
-  return { ok: true, userId: user.id };
 }

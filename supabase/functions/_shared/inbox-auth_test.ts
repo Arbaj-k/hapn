@@ -84,3 +84,10 @@ Deno.test("Bearer header with extra credential fields is rejected", async () => 
   assertEquals(result, { ok: false });
   assertEquals(calls, 0);
 });
+
+Deno.test("thrown auth lookup/network failures are rejected without guest downgrade", async () => {
+  const result = await resolveInboxUserId("Bearer user-token", "anon-key", async () => {
+    throw new Error("network unavailable");
+  });
+  assertEquals(result, { ok: false });
+});
