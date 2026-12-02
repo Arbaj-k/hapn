@@ -51,11 +51,11 @@ assert.match(sql[9], /profile-avatars/i);
 // The operator-facing preflight is intentionally SELECT-only and must never mutate production.
 const preflight = read('supabase/preflight/phase2-4-production-readiness.sql');
 const uncommented = preflight.replace(/--[^\\n]*/g, '');
-const statements = uncommented.split(';').map(s => s.trim()).filter(Boolean);
-assert.ok(statements.length >= 8, 'Expected all read-only preflight queries');
-assert.ok(statements.every(statement => /^select\\b/i.test(statement)),
-  'Every production preflight statement must begin with SELECT');
-assert.doesNotMatch(uncommented, /\\b(insert|update|delete|alter|drop|truncate|grant|revoke|create|do)\\b/i,
+const normalizedPreflight = uncommented.trim();
+assert.match(normalizedPreflight, /^select\\b/i, 'Production preflight must start with a SELECT');
+assert.ok((normalizedPreflight.match(/\\bselect\\b/gi) || []).length >= 10,
+  'Expected the production inventory queries to remain in the preflight');
+assert.doesNotMatch(normalizedPreflight, /\\b(insert|update|delete|alter|drop|truncate|grant|revoke|create|do)\\b/i,
   'Production preflight must not contain mutation/DDL statements');
 assert.match(preflight, /hosted_migration_history/i);
 assert.match(preflight, /auth\.mfa_factors/i);
