@@ -307,6 +307,42 @@
     });
   }
 
+  /* Download the original event poster as an image file. */
+  document.addEventListener('click', async function (event) {
+    const button = event.target.closest('.poster-download-button');
+    if (!button) return;
+    event.preventDefault();
+    const imageValue = button.getAttribute('data-download-image') || '';
+    if (!imageValue) return;
+    const originalLabel = button.getAttribute('aria-label') || 'Download poster';
+    button.disabled = true;
+    button.setAttribute('aria-busy', 'true');
+    try {
+      const imageUrl = new URL(imageValue, location.href).href;
+      const response = await fetch(imageUrl, { mode: 'cors', credentials: 'omit' });
+      if (!response.ok) throw new Error('Poster download failed: ' + response.status);
+      const blob = await response.blob();
+      if (!blob.type || !blob.type.startsWith('image/')) throw new Error('Poster is not a supported image');
+      const extension = blob.type.includes('png') ? 'png' : blob.type.includes('webp') ? 'webp' : blob.type.includes('gif') ? 'gif' : 'jpg';
+      const objectUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = objectUrl;
+      anchor.download = 'hapn-event-poster.' + extension;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      setTimeout(function () { URL.revokeObjectURL(objectUrl); }, 1500);
+      if (window.CE && CE.toast) CE.toast('Poster download started!', 'success');
+    } catch (error) {
+      console.warn('Hapn poster download failed:', error);
+      if (window.CE && CE.toast) CE.toast('Poster could not be downloaded. Please try opening the poster and saving it.', 'error');
+    } finally {
+      button.disabled = false;
+      button.removeAttribute('aria-busy');
+      button.setAttribute('aria-label', originalLabel);
+    }
+  });
+
   /* Share event details and attach the actual poster file when sharing an event. */
   document.addEventListener('click', async function (event) {
     const button = event.target.closest('.share-button');
