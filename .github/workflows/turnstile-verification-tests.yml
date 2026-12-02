@@ -1,5 +1,6 @@
 name: Turnstile verification behavior tests
 # Includes public inbox browser contract checks for submit locking.
+# Covers durable idempotency key replay and conflict behavior.
 # Request body limit is asserted at the Edge Function call site.
 
 on:
