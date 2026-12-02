@@ -424,6 +424,7 @@
 
     return '' +
       '<div class="detail">' +
+        (ev.poster_url ? '<div class="detail-poster"><img src="' + CE.esc(CE.posterSrc(ev.poster_url)) + '" alt="' + CE.esc(ev.title) + ' event poster" loading="eager" decoding="async" fetchpriority="high" width="1200" height="1500"></div>' : '') +
         '<div class="detail-info">' +
           '<div class="detail-pills"><span class="pill">' + CE.esc(ev.category || 'College event') + '</span>' + (status !== 'upcoming' ? '<span class="pill pill-ended">Ended</span>' : (ev.date ? (function(){ const d=new Date(String(ev.date).slice(0,10)+'T00:00:00'); const t=new Date(); t.setHours(0,0,0,0); const n=Math.ceil((d-t)/86400000); return '<span class="pill pill-countdown">' + (n > 0 ? 'Starts in ' + n + (n===1?' day':' days') : (n===0?'Today':'Upcoming')) + '</span>'; })() : '')) + '</div>' +
           '<h1>' + CE.esc(ev.title) + '</h1>' +
