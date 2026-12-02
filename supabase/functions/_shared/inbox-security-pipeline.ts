@@ -4,6 +4,7 @@ export type InboxSecurityResult<T> =
   | { kind: "turnstile-unavailable" }
   | { kind: "turnstile-rejected" }
   | { kind: "auth-rejected" }
+  | { kind: "rpc-unavailable" }
   | { kind: "submitted"; data: T; error: unknown | null };
 
 /** Enforce the security order: Turnstile, optional user auth, then privileged submission. */
@@ -26,6 +27,11 @@ export async function runInboxSecurityPipeline<T>(
     return { kind: "auth-rejected" };
   }
 
-  const result = await submitPrivileged(auth.userId);
-  return { kind: "submitted", data: result.data, error: result.error };
+  try {
+    const result = await submitPrivileged(auth.userId);
+    return { kind: "submitted", data: result.data, error: result.error };
+  } catch {
+    // Network failures and request timeouts are unavailable, not successful submissions.
+    return { kind: "rpc-unavailable" };
+  }
 }
