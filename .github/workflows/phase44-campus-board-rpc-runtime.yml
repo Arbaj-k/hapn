@@ -1,0 +1,39 @@
+name: Phase 44 Campus Board RPC Runtime
+on:
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "tests/phase44-campus-board-rpc-runtime.sql"
+      - ".github/workflows/phase44-campus-board-rpc-runtime.yml"
+      - "supabase/migrations/20261119_harden_campus_profile_and_request_rpcs.sql"
+  push:
+    branches: ["main"]
+    paths:
+      - "tests/phase44-campus-board-rpc-runtime.sql"
+      - ".github/workflows/phase44-campus-board-rpc-runtime.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  campus-board-rpc:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: hapn_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d hapn_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Execute actual Campus Board RPC hardening migration in disposable PostgreSQL
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d hapn_test -v ON_ERROR_STOP=1 -f tests/phase44-campus-board-rpc-runtime.sql
