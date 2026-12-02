@@ -115,7 +115,7 @@ grant select,insert,delete on campus_post_saves to authenticated;
 grant select,insert on campus_post_reports to authenticated;
 grant select,insert on campus_connect_requests to authenticated;
 grant select,update on campus_notifications to authenticated;
-grant select on campus_members, campus_member_private to authenticated;
+grant select on campus_members, campus_member_private, profiles to authenticated;
 
 -- User A: owner-only post deletion, saves, notifications, private phone.
 set role authenticated;
