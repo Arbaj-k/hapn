@@ -1,0 +1,42 @@
+name: Phase 8 Event Registration PostgreSQL Runtime
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "tests/phase8-event-registration-postgres-runtime.sql"
+      - "supabase/migrations/20261130290000_phase8_event_registration.sql"
+      - ".github/workflows/phase8-event-registration-runtime.yml"
+  workflow_dispatch:
+
+jobs:
+  event-registration-runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_USER: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Run isolated event registration migration and assertions
+        run: psql -X -v ON_ERROR_STOP=1 --dbname=postgres --file=tests/phase8-event-registration-postgres-runtime.sql
