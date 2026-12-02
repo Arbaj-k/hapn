@@ -1,0 +1,29 @@
+name: Phase 4 manual verification concurrency guard
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "supabase/migrations/20261202160000_phase4_atomic_manual_verification_requests.sql"
+      - "tests/phase4-manual-verification-atomic.test.cjs"
+      - ".github/workflows/phase4-manual-verification-atomic.yml"
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "supabase/migrations/20261202160000_phase4_atomic_manual_verification_requests.sql"
+      - "tests/phase4-manual-verification-atomic.test.cjs"
+      - ".github/workflows/phase4-manual-verification-atomic.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  source-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check atomic manual verification request guard
+        run: node tests/phase4-manual-verification-atomic.test.cjs
