@@ -188,6 +188,7 @@ select user_id,college_id,'+911234567890' from public.campus_members;
 \ir ../supabase/migrations/20261130220000_phase4_atomic_email_verification_rate_limit.sql
 \ir ../supabase/migrations/20261201180000_phase4_public_student_profile_ids.sql
 \ir ../supabase/migrations/20261201190000_phase19_profile_avatar_storage.sql
+\ir ../supabase/migrations/20261202160000_phase4_atomic_manual_verification_requests.sql
 \ir ../supabase/migrations/20261202170000_phase4_opaque_profile_avatar_paths.sql
 
 -- Avatar storage provisioning must be present and constrained by the documented contract.
