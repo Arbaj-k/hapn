@@ -1,4 +1,4 @@
-export type InboxRpcFailure = { status: 400 | 429; message: string };
+export type InboxRpcFailure = { status: 400 | 429 | 500; message: string };
 
 const SAFE_VALIDATION_PATTERNS = [
   /^Enter your first name\.$/,
@@ -33,7 +33,7 @@ export function classifyInboxRpcFailure(error: unknown): InboxRpcFailure {
     return { status: 400, message };
   }
   return {
-    status: 400,
-    message: "Could not submit your message. Please check your details and try again.",
+    status: 500,
+    message: "The request could not be completed. Please try again later.",
   };
 }
