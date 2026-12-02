@@ -49,7 +49,7 @@ async function createEventPreview(request) {
   const userAgent = request.headers.get("user-agent") || "";
   if (!EVENT_CRAWLER.test(userAgent)) return null;
   // Support both legacy query URLs and current SEO-friendly /event/<slug>-<uuid>/ links.
-  const pathIdMatch = url.pathname.match(/^\\/event\\/(?:[^/]+-)?([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\\/?$/i);
+  const pathIdMatch = url.pathname.match(/^\/event\/(?:[^/]+-)?([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?$/i);
   const queryId = url.pathname === "/event" || url.pathname === "/event/"
     ? url.searchParams.get("id")
     : "";
