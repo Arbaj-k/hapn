@@ -332,3 +332,14 @@ Deno.test("decodes valid UTF-8 code points split across request stream chunks", 
     body: { message: "café 🌍" },
   });
 });
+
+
+Deno.test("releases the request stream reader lock after malformed UTF-8 decoding", async () => {
+  const stream = streamOf(new Uint8Array([0x7b, 0x22, 0x78, 0x22, 0x3a, 0xff, 0x7d]));
+  assertEquals(await readInboxJsonBody(stream), {
+    ok: false,
+    status: 400,
+    error: "Invalid request body.",
+  });
+  assertEquals(stream.locked, false);
+});
