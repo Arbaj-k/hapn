@@ -134,3 +134,33 @@ Deno.test("keeps the oversized-body response when underlying stream cancellation
     error: "Request is too large.",
   });
 });
+
+
+Deno.test("handles many empty and tiny chunks without changing the parsed result", async () => {
+  const bytes = new TextEncoder().encode('{"ok":true}');
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      for (let i = 0; i < 5000; i++) controller.enqueue(new Uint8Array());
+      for (const byte of bytes) controller.enqueue(new Uint8Array([byte]));
+      controller.close();
+    },
+  });
+  assertEquals(await readInboxJsonBody(stream), {
+    ok: true,
+    body: { ok: true },
+  });
+});
+
+Deno.test("rejects invalid or above-ceiling body buffer limits safely", async () => {
+  const body = streamOf(new TextEncoder().encode('{"ok":true}'));
+  assertEquals(await readInboxJsonBody(body, -1), {
+    ok: false,
+    status: 400,
+    error: "Invalid request body.",
+  });
+  assertEquals(await readInboxJsonBody(streamOf(new TextEncoder().encode('{"ok":true}')), 16001), {
+    ok: false,
+    status: 400,
+    error: "Invalid request body.",
+  });
+});
