@@ -28,6 +28,11 @@ assert.ok(migration.includes('Public read published events" on public.events for
 assert.ok(!migration.includes('Public read published events" on public.events for select to anon, authenticated'));
 assert.ok(migration.includes('College admins read own events'));
 assert.ok(migration.includes('college_id = public.current_college_id()'));
+for (const legacyPolicy of ['Admins with MFA can upload event posters','Admins with MFA can update event posters','Admins with MFA can delete event posters']) {
+  assert.ok(migration.includes('drop policy if exists "' + legacyPolicy + '" on storage.objects'), 'Legacy broad Storage policy must be removed: ' + legacyPolicy);
+}
+assert.ok(migration.includes("and (select auth.jwt() ->> 'aal') = 'aal2'"), 'Poster writes must require AAL2');
+assert.ok(migration.includes("(storage.foldername(name))[1] = public.current_college_id()::text"), 'College Admin poster writes must stay inside their assigned college folder');
 assert.ok(!/grant\s+select\s+on\s+public\.event_archive\s+to\s+anon/i.test(migration), 'Archive must not be readable by anon');
 assert.ok(!/create\s+policy\s+\"Public can read archived event summaries\"/i.test(migration), 'Archive must not have a public read policy');
 assert.ok(migration.includes('create policy "Super admins manage archive"'), 'Archive must be Super Admin-only');
