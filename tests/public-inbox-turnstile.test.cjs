@@ -43,3 +43,8 @@ assert.match(migration, /v_email_day >= 8/);
 assert.match(migration, /v_user_day >= 12/);
 assert.match(worker, /https:\/\/challenges\.cloudflare\.com/);
 console.log('Public inbox Turnstile server-verification checks passed.');
+
+assert.match(client, /let turnstileWidget=null,turnstileToken=\x27\x27,submissionInFlight=false;/,\n  "Client must track an in-flight submission independently of button disabled state");
+assert.match(client, /if\\(submissionInFlight\\)return;/,\n  "Repeated submit events must be ignored while a request is in flight");
+assert.match(client, /submissionInFlight=true;button\\.disabled=true;/);
+assert.match(client, /finally\\{submissionInFlight=false;/,\n  "The in-flight lock must always release after success or failure");
