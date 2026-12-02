@@ -14,6 +14,7 @@ This runbook covers the Phase 4 implementation merged into `main` via PRs #160â€
 - College switching clears the previous badge, campus membership, private campus contact, pending manual request, and outstanding verification tokens. Automatically closed manual requests are recorded as `cancelled`, distinct from an actual admin `rejected` decision.
 - Completing either email-domain verification or manual College Admin approval consumes outstanding email tokens and cancels any competing pending manual request.
 - Campus Board membership is created only after email verification or manual approval.
+- Privacy-safe public student IDs and Campus Board profile references, without exposing Auth user UUIDs through public profile/post projections.
 
 ## Production activation prerequisites
 
@@ -23,7 +24,14 @@ This runbook covers the Phase 4 implementation merged into `main` via PRs #160â€
    npx -y supabase@latest migration list --linked
    npx -y supabase@latest db push --dry-run
    ```
-3. Confirm that every pending migration is expected and ordered. Phase 3 migrations dated `20261130160000`, `20261130170000`, and `20261130180000` precede Phase 4 migrations in this exact order: `20261130190000_phase4_college_verification_student_profiles.sql`, `20261130200000_phase4_finalize_student_verification.sql`, and `20261130210000_phase4_verification_request_cancellation_status.sql`, and `20261130220000_phase4_atomic_email_verification_rate_limit.sql`. Stop if any additional, missing, or unexpected migration appears.
+3. Confirm that every pending migration is expected and ordered. Phase 3 migrations dated `20261130160000`, `20261130170000`, and `20261130180000` precede these five Phase 4 migrations in this exact order:
+   - `20261130190000_phase4_college_verification_student_profiles.sql`
+   - `20261130200000_phase4_finalize_student_verification.sql`
+   - `20261130210000_phase4_verification_request_cancellation_status.sql`
+   - `20261130220000_phase4_atomic_email_verification_rate_limit.sql`
+   - `20261201180000_phase4_public_student_profile_ids.sql`
+
+   The fifth migration adds opaque public student IDs, the privacy-safe `public_profiles` projection, and public profile references for Campus Board posts. Stop if any additional, missing, or unexpected migration appears.
 4. Confirm that `college_email_domains` contains only approved, lowercase domains mapped to the correct active colleges. Do not infer or bulk-add domains.
 5. In Supabase Auth URL Configuration, allow the production callback route for both canonical hosts:
    - `https://hapn.info/auth/callback/`
@@ -59,6 +67,7 @@ Only after explicit production approval:
 - [ ] Switching colleges removes the old campus membership and invalidates previous verification state/tokens.
 - [ ] Students can update only their own ordinary profile fields and avatar; verification, role, active state, and roll number remain protected.
 - [ ] Public profile projection contains only intended public fields; email, phone, roll number, and college email are not exposed.
+- [ ] Public profile IDs and Campus Board public profile references do not expose Auth user UUIDs.
 - [ ] Avatar uploads reject oversized or unsupported file types and paths outside the signed-in user's folder.
 - [ ] Existing Campus Board members retain verified status after the backfill.
 - [ ] Existing admin profiles and admin login/MFA remain unaffected.
