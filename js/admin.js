@@ -205,9 +205,11 @@
   // Phase 8 registration columns are not present in every production schema yet.
   // Keep ordinary external-link event publishing working until that migration is activated.
   function isMissingRegistrationColumn(error) {
-    const message = String(error && error.message || '');
-    return !!error && ['42703', 'PGRST204', 'PGRST200'].includes(error.code) &&
-      /registration_mode|registration_capacity|internal_registration_deadline/i.test(message);
+    if (!error || !['42703', 'PGRST204'].includes(error.code)) return false;
+    const message = [error.message, error.details, error.hint]
+      .filter(Boolean).join(' ');
+    return /Could not find the ['"]?(registration_mode|registration_capacity|internal_registration_deadline)['"]? column/i.test(message) ||
+      /column ['"]?(registration_mode|registration_capacity|internal_registration_deadline)['"]? .*does not exist/i.test(message);
   }
 
   function withoutPhase8RegistrationFields(payload) {
