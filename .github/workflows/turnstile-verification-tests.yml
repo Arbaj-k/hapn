@@ -5,7 +5,7 @@ name: Turnstile verification behavior tests
 
 on:
   pull_request:
-    branches: ["main", "test/inbox-rpc-error-contract", "test/inbox-rpc-postgres-runtime", "test/inbox-body-stream-boundaries", "test/inbox-body-utf8-byte-accounting", "test/inbox-body-stream-failure-handling", "fix/inbox-request-body-bounded-buffer", "test/inbox-body-midstream-failure", "fix/inbox-request-reader-acquisition", "test/inbox-body-invalid-chunk-type", "test/inbox-body-zero-byte-limit", "test/inbox-body-cancel-failure", "test/inbox-body-reader-lock-cleanup", "test/inbox-body-malformed-utf8", "test/inbox-body-invalid-utf8-sequences", "test/inbox-body-split-utf8-codepoints", "test/inbox-security-pipeline-gate-exceptions", "fix/inbox-security-pipeline-unexpected-challenge", "fix/inbox-security-pipeline-invalid-auth-result", "fix/inbox-validate-rpc-result-id", "test/turnstile-siteverify-body-read-failures", "fix/inbox-reject-blank-server-config", "fix/inbox-reject-malformed-authorization", "fix/inbox-auth-lookup-fail-closed", "fix/inbox-rpc-throws-fail-closed", "fix/inbox-rpc-error-status-contract", "fix/inbox-client-double-submit-guard", "fix/inbox-database-idempotency-v2", "fix/inbox-idempotency-payload-fingerprint"]
+    branches: ["main", "test/inbox-rpc-error-contract", "test/inbox-rpc-postgres-runtime", "test/inbox-body-stream-boundaries", "test/inbox-body-utf8-byte-accounting", "test/inbox-body-stream-failure-handling", "fix/inbox-request-body-bounded-buffer", "test/inbox-body-midstream-failure", "fix/inbox-request-reader-acquisition", "test/inbox-body-invalid-chunk-type", "test/inbox-body-zero-byte-limit", "test/inbox-body-cancel-failure", "test/inbox-body-reader-lock-cleanup", "test/inbox-body-malformed-utf8", "test/inbox-body-invalid-utf8-sequences", "test/inbox-body-split-utf8-codepoints", "test/inbox-security-pipeline-gate-exceptions", "fix/inbox-security-pipeline-unexpected-challenge", "fix/inbox-security-pipeline-invalid-auth-result", "fix/inbox-validate-rpc-result-id", "test/turnstile-siteverify-body-read-failures", "fix/inbox-reject-blank-server-config", "fix/inbox-reject-malformed-authorization", "fix/inbox-auth-lookup-fail-closed", "fix/inbox-rpc-throws-fail-closed", "fix/inbox-rpc-error-status-contract", "fix/inbox-client-double-submit-guard", "fix/inbox-database-idempotency-v2", "fix/inbox-idempotency-payload-fingerprint", "test/inbox-idempotency-postgres-runtime"]
     paths:
       - "supabase/functions/_shared/turnstile-verification.ts"
       - "supabase/functions/_shared/turnstile-verification_test.ts"
@@ -29,6 +29,8 @@ on:
       - "supabase/migrations/20261202100000_hapn_inbox_idempotency.sql"
       - "js/send-message.js"
       - "tests/public-inbox-turnstile.test.cjs"
+      - "tests/inbox-idempotency-postgres.sql"
+      - "tests/inbox-idempotency-postgres.sh"
       - ".github/workflows/turnstile-verification-tests.yml"
   push:
     branches: ["main"]
@@ -59,11 +61,33 @@ permissions:
 jobs:
   deno-test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
+      - name: Test database-backed inbox idempotency on PostgreSQL
+        env:
+          PGHOST: localhost
+          PGPORT: 5432
+          PGUSER: postgres
+          PGPASSWORD: postgres
+          PGDATABASE: postgres
+        run: bash tests/inbox-idempotency-postgres.sh
       - name: Test Turnstile response validation
         run: deno test supabase/functions/_shared/turnstile-verification_test.ts supabase/functions/_shared/turnstile-siteverify-response_test.ts supabase/functions/_shared/inbox-request-body_test.ts supabase/functions/_shared/inbox-auth_test.ts supabase/functions/_shared/inbox-security-pipeline_test.ts supabase/functions/_shared/inbox-payload_test.ts supabase/functions/_shared/inbox-config_test.ts supabase/functions/_shared/inbox-rpc-result_test.ts supabase/functions/_shared/inbox-rpc-error_test.ts supabase/functions/_shared/inbox-contract-integration_test.ts
       - name: Test public inbox browser integration contract
