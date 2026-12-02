@@ -318,7 +318,7 @@
     const imageValue = button.getAttribute('data-share-image') || '';
     const imageUrl = imageValue ? new URL(imageValue, location.href).href : '';
     const description = button.getAttribute('data-share-text') || 'Check this out on Hapn:';
-    const text = description + '\\n' + url;
+    const text = description + '\n\n' + url;
 
     // Event poster shares must contain the image file. Never silently downgrade
     // an event-poster share to a link-only share.
@@ -336,7 +336,7 @@
           blob.type.indexOf('webp') !== -1 ? 'webp' :
           blob.type.indexOf('gif') !== -1 ? 'gif' : 'jpg';
         const file = new File([blob], 'hapn-event-poster.' + extension, { type: blob.type });
-        const shareData = { files: [file], title: title, text: text };
+        const shareData = { files: [file], title: title, text: text, url: url };
         if (!navigator.canShare(shareData)) {
           CE.toast('This browser cannot attach the poster image. Try Chrome on Android or download the poster.', 'error');
           return;
