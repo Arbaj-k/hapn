@@ -42,12 +42,13 @@ Deno.serve(async (req: Request) => {
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     const turnstileSecret = Deno.env.get("TURNSTILE_SECRET_KEY");
-    if (!hasRequiredInboxConfiguration({
+    const inboxConfig = {
       SUPABASE_URL: supabaseUrl,
       SUPABASE_ANON_KEY: anonKey,
       SUPABASE_SERVICE_ROLE_KEY: serviceRoleKey,
       TURNSTILE_SECRET_KEY: turnstileSecret,
-    })) {
+    };
+    if (!hasRequiredInboxConfiguration(inboxConfig)) {
       console.error("[submit-hapn-inbox] Missing required server configuration.");
       return json({ error: "The contact form is temporarily unavailable. Please try again later." }, 503);
     }
@@ -64,7 +65,7 @@ Deno.serve(async (req: Request) => {
     const pipeline = await runInboxSecurityPipeline(
       async () => {
         try {
-          const verifyBody = new URLSearchParams({ secret: turnstileSecret, response: turnstileToken });
+          const verifyBody = new URLSearchParams({ secret: inboxConfig.TURNSTILE_SECRET_KEY, response: turnstileToken });
           const clientIp = req.headers.get("CF-Connecting-IP");
           if (clientIp) verifyBody.set("remoteip", clientIp);
           const verifyResponse = await fetch(SITEVERIFY_URL, {
@@ -80,9 +81,9 @@ Deno.serve(async (req: Request) => {
       },
       async () => resolveInboxUserId(
         req.headers.get("Authorization") || "",
-        anonKey,
+        inboxConfig.SUPABASE_ANON_KEY,
         async (accessToken) => {
-          const authClient = createClient(supabaseUrl, anonKey, {
+          const authClient = createClient(inboxConfig.SUPABASE_URL, inboxConfig.SUPABASE_ANON_KEY, {
             auth: { persistSession: false, autoRefreshToken: false },
             global: { headers: { Authorization: "Bearer " + accessToken } },
           });
@@ -91,7 +92,7 @@ Deno.serve(async (req: Request) => {
         },
       ),
       async (userId) => {
-        const adminClient = createClient(supabaseUrl, serviceRoleKey, {
+        const adminClient = createClient(inboxConfig.SUPABASE_URL, inboxConfig.SUPABASE_SERVICE_ROLE_KEY, {
           auth: { persistSession: false, autoRefreshToken: false },
         });
         return await adminClient.rpc("submit_hapn_inbox", {
