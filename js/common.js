@@ -608,6 +608,67 @@
     db.auth.getSession().then(({ data }) => applySession(data && data.session)).catch(() => {});
   })();
 
+  /* Hapn PWA install experience. OneSignal owns the root service-worker scope;
+     its worker imports /sw.js so push and offline support share one registration. */
+  (function initHapnInstall() {
+    let installPrompt = null;
+    const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches ||
+      window.navigator.standalone === true;
+
+    function mountInstallButton() {
+      const nav = document.getElementById('site-nav');
+      if (!nav || document.getElementById('hapn-install-app')) return;
+      const button = document.createElement('button');
+      button.id = 'hapn-install-app';
+      button.type = 'button';
+      button.className = 'mobile-primary-link';
+      button.textContent = 'Install Hapn';
+      button.setAttribute('aria-label', 'Install Hapn app');
+      button.style.cssText = 'border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;padding:10px 0';
+      button.hidden = true;
+      button.addEventListener('click', async function () {
+        if (installPrompt) {
+          installPrompt.prompt();
+          const choice = await installPrompt.userChoice;
+          if (choice && choice.outcome === 'accepted') button.hidden = true;
+          installPrompt = null;
+          return;
+        }
+        if (isIOS) {
+          window.alert('To install Hapn: tap the Share button in Safari, then choose “Add to Home Screen”.');
+        }
+      });
+      nav.appendChild(button);
+      if (isIOS && !isStandalone) button.hidden = false;
+    }
+
+    function start() {
+      mountInstallButton();
+      if (isStandalone) return;
+      window.addEventListener('beforeinstallprompt', function (event) {
+        event.preventDefault();
+        installPrompt = event;
+        mountInstallButton();
+        const button = document.getElementById('hapn-install-app');
+        if (button) button.hidden = false;
+      });
+      window.addEventListener('appinstalled', function () {
+        installPrompt = null;
+        const button = document.getElementById('hapn-install-app');
+        if (button) button.hidden = true;
+        if (window.Hapn && typeof window.Hapn.toast === 'function') {
+          window.Hapn.toast('Hapn is installed on your device.', 'success');
+        }
+      });
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', start, { once: true });
+    } else start();
+  })();
+
   /* Load the student bell on pages using the shared site header. */
   const studentBell = document.createElement('script');
   studentBell.src = '/js/student-notifications.js?v=20261126bell1';
