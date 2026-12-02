@@ -14,7 +14,7 @@ export async function runInboxSecurityPipeline<T>(
 ): Promise<InboxSecurityResult<T>> {
   const challenge = await verifyTurnstile();
   if (challenge === "unavailable") return { kind: "turnstile-unavailable" };
-  if (challenge === "rejected") return { kind: "turnstile-rejected" };
+  if (challenge !== "valid") return { kind: "turnstile-rejected" };
 
   const auth = await resolveUser();
   if (!auth.ok) return { kind: "auth-rejected" };
