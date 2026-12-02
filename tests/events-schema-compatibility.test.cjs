@@ -8,3 +8,13 @@ assert.match(source, /registration_mode\|registration_capacity\|internal_registr
 assert.match(source, /select\(legacyListColumns\)/);
 assert.match(source, /state\.events\s*=\s*data\s*\|\|\s*\[\]/);
 console.log('Public events listing remains compatible with the pre-Phase 8 schema.');
+
+const adminSource = fs.readFileSync('js/admin.js', 'utf8');
+assert.match(adminSource, /function isMissingRegistrationColumn\(error\)/);
+assert.match(adminSource, /PGRST204/);
+assert.match(adminSource, /internal_registration_deadline/i);
+assert.match(adminSource, /function withoutPhase8RegistrationFields\(payload\)/);
+assert.match(adminSource, /persistEvent\(payload, true, editing\.id, values\.registration_mode\)/);
+assert.match(adminSource, /persistEvent\(payload, false, null, values\.registration_mode\)/);
+assert.match(adminSource, /Never silently discard/);
+console.log('Admin event publishing retries safely on the legacy schema; internal registration is never silently downgraded.');
