@@ -23,7 +23,7 @@ assert.match(edge, /Access-Control-Allow-Headers.*authorization, apikey, content
   'Supabase Edge Function preflight must allow the SDK request headers');
 assert.match(edge, /Deno\.env\.get\(["']TURNSTILE_SECRET_KEY["']/);
 assert.match(edge, /challenges\.cloudflare\.com\/turnstile\/v0\/siteverify/);
-assert.match(requestBody, /maxBytes = 16000/,
+assert.match(edge, /readInboxJsonBody\\(req\\.body, 16000\\)/,
   'The extracted request-body helper must enforce the 16KB limit');
 assert.match(requestBody, /getReader\(\)/,
   'Request body size must be enforced from the stream, even when Content-Length is absent');
