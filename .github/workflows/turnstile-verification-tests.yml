@@ -24,6 +24,7 @@ on:
       - "supabase/functions/_shared/inbox-rpc-error.ts"
       - "supabase/functions/_shared/inbox-contract-integration_test.ts"
       - "supabase/functions/submit-hapn-inbox/index.ts"
+      - "supabase/migrations/20261202100000_hapn_inbox_idempotency.sql"
       - "js/send-message.js"
       - "tests/public-inbox-turnstile.test.cjs"
       - ".github/workflows/turnstile-verification-tests.yml"
