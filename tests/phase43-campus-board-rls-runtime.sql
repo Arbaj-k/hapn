@@ -19,7 +19,7 @@ create table public.campus_posts(
 );
 create table public.campus_connect_requests(
  id uuid primary key, college_id uuid not null, post_id uuid not null references campus_posts,
- requester_id uuid not null, owner_id uuid not null, status text not null default 'pending'
+ requester_id uuid not null, owner_id uuid not null, status text not null default 'pending', check(requester_id <> owner_id)
 );
 create table public.campus_member_private(user_id uuid primary key, college_id uuid not null, whatsapp_phone text);
 create table public.campus_notifications(id uuid primary key, user_id uuid not null, read_at timestamptz);
@@ -36,7 +36,7 @@ insert into profiles values
  ('30000000-0000-4000-8000-000000000001','college_admin','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',true),
  ('30000000-0000-4000-8000-000000000002','college_admin','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',true);
 insert into campus_posts values
- ('40000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','active','all',null),
+ ('40000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','active','college',null),
  ('40000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000002','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','active','all',null),
  ('40000000-0000-4000-8000-000000000003','20000000-0000-4000-8000-000000000003','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','active','all',null);
 insert into campus_member_private values
