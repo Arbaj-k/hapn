@@ -20,6 +20,7 @@ assert.match(migration,/where p\.is_active = true and p\.role = 'student'/i,'pub
 assert.match(migration,/create or replace view public\.public_profiles[\s\S]*?case[\s\S]*?then p\.avatar_path[\s\S]*?else null/i,'legacy Auth-UUID paths must be hidden from public profiles');
 assert.match(migration,/set public_avatar_path = case[\s\S]*?else null/i,'legacy Auth-UUID paths must be hidden from public board posts');
 assert.match(migration,/create or replace function public\.sync_student_avatar_to_campus_posts[\s\S]*?else null/i,'future profile changes must preserve public-path filtering');
+assert.match(migration,/create or replace function public\.sync_campus_post_public_profile_id[\s\S]*?else null/i,'new Campus Board posts must not copy legacy Auth UUID avatar paths');
 assert.match(core,/profiles_avatar_path_owner/);
 assert.match(phase19,/Students upload own profile avatars/);
 assert.match(uploader,/const path=crypto\.randomUUID\(\)\+'\.'\+ext/);
