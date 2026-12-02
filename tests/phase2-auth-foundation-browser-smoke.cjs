@@ -31,8 +31,8 @@ const mockSupabase = `(() => {
   const user = {id:'phase2-auth-user',email:'student@example.test',user_metadata:{full_name:'Phase Two Student'}};
   let session = JSON.parse(localStorage.getItem('hapn-auth-session') || 'null');
   let authStateCallback = null;
-  window.__authCalls = [];
-  const record = (name,args) => window.__authCalls.push({name,args});
+  window.__authCalls = JSON.parse(localStorage.getItem('phase2-auth-calls') || '[]');
+  const record = (name,args) => { window.__authCalls.push({name,args}); localStorage.setItem('phase2-auth-calls',JSON.stringify(window.__authCalls)); };
   const saveSession = value => {
     session=value;
     if(value)localStorage.setItem('hapn-auth-session',JSON.stringify(value));
@@ -88,10 +88,10 @@ async function run(){
     // A saved session bypasses the login form and does not create another session.
     await page.goto(base+'/login/?next=%2Fafter-auth%2F');
     await page.waitForURL('**/after-auth/');
-    assert.equal(await page.evaluate(()=>window.__authCalls.filter(x=>x.name==='signInWithPassword').length),0);
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('phase2-auth-calls')).filter(x=>x.name==='signInWithPassword').length),1);
 
     // Google OAuth must use the same first-party callback and preserve next.
-    await page.evaluate(()=>sb.auth.signOut());
+    await page.evaluate(()=>localStorage.removeItem('hapn-auth-session'));
     await page.goto(base+'/login/?next=%2Fafter-auth%2F');
     await page.locator('#google-login').click();
     const oauth=await page.evaluate(()=>window.__authCalls.find(x=>x.name==='signInWithOAuth'));
@@ -101,12 +101,12 @@ async function run(){
     // PKCE callback exchanges the code, then follows the same-origin return path.
     await page.goto(base+'/auth/callback/?code=phase2-pkce&next=%2Fafter-auth%2F');
     await page.waitForURL('**/after-auth/');
-    assert.equal(await page.evaluate(()=>window.__authCalls.some(x=>x.name==='exchangeCodeForSession'&&x.args==='phase2-pkce')),true);
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('phase2-auth-calls')).some(x=>x.name==='exchangeCodeForSession'&&x.args==='phase2-pkce')),true);
 
     // Legacy access/refresh-token callback remains supported.
     await page.goto(base+'/auth/callback/?next=%2Fafter-auth%2F#access_token=legacy-access&refresh_token=legacy-refresh');
     await page.waitForURL('**/after-auth/');
-    const setSession=await page.evaluate(()=>window.__authCalls.find(x=>x.name==='setSession'));
+    const setSession=await page.evaluate(()=>JSON.parse(localStorage.getItem('phase2-auth-calls')).find(x=>x.name==='setSession'));
     assert.equal(setSession.args.access_token,'legacy-access');
     assert.equal(setSession.args.refresh_token,'legacy-refresh');
 
@@ -122,8 +122,12 @@ async function run(){
     await page.locator('#new-password').fill('updated-password-123');
     await page.locator('#reset-password-submit').click();
     await page.waitForFunction(()=>window.__authCalls.some(x=>x.name==='updateUser'));
-    const update=await page.evaluate(()=>window.__authCalls.find(x=>x.name==='updateUser'));
+    const update=await page.evaluate(()=>JSON.parse(localStorage.getItem('phase2-auth-calls')).find(x=>x.name==='updateUser'));
     assert.equal(update.args.password,'updated-password-123');
+
+    // Logout clears the shared persistent session.
+    await page.evaluate(()=>sb.auth.signOut());
+    assert.equal(await page.evaluate(()=>localStorage.getItem('hapn-auth-session')),null);
 
     // External and auth-loop return targets must never be followed.
     await page.goto(base+'/auth/callback/?code=phase2-safe&next=https%3A%2F%2Fevil.example');
@@ -132,10 +136,6 @@ async function run(){
     await page.goto(base+'/auth/callback/?code=phase2-loop&next=%2Flogin');
     await page.waitForURL('**/profile/');
     assert.equal(new URL(page.url()).origin,base);
-
-    // Logout clears the shared persistent session.
-    await page.evaluate(()=>sb.auth.signOut());
-    assert.equal(await page.evaluate(()=>localStorage.getItem('hapn-auth-session')),null);
 
     console.log('Phase 2 Auth foundation browser smoke passed: email signup confirmation state, no public role/verification assignment, password login, session reuse, Google OAuth callback URL, PKCE and legacy callback exchange, recovery email/callback/password update, safe return URLs, and logout.');
   }finally{
