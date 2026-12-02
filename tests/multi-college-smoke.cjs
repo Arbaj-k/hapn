@@ -39,6 +39,12 @@ for (const legacyPolicy of ['Admins with MFA can upload event posters','Admins w
 }
 assert.ok(eventPosterHardening.includes("and (select auth.jwt() ->> 'aal') = 'aal2'"), 'Forward poster policy must require AAL2');
 assert.ok(eventPosterHardening.includes("(storage.foldername(name))[1] = public.current_college_id()::text"), 'Forward poster policy must enforce college folder isolation');
+for (const legacyPolicy of ['Admins with MFA can read all events','Admins with MFA can insert events','Admins with MFA can update events','Admins with MFA can delete events']) {
+  assert.ok(eventPosterHardening.includes('drop policy if exists "' + legacyPolicy + '" on public.events'), 'Forward migration must remove broad global event policy: ' + legacyPolicy);
+}
+assert.ok(eventPosterHardening.includes('create policy "College admins insert own events"'), 'College Admin event insert must remain available');
+assert.ok(eventPosterHardening.includes('college_id = public.current_college_id()'), 'College Admin event writes must be restricted to their college');
+assert.ok(eventPosterHardening.includes("and (select auth.jwt() ->> 'aal') = 'aal2'"), 'Event and poster writes must require AAL2');
 assert.ok(!/grant\s+select\s+on\s+public\.event_archive\s+to\s+anon/i.test(migration), 'Archive must not be readable by anon');
 assert.ok(!/create\s+policy\s+\"Public can read archived event summaries\"/i.test(migration), 'Archive must not have a public read policy');
 assert.ok(migration.includes('create policy "Super admins manage archive"'), 'Archive must be Super Admin-only');
