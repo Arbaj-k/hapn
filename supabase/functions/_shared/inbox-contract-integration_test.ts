@@ -87,8 +87,8 @@ Deno.test("authenticated submission forwards only verified Auth user id", async 
 
 Deno.test("unexpected database errors never expose schema or permission details", () => {
   const result = classifyInboxRpcFailure({ message: "permission denied for table hapn_inbox; column secret_token" });
-  assertEquals(result.status, 400);
-  assertEquals(result.message, "Could not submit your message. Please check your details and try again.");
+  assertEquals(result.status, 500);
+  assertEquals(result.message, "The request could not be completed. Please try again later.");
 });
 
 Deno.test("database rate limit remains an explicit HTTP 429 contract", () => {
