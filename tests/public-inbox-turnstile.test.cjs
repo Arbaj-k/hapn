@@ -56,5 +56,6 @@ assert.match(idempotencyMigration, /return v_submission_id/);
 assert.match(idempotencyMigration, /already used for different details/);
 assert.ok(idempotencyMigration.includes("to service_role"));
 assert.ok(idempotencyMigration.includes("from public, anon, authenticated"));
-assert.ok(client.includes("sessionStorage.setItem('hapn_inbox_submission'"), "Idempotency key must survive page reloads");
-assert.ok(client.includes("p_idempotency_key=submissionKeyFor(requestPayload)"), "Each request must carry a stable key");
+assert.ok(client.includes("sessionStorage.setItem('hapn_inbox_submission',key)"), "Only the opaque idempotency key should persist across reloads");
+assert.ok(client.includes("form.addEventListener('input'"), "Editing the form must invalidate a previous submission key");
+assert.ok(client.includes("p_idempotency_key=submissionKeyFor()"), "Each request must carry a stable key");
