@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 
-const migration=fs.readFileSync('supabase/migrations/20261130190000_phase4_college_verification_student_profiles.sql','utf8');
+const migration=fs.readFileSync('supabase/migrations/20261130213827_phase4_college_verification_student_profiles.sql','utf8');
 const auth=fs.readFileSync('js/student-auth.js','utf8');
 const signup=fs.readFileSync('signup/index.html','utf8');
 const legacyFnStart=migration.indexOf('create or replace function public.handle_campus_member_signup()');
