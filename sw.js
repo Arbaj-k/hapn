@@ -1,3 +1,5 @@
+/* Isolate names when imported into the existing OneSignal root worker. */
+(() => {
 /* Hapn PWA service worker.
    Cache only public shell routes and static same-origin assets. Never cache authenticated
    or personalized pages, admin pages, Supabase responses, or private user data. */
@@ -87,3 +89,5 @@ self.addEventListener('fetch', (event) => {
     catch (_) { return Response.error(); }
   })());
 });
+
+})();
