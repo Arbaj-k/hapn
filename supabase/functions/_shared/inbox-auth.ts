@@ -8,9 +8,19 @@ export async function resolveInboxUserId(
   anonKey: string,
   getUser: (accessToken: string) => Promise<{ user: { id: string } | null; error: unknown | null }>,
 ): Promise<InboxAuthResult> {
-  const bearer = authorization.replace(/^Bearer\s+/i, "");
-  if (!bearer || bearer === anonKey) return { ok: true, userId: null };
+  // Only an actually absent header is a guest request. A malformed supplied
+  // credential must never silently downgrade to guest access.
+  if (authorization === "") return { ok: true, userId: null };
+
+  const match = /^Bearer\s+(\S+)$/i.exec(authorization);
+  if (!match) return { ok: false };
+
+  const bearer = match[1];
+  if (bearer === anonKey) return { ok: true, userId: null };
+
   const { user, error } = await getUser(bearer);
-  if (error || !user || typeof user.id !== "string" || !user.id) return { ok: false };
+  if (error || !user || typeof user.id !== "string" || !user.id || user.id.trim() !== user.id) {
+    return { ok: false };
+  }
   return { ok: true, userId: user.id };
 }
