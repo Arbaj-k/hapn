@@ -281,3 +281,33 @@ Deno.test("releases request stream reader locks after success and failure paths"
   });
   assertEquals(erroredStream.locked, false);
 });
+
+
+Deno.test("rejects malformed UTF-8 request bodies without exposing decoder errors", async () => {
+  const malformedUtf8 = new Uint8Array([0x7b, 0x22, 0x78, 0x22, 0x3a, 0xc3, 0x28, 0x7d]);
+  assertEquals(await readInboxJsonBody(streamOf(malformedUtf8)), {
+    ok: false,
+    status: 400,
+    error: "Invalid request body.",
+  });
+});
+
+
+Deno.test("rejects a range of malformed UTF-8 encodings with the same safe response", async () => {
+  const malformedSequences = [
+    new Uint8Array([0xc3]), // truncated two-byte sequence
+    new Uint8Array([0xe2, 0x28, 0xa1]), // invalid continuation byte
+    new Uint8Array([0xc0, 0xaf]), // overlong encoding
+    new Uint8Array([0xed, 0xa0, 0x80]), // encoded surrogate
+    new Uint8Array([0xf4, 0x90, 0x80, 0x80]), // code point above U+10FFFF
+  ];
+
+  for (const sequence of malformedSequences) {
+    const body = new Uint8Array([0x7b, 0x22, 0x78, 0x22, 0x3a, ...sequence, 0x7d]);
+    assertEquals(await readInboxJsonBody(streamOf(body)), {
+      ok: false,
+      status: 400,
+      error: "Invalid request body.",
+    });
+  }
+});
