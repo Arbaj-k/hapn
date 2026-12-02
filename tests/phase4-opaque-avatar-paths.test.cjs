@@ -1,0 +1,29 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+
+const migration = fs.readFileSync('supabase/migrations/20261202170000_phase4_opaque_profile_avatar_paths.sql','utf8');
+const core = fs.readFileSync('supabase/migrations/20261130213827_phase4_college_verification_student_profiles.sql','utf8');
+const phase19 = fs.readFileSync('supabase/migrations/20261201190000_phase19_profile_avatar_storage.sql','utf8');
+const uploader = fs.readFileSync('js/student-profile.js','utf8');
+const publicProfile = fs.readFileSync('js/public-student-profile.js','utf8');
+const header = fs.readFileSync('js/student-header.js','utf8');
+const board = fs.readFileSync('connect/board/index.html','utf8');
+
+assert.match(migration,/^--[\s\S]*?begin;/);
+assert.match(migration,/commit;\s*$/i);
+assert.match(migration,/position\('\/' in name\) = 0/i,'new avatar objects must be stored at the bucket root');
+assert.match(migration,/owner_id = \(select auth\.uid\(\)\)::text/i,'replace/delete must enforce object ownership');
+assert.match(migration,/p\.role = 'student'[\s\S]*?p\.is_active = true/i,'only active students may write avatars');
+assert.match(migration,/create or replace view public\.public_profiles[\s\S]*?case[\s\S]*?then p\.avatar_path[\s\S]*?else null/i,'legacy Auth-UUID paths must be hidden from public profiles');
+assert.match(migration,/set public_avatar_path = case[\s\S]*?else null/i,'legacy Auth-UUID paths must be hidden from public board posts');
+assert.match(migration,/create or replace function public\.sync_student_avatar_to_campus_posts[\s\S]*?else null/i,'future profile changes must preserve public-path filtering');
+assert.match(core,/profiles_avatar_path_owner/);
+assert.match(phase19,/Students upload own profile avatars/);
+assert.match(uploader,/const path=crypto\.randomUUID\(\)\+'\.'\+ext/);
+assert.doesNotMatch(uploader,/const path=user\.id\s*\+/);
+assert.match(publicProfile,/getPublicUrl\(profile\.avatar_url\)/);
+assert.match(header,/getPublicUrl\(profile\.avatar_path\)/);
+assert.match(board,/getPublicUrl\(r\.public_avatar_path\)/);
+
+console.log('Opaque avatar path regression checks passed (new root paths, owner-scoped writes, and legacy public-path suppression).');
