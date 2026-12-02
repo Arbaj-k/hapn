@@ -48,7 +48,9 @@ values
 ('aaaaaaaa-0000-4000-8000-000000000002','External Event',date '2099-12-01',time '12:00',true,'college','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
 ('aaaaaaaa-0000-4000-8000-000000000003','Draft Event',date '2099-12-01',time '12:00',false,'college','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
 ('aaaaaaaa-0000-4000-8000-000000000004','Expired Deadline',date '2099-12-01',time '12:00',true,'college','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
-('aaaaaaaa-0000-4000-8000-000000000005','Other College',date '2099-12-01',time '12:00',true,'college','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+('aaaaaaaa-0000-4000-8000-000000000005','Other College',date '2099-12-01',time '12:00',true,'college','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
+('aaaaaaaa-0000-4000-8000-000000000006','Already Started',date '2000-01-01',time '12:00',true,'college','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
+('aaaaaaaa-0000-4000-8000-000000000007','Missing Start Date',null,null,true,'college','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
 alter table public.events add column registration_mode text not null default 'external';
 alter table public.events add column registration_capacity integer;
 alter table public.events add column internal_registration_deadline timestamptz;
@@ -57,7 +59,9 @@ update public.events set registration_mode='internal',registration_capacity=1
 update public.events set internal_registration_deadline=now()-interval '1 day'
  where id='aaaaaaaa-0000-4000-8000-000000000004';
 update public.events set registration_mode='internal' where id in (
- 'aaaaaaaa-0000-4000-8000-000000000003','aaaaaaaa-0000-4000-8000-000000000004','aaaaaaaa-0000-4000-8000-000000000005'
+ 'aaaaaaaa-0000-4000-8000-000000000003','aaaaaaaa-0000-4000-8000-000000000004',
+ 'aaaaaaaa-0000-4000-8000-000000000005','aaaaaaaa-0000-4000-8000-000000000006',
+ 'aaaaaaaa-0000-4000-8000-000000000007'
 );
 \ir ../supabase/migrations/20261130290000_phase8_event_registration.sql
 insert into auth.sessions(id,user_id) values
@@ -72,6 +76,8 @@ begin
   if v.registration_status<>'registered' or v.seats_remaining<>0 then raise exception 'first registration did not reserve the only seat'; end if;
   select count(*) into v_count from public.event_registrations;
   if v_count<>1 then raise exception 'student did not see exactly their own registration'; end if;
+  select count(*) into v_count from public.my_event_registrations();
+  if v_count<>1 then raise exception 'my_event_registrations did not return the student own record'; end if;
 
   v_failed:=false;
   begin perform * from public.register_for_event('aaaaaaaa-0000-4000-8000-000000000001');
@@ -84,6 +90,12 @@ begin
   begin perform * from public.register_for_event('aaaaaaaa-0000-4000-8000-000000000001');
   exception when others then if sqlstate='P0001' then v_failed:=true; else raise; end if; end;
   if not v_failed then raise exception 'registration exceeded event capacity'; end if;
+
+  -- A student cannot cancel another student's registration.
+  v_failed:=false;
+  begin perform public.cancel_event_registration('aaaaaaaa-0000-4000-8000-000000000001');
+  exception when others then if sqlstate='P0002' then v_failed:=true; else raise; end if; end;
+  if not v_failed then raise exception 'student cancelled another student registration'; end if;
 
   perform set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
   perform set_config('request.jwt.claims','{"sub":"11111111-1111-4111-8111-111111111111","aal":"aal1"}',true);
@@ -137,6 +149,14 @@ begin
   begin perform * from public.register_for_event('aaaaaaaa-0000-4000-8000-000000000004');
   exception when others then if sqlstate='22023' then v_failed:=true; else raise; end if; end;
   if not v_failed then raise exception 'expired deadline accepted registration'; end if;
+  v_failed:=false;
+  begin perform * from public.register_for_event('aaaaaaaa-0000-4000-8000-000000000006');
+  exception when others then if sqlstate='22023' then v_failed:=true; else raise; end if; end;
+  if not v_failed then raise exception 'already-started event accepted registration'; end if;
+  v_failed:=false;
+  begin perform * from public.register_for_event('aaaaaaaa-0000-4000-8000-000000000007');
+  exception when others then if sqlstate='22023' then v_failed:=true; else raise; end if; end;
+  if not v_failed then raise exception 'event without a start date accepted registration'; end if;
 
   perform set_config('request.jwt.claim.sub','99999999-9999-4999-8999-999999999999',true);
   perform set_config('request.jwt.claims','{"sub":"99999999-9999-4999-8999-999999999999","aal":"aal2","session_id":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"}',true);
