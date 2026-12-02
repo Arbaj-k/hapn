@@ -62,7 +62,7 @@ assert.match(pkg, /not authorization to execute/i);
 assert.match(pkg, /Do not run `supabase db push`/i);
 assert.match(pkg, /migration repair/i);
 assert.match(pkg, /explicit approval/i);
-assert.match(pkg, /42 unmatched hosted rows/i);
+assert.match(pkg, /Forty-two hosted rows/i);
 assert.match(pkg, /98 anonymous/i);
 assert.match(pkg, /No production SQL[\s\S]*?changes were performed/i);
 
