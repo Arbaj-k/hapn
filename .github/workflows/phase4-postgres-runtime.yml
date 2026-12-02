@@ -12,8 +12,11 @@ on:
       - "tests/phase4-postgres-runtime.sql"
       - "tests/phase4-postgres-concurrency.sh"
       - ".github/workflows/phase4-postgres-runtime.yml"
+      - "supabase/migrations/20261130180000_inbox_turnstile_server_verification.sql"
+      - "tests/inbox-rpc-postgres-runtime.sql"
+      - "tests/inbox-rpc-postgres-concurrency.sh"
   pull_request:
-    branches: ["main"]
+    branches: ["main", "test/inbox-rpc-error-contract"]
     paths:
       - "supabase/migrations/20261130190000_phase4_college_verification_student_profiles.sql"
       - "supabase/migrations/20261130200000_phase4_finalize_student_verification.sql"
@@ -22,6 +25,9 @@ on:
       - "supabase/migrations/20261201180000_phase4_public_student_profile_ids.sql"
       - "tests/phase4-postgres-runtime.sql"
       - ".github/workflows/phase4-postgres-runtime.yml"
+      - "supabase/migrations/20261130180000_inbox_turnstile_server_verification.sql"
+      - "tests/inbox-rpc-postgres-runtime.sql"
+      - "tests/inbox-rpc-postgres-concurrency.sh"
   workflow_dispatch:
 
 permissions:
@@ -60,3 +66,32 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f tests/phase4-postgres-runtime.sql
       - name: Exercise concurrent token issuance and single-use completion
         run: bash tests/phase4-postgres-concurrency.sh
+
+  inbox-rpc-postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: hapn_inbox_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d hapn_inbox_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: hapn_inbox_test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply exact inbox RPC migration to disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f tests/inbox-rpc-postgres-runtime.sql
+      - name: Verify email and account rate limits under concurrent load
+        run: bash tests/inbox-rpc-postgres-concurrency.sh
