@@ -20,7 +20,7 @@ begin
  if not exists(select 1 from public.profiles where user_id='30000000-0000-4000-8000-000000000001' and role='student' and college_email_verified=false) then raise exception 'generic Auth backfill missing'; end if;
  if exists(select 1 from public.profiles where user_id='30000000-0000-4000-8000-000000000002') then raise exception 'pending invited identity was provisioned'; end if;
  if (select count(*) from public.campus_members) <> 10 then raise exception 'legacy memberships changed during migration'; end if;
- if (select count(*) from public.admin_audit_log where action='insert' and entity_type='profile') <> 11 then raise exception 'expected 11 profile backfill audit events'; end if;
+ if (select count(*) from public.admin_audit_log where action='profiles.insert' and target_table='profiles') <> 11 then raise exception 'expected 11 profile backfill audit events'; end if;
  if not exists(select 1 from pg_trigger where tgname='on_auth_user_created_campus_member' and not tgisinternal) then raise exception 'replacement Auth trigger missing'; end if;
 end $$;
 SQL
@@ -38,7 +38,7 @@ and not exists(select 1 from public.admin_invitations i where lower(i.email)=low
 on conflict(user_id) do nothing;
 do $$ begin
  if (select count(*) from public.profiles) <> 15 then raise exception 'backfill rerun changed profile count'; end if;
- if (select count(*) from public.admin_audit_log where action='insert' and entity_type='profile') <> 11 then raise exception 'backfill rerun emitted duplicate audit events'; end if;
+ if (select count(*) from public.admin_audit_log where action='profiles.insert' and target_table='profiles') <> 11 then raise exception 'backfill rerun emitted duplicate audit events'; end if;
 end $$;
 SQL
 # Test new personal-email signup: student profile is provisioned, but no college membership.
