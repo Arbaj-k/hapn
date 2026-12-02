@@ -62,12 +62,12 @@ begin
        or v_submission.first_name is distinct from pg_catalog.btrim(p_first_name)
        or v_submission.last_name is distinct from pg_catalog.btrim(p_last_name)
        or v_submission.email is distinct from pg_catalog.lower(pg_catalog.btrim(p_email))
-       or v_submission.phone is distinct from pg_catalog.nullif(pg_catalog.btrim(p_phone), '')
+       or v_submission.phone is distinct from nullif(pg_catalog.btrim(p_phone), '')
        or v_submission.message is distinct from pg_catalog.btrim(p_message)
        or v_submission.source_type is distinct from p_source_type
        or v_submission.source_id is distinct from p_source_id
        or (p_college_id is not null and v_submission.college_id is distinct from p_college_id)
-       or (p_source_label is not null and v_submission.source_label is distinct from pg_catalog.nullif(pg_catalog.btrim(p_source_label), '')) then
+       or (p_source_label is not null and v_submission.source_label is distinct from nullif(pg_catalog.btrim(p_source_label), '')) then
       raise exception 'This submission key was already used for different details.';
     end if;
 
