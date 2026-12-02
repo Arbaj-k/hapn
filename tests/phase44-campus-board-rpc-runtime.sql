@@ -94,9 +94,9 @@ do $$ begin
  end;
 end $$;
 reset role;
-do $ begin
+do $$ begin
  if (select status from campus_connect_requests where id='60000000-0000-4000-8000-000000000001') <> 'pending' then raise exception 'failed approval changed request status'; end if;
-end $;
+end $$;
 
 -- Profile RPC validates NULL fields and writes only the authenticated member's row/contact.
 set role authenticated;
@@ -111,12 +111,12 @@ do $$ begin
  perform public.update_campus_member_profile('  Owner Updated  ','2nd Year','+911234567890');
 end $$;
 reset role;
-do $ begin
+do $$ begin
  if (select full_name from campus_members where user_id='10000000-0000-4000-8000-000000000001') <> 'Owner Updated' then raise exception 'profile name not normalized'; end if;
  if (select academic_year from campus_members where user_id='10000000-0000-4000-8000-000000000001') <> '2nd Year' then raise exception 'academic year not saved'; end if;
  if (select whatsapp_phone from campus_member_private where user_id='10000000-0000-4000-8000-000000000001') <> '+911234567890' then raise exception 'private phone not saved'; end if;
  if exists(select 1 from campus_members where user_id='10000000-0000-4000-8000-000000000002' and full_name<>'Requester') then raise exception 'another member profile was modified'; end if;
-end $;
+end $$;
 
 -- Owner approval is atomic with notification creation; repeat response is rejected.
 set role authenticated;
@@ -131,10 +131,10 @@ do $$ begin
  end;
 end $$;
 reset role;
-do $ begin
+do $$ begin
  if (select status from campus_connect_requests where id='60000000-0000-4000-8000-000000000001') <> 'approved' then raise exception 'request not approved'; end if;
  if not exists(select 1 from campus_notifications where request_id='60000000-0000-4000-8000-000000000001' and user_id='10000000-0000-4000-8000-000000000002' and notification_type='approved') then raise exception 'approval notification missing'; end if;
-end $;
+end $$;
 
 -- Decline creates the matching notification without requiring an owner phone number.
 set role authenticated;
@@ -143,9 +143,9 @@ do $$ begin
  perform public.respond_to_campus_connect_request('60000000-0000-4000-8000-000000000002',false);
 end $$;
 reset role;
-do $ begin
+do $$ begin
  if (select status from campus_connect_requests where id='60000000-0000-4000-8000-000000000002') <> 'declined' then raise exception 'request not declined'; end if;
  if not exists(select 1 from campus_notifications where request_id='60000000-0000-4000-8000-000000000002' and notification_type='declined') then raise exception 'decline notification missing'; end if;
-end $;
+end $$;
 
 select 'Phase 44 Campus Board RPC runtime passed' as result;
