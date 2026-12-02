@@ -307,7 +307,7 @@
     });
   }
 
-  /* Share event details and the original poster URL; never download or attach a file. */
+  /* Share event details and attach the poster image when the receiving app supports files. */
   document.addEventListener('click', async function (event) {
     const button = event.target.closest('.share-button');
     if (!button) return;
@@ -318,15 +318,33 @@
     const imageValue = button.getAttribute('data-share-image') || '';
     const imageUrl = imageValue ? new URL(imageValue, location.href).href : '';
     const description = button.getAttribute('data-share-text') || 'Check this out on Hapn:';
-    const text = [description, url, imageUrl ? 'Poster image: ' + imageUrl : ''].filter(Boolean).join('\n');
+    const text = description + '\n' + url;
 
     if (navigator.share) {
       try {
+        // Web Share Level 2: send the actual poster file, not merely its URL.
+        if (imageUrl && navigator.canShare && window.File) {
+          const response = await fetch(imageUrl, { mode: 'cors', credentials: 'omit' });
+          if (!response.ok) throw new Error('Poster download failed: ' + response.status);
+          const blob = await response.blob();
+          if (!blob.type || !blob.type.startsWith('image/')) throw new Error('Poster is not a supported image');
+          const extension = blob.type.indexOf('png') !== -1 ? 'png' :
+            blob.type.indexOf('webp') !== -1 ? 'webp' :
+            blob.type.indexOf('gif') !== -1 ? 'gif' : 'jpg';
+          const file = new File([blob], 'hapn-event-poster.' + extension, { type: blob.type });
+          const shareData = { files: [file], title: title, text: text };
+          if (navigator.canShare(shareData)) {
+            await navigator.share(shareData);
+            return;
+          }
+        }
+
+        // Fallback: share the event URL; social apps can render its OG poster preview.
         await navigator.share({ title: title, text: text, url: url });
         return;
       } catch (error) {
         if (error && error.name === 'AbortError') return;
-        console.warn('Native event sharing failed:', error);
+        console.warn('Native event sharing failed; falling back to link copy:', error);
       }
     }
 
@@ -339,7 +357,7 @@
         const copied = document.execCommand('copy'); input.remove();
         if (!copied) throw new Error('Copy failed');
       }
-      CE.toast(imageUrl ? 'Event details and poster image link copied.' : 'Event link and details copied.', 'success');
+      CE.toast('Event link and details copied. Open the link to view the poster.', 'success');
     } catch (error) {
       CE.toast('Could not copy the event link. Please copy the page URL from your browser.', 'error');
     }
