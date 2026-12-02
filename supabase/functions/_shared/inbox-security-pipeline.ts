@@ -18,6 +18,13 @@ export async function runInboxSecurityPipeline<T>(
 
   const auth = await resolveUser();
   if (!auth.ok) return { kind: "auth-rejected" };
+  if (
+    typeof auth.userId !== "string" && auth.userId !== null ||
+    typeof auth.userId === "string" &&
+      (!auth.userId.length || auth.userId.trim() !== auth.userId)
+  ) {
+    return { kind: "auth-rejected" };
+  }
 
   const result = await submitPrivileged(auth.userId);
   return { kind: "submitted", data: result.data, error: result.error };
