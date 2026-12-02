@@ -279,6 +279,26 @@ end $;
 update storage.objects
 set name='ffffffff-ffff-4fff-8fff-ffffffffffff.webp'
 where bucket_id='profile-avatars' and name='cccccccc-cccc-4ccc-8ccc-cccccccccccc.png';
+-- A different active student must not be able to delete the first student's object.
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',false);
+delete from storage.objects
+where bucket_id='profile-avatars' and name='ffffffff-ffff-4fff-8fff-ffffffffffff.webp';
+do $
+begin
+  if not exists(select 1 from storage.objects where name='ffffffff-ffff-4fff-8fff-ffffffffffff.webp'
+      and owner_id='10000000-0000-4000-8000-000000000001') then
+    raise exception 'Another student deleted an avatar they do not own';
+  end if;
+end $;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',false);
+delete from storage.objects
+where bucket_id='profile-avatars' and name='ffffffff-ffff-4fff-8fff-ffffffffffff.webp';
+do $
+begin
+  if exists(select 1 from storage.objects where name='ffffffff-ffff-4fff-8fff-ffffffffffff.webp') then
+    raise exception 'Owner could not delete their own avatar';
+  end if;
+end $;
 reset role;
 do $
 begin
