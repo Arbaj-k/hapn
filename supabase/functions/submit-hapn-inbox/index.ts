@@ -5,6 +5,7 @@ import { resolveInboxUserId } from "../_shared/inbox-auth.ts";
 import { runInboxSecurityPipeline } from "../_shared/inbox-security-pipeline.ts";
 import { parseInboxPayload } from "../_shared/inbox-payload.ts";
 import { classifyInboxRpcFailure } from "../_shared/inbox-rpc-error.ts";
+import { isInboxSubmissionId } from "../_shared/inbox-rpc-result.ts";
 
 const ALLOWED_ORIGINS = new Set(["https://hapn.info", "https://www.hapn.info"]);
 const SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
@@ -104,6 +105,11 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Your session could not be verified. Please sign in again." }, 401);
     }
     const { data, error } = pipeline;
+
+    if (!error && !isInboxSubmissionId(data)) {
+      console.error("[submit-hapn-inbox] RPC returned an invalid submission identifier.");
+      return json({ error: "The request could not be completed. Please try again." }, 502);
+    }
 
     if (error) {
       const failure = classifyInboxRpcFailure(error);
