@@ -26,6 +26,13 @@ if [ "$successes" -ne 1 ]; then
   cat "$tmp"/*.err
   exit 1
 fi
+for i in $(seq 1 8); do
+  if [ ! -s "$tmp/one-$i.out" ] && ! grep -q "already have a pending verification request" "$tmp/one-$i.err"; then
+    echo "Concurrent request $i failed for an unexpected reason:"
+    cat "$tmp/one-$i.err"
+    exit 1
+  fi
+done
 
 # A second student already at the 3-per-24-hour limit must get zero accepted
 # requests even when eight sessions race at once.
@@ -53,4 +60,11 @@ if [ "$successes" -ne 0 ]; then
   cat "$tmp"/two-*.err
   exit 1
 fi
+for i in $(seq 1 8); do
+  if ! grep -q "too many manual verification requests" "$tmp/two-$i.err"; then
+    echo "Rate-limit request $i failed for an unexpected reason:"
+    cat "$tmp/two-$i.err"
+    exit 1
+  fi
+done
 echo "PostgreSQL concurrency integration passed: 1/8 accepted for pending guard; 0/8 accepted at 3-per-24h cap."
