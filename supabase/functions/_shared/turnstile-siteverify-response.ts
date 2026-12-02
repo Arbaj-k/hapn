@@ -1,3 +1,5 @@
+import { isValidHapnTurnstileVerification } from "./turnstile-verification.ts";
+
 export type TurnstileCheck =
   | { kind: "valid" }
   | { kind: "rejected" }
