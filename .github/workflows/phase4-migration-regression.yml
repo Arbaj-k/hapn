@@ -9,6 +9,11 @@ on:
       - "supabase/migrations/20261130213829_phase4_verification_request_cancellation_status.sql"
       - "supabase/migrations/20261130220000_phase4_atomic_email_verification_rate_limit.sql"
       - "supabase/migrations/20261201180000_phase4_public_student_profile_ids.sql"
+      - "supabase/migrations/20261201190000_phase19_profile_avatar_storage.sql"
+      - "supabase/migrations/20261202170000_phase4_opaque_profile_avatar_paths.sql"
+      - "tests/phase4-opaque-avatar-paths.test.cjs"
+      - "js/student-header.js"
+      - "js/public-student-profile.js"
       - "tests/phase4-migration-regression.test.cjs"
       - "tests/phase4-college-verification.test.cjs"
       - "js/student-profile.js"
@@ -23,6 +28,11 @@ on:
       - "supabase/migrations/20261130213829_phase4_verification_request_cancellation_status.sql"
       - "supabase/migrations/20261130220000_phase4_atomic_email_verification_rate_limit.sql"
       - "supabase/migrations/20261201180000_phase4_public_student_profile_ids.sql"
+      - "supabase/migrations/20261201190000_phase19_profile_avatar_storage.sql"
+      - "supabase/migrations/20261202170000_phase4_opaque_profile_avatar_paths.sql"
+      - "tests/phase4-opaque-avatar-paths.test.cjs"
+      - "js/student-header.js"
+      - "js/public-student-profile.js"
       - "tests/phase4-migration-regression.test.cjs"
       - "tests/phase4-college-verification.test.cjs"
       - "js/student-profile.js"
@@ -45,6 +55,7 @@ jobs:
         run: |
           node tests/phase4-migration-regression.test.cjs
           node tests/phase4-college-verification.test.cjs
+          node tests/phase4-opaque-avatar-paths.test.cjs
       - name: Validate adjacent profile privacy and browser contracts
         run: |
           node tests/public-student-profile.test.cjs

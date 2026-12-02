@@ -125,11 +125,16 @@ create table storage.buckets (
 create table storage.objects (
   id uuid primary key default gen_random_uuid(),
   bucket_id text not null references storage.buckets(id),
-  name text not null
+  name text not null,
+  owner_id text
 );
 alter table storage.objects enable row level security;
+grant select,insert,update,delete on storage.objects to authenticated,anon;
 create function storage.foldername(p_name text) returns text[] language sql immutable as $$
   select string_to_array(p_name,'/')
+$$;
+create function storage.filename(p_name text) returns text language sql immutable as $$
+  select (string_to_array(p_name,'/'))[array_length(string_to_array(p_name,'/'),1)]
 $$;
 
 create function public.is_real_campus_user() returns boolean
@@ -182,6 +187,9 @@ select user_id,college_id,'+911234567890' from public.campus_members;
 \ir ../supabase/migrations/20261130213829_phase4_verification_request_cancellation_status.sql
 \ir ../supabase/migrations/20261130220000_phase4_atomic_email_verification_rate_limit.sql
 \ir ../supabase/migrations/20261201180000_phase4_public_student_profile_ids.sql
+\ir ../supabase/migrations/20261201190000_phase19_profile_avatar_storage.sql
+\ir ../supabase/migrations/20261202160000_phase4_atomic_manual_verification_requests.sql
+\ir ../supabase/migrations/20261202170000_phase4_opaque_profile_avatar_paths.sql
 
 -- Avatar storage provisioning must be present and constrained by the documented contract.
 do $$
@@ -212,6 +220,92 @@ begin
     );
   if v_policy_count<>4 then
     raise exception 'expected four profile avatar storage policies, found %',v_policy_count;
+  end if;
+end $$;
+
+-- Opaque avatar paths: public projections hide legacy Auth-UUID paths and
+-- Storage writes require a root-level UUID object owned by the active student.
+update public.profiles
+set avatar_path=user_id::text||'/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.jpg'
+where user_id='10000000-0000-4000-8000-000000000001';
+insert into public.campus_posts(id,user_id,college_id,display_name,body,status,visibility)
+values('99999999-9999-4999-8999-999999999999',
+       '10000000-0000-4000-8000-000000000001',
+       'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','Legacy Student 1','avatar privacy test','active','college');
+do $$
+begin
+  if (select avatar_url from public.public_profiles where id=(select public_id from public.profiles where user_id='10000000-0000-4000-8000-000000000001')) is not null then
+    raise exception 'Legacy Auth UUID avatar path leaked through public_profiles';
+  end if;
+  if (select public_avatar_path from public.campus_posts where id='99999999-9999-4999-8999-999999999999') is not null then
+    raise exception 'Legacy Auth UUID avatar path leaked through Campus Board projection';
+  end if;
+end $$;
+update public.profiles
+set avatar_path='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb.webp'
+where user_id='10000000-0000-4000-8000-000000000001';
+do $$
+begin
+  if (select avatar_url from public.public_profiles where id=(select public_id from public.profiles where user_id='10000000-0000-4000-8000-000000000001')) <> 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb.webp' then
+    raise exception 'Opaque avatar path was not exposed through public_profiles';
+  end if;
+  if (select public_avatar_path from public.campus_posts where id='99999999-9999-4999-8999-999999999999') <> 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb.webp' then
+    raise exception 'Opaque avatar path was not synchronized to Campus Board';
+  end if;
+end $$;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',false);
+set role authenticated;
+insert into storage.objects(bucket_id,name,owner_id)
+values('profile-avatars','cccccccc-cccc-4ccc-8ccc-cccccccccccc.png',
+       '10000000-0000-4000-8000-000000000001');
+do $$
+declare rejected boolean:=false;
+begin
+  begin
+    insert into storage.objects(bucket_id,name,owner_id)
+    values('profile-avatars','10000000-0000-4000-8000-000000000001/dddddddd-dddd-4ddd-8ddd-dddddddddddd.png',
+           '10000000-0000-4000-8000-000000000001');
+  exception when insufficient_privilege then rejected:=true;
+  end;
+  if not rejected then raise exception 'Legacy Auth UUID-folder avatar upload was still allowed'; end if;
+  rejected:=false;
+  begin
+    insert into storage.objects(bucket_id,name,owner_id)
+    values('profile-avatars','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee.png',
+           '10000000-0000-4000-8000-000000000002');
+  exception when insufficient_privilege then rejected:=true;
+  end;
+  if not rejected then raise exception 'Student inserted avatar object owned by another user'; end if;
+end $$;
+update storage.objects
+set name='ffffffff-ffff-4fff-8fff-ffffffffffff.webp'
+where bucket_id='profile-avatars' and name='cccccccc-cccc-4ccc-8ccc-cccccccccccc.png';
+-- A different active student must not be able to delete the first student's object.
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',false);
+delete from storage.objects
+where bucket_id='profile-avatars' and name='ffffffff-ffff-4fff-8fff-ffffffffffff.webp';
+do $$
+begin
+  if not exists(select 1 from storage.objects where name='ffffffff-ffff-4fff-8fff-ffffffffffff.webp'
+      and owner_id='10000000-0000-4000-8000-000000000001') then
+    raise exception 'Another student deleted an avatar they do not own';
+  end if;
+end $$;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',false);
+delete from storage.objects
+where bucket_id='profile-avatars' and name='ffffffff-ffff-4fff-8fff-ffffffffffff.webp';
+do $$
+begin
+  if exists(select 1 from storage.objects where name='ffffffff-ffff-4fff-8fff-ffffffffffff.webp') then
+    raise exception 'Owner could not delete their own avatar';
+  end if;
+end $$;
+reset role;
+do $$
+begin
+  if not exists(select 1 from storage.objects where name='ffffffff-ffff-4fff-8fff-ffffffffffff.webp'
+      and owner_id='10000000-0000-4000-8000-000000000001') then
+    raise exception 'Owner could not rename their opaque avatar object';
   end if;
 end $$;
 
