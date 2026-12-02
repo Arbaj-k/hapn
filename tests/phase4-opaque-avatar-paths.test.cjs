@@ -15,6 +15,8 @@ assert.match(migration,/commit;\s*$/i);
 assert.match(migration,/position\('\/' in name\) = 0/i,'new avatar objects must be stored at the bucket root');
 assert.match(migration,/owner_id = \(select auth\.uid\(\)\)::text/i,'replace/delete must enforce object ownership');
 assert.match(migration,/p\.role = 'student'[\s\S]*?p\.is_active = true/i,'only active students may write avatars');
+assert.match(migration,/new\.public_id is distinct from old\.public_id/i,'the opaque public profile ID must remain protected from student edits');
+assert.match(migration,/where p\.is_active = true and p\.role = 'student'/i,'public profile view must exclude inactive and non-student profiles');
 assert.match(migration,/create or replace view public\.public_profiles[\s\S]*?case[\s\S]*?then p\.avatar_path[\s\S]*?else null/i,'legacy Auth-UUID paths must be hidden from public profiles');
 assert.match(migration,/set public_avatar_path = case[\s\S]*?else null/i,'legacy Auth-UUID paths must be hidden from public board posts');
 assert.match(migration,/create or replace function public\.sync_student_avatar_to_campus_posts[\s\S]*?else null/i,'future profile changes must preserve public-path filtering');
