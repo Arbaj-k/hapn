@@ -21,6 +21,7 @@ const connect = read('connect/index.html');
 const profilePage = read('profile/index.html');
 const eventsPage = read('events/index.html');
 const campusBoardPage = read('connect/board/index.html');
+const notificationsPage = read('connect/notifications/index.html');
 const adminPage = read('admin/college-verifications.html');
 const adminJs = read('js/admin-college-verifications.js');
 const postgresRuntime = read('tests/phase4-college-verification-postgres-runtime.sql');
@@ -139,5 +140,35 @@ assert.match(common, /student-header\.js/);
 assert.match(eventsPage, /common\.js/);
 assert.match(campusBoardPage, /student-header\.js/);
 assert.match(campusBoardPage, /location\.replace\('\/profile\/\?next='/);
+
+
+const boardIdentityStart = campusBoardPage.indexOf(' async me(){');
+const boardIdentityEnd = campusBoardPage.indexOf(' async updateMe(p){', boardIdentityStart);
+assert.ok(boardIdentityStart >= 0 && boardIdentityEnd > boardIdentityStart, 'Campus Board identity loader must remain testable');
+const boardIdentity = campusBoardPage.slice(boardIdentityStart, boardIdentityEnd);
+assert.ok(boardIdentity.indexOf("DB.rpc('ensure_campus_member')") >= 0, 'Campus Board must validate membership through the database');
+assert.ok(boardIdentity.indexOf("DB.rpc('ensure_campus_member')") < boardIdentity.indexOf("DB.from('campus_members')"), 'Membership validation must happen before reading the membership projection');
+assert.doesNotMatch(boardIdentity, /update_campus_member_profile/, "Opening Campus Board must not overwrite the student profile from editable Auth metadata");
+assert.match(boardIdentity, /S\.me\.name=String\(m\.full_name\|\|accountName\)/, 'Campus Board display name must come from the canonical member profile');
+
+
+const notificationIdentityStart = notificationsPage.indexOf(' async me(){');
+const notificationIdentityEnd = notificationsPage.indexOf(' async updateMe(p){', notificationIdentityStart);
+assert.ok(notificationIdentityStart >= 0 && notificationIdentityEnd > notificationIdentityStart, 'Campus notifications identity loader must remain testable');
+const notificationIdentity = notificationsPage.slice(notificationIdentityStart, notificationIdentityEnd);
+assert.ok(notificationIdentity.indexOf("DB.rpc('ensure_campus_member')") >= 0, 'Notifications must validate campus membership through the database');
+assert.ok(notificationIdentity.indexOf("DB.rpc('ensure_campus_member')") < notificationIdentity.indexOf("DB.from('campus_members')"), 'Notifications must validate membership before reading it');
+assert.doesNotMatch(notificationIdentity, /update_campus_member_profile/, "Opening notifications must not overwrite the student's saved profile name");
+assert.match(notificationsPage, /location\.replace\('\/profile\/\?next='/, 'Unverified students must be returned to profile verification from notifications');
+assert.match(notificationsPage, /if\(!S\.me\)\{S\.loading=false;render\(\);return;\}/, 'Private notifications must stop loading when verification redirects the student');
+assert.match(profile, /await loadColleges\(\);[\s\S]*await refreshProfile\(\)/, 'College catalogue must load independently before profile lookup');
+assert.match(profile, /showProvisioningPending\(error\)/, 'Missing student profile must show a clear recoverable pending state');
+assert.match(profile, /Colleges could not be loaded\. Please refresh\./, 'College catalogue failures must not leave a permanent loading placeholder');
+
+
+assert.match(profile, /update\(changes\)\.eq\('user_id',user\.id\)\.select\('user_id'\)\.maybeSingle\(\)/, 'Profile save must detect an RLS-filtered zero-row update');
+assert.match(profile, /update\(\{college_id:next\}\)\.eq\('user_id',user\.id\)\.select\('user_id'\)\.maybeSingle\(\)/, 'College changes must detect an RLS-filtered zero-row update');
+assert.match(profile, /if\(updateError\|\|!updated\)\{await sb\.storage\.from\('profile-avatars'\)\.remove\(\[path\]\)/, 'Failed avatar profile updates must clean up the uploaded object');
+assert.match(profile, /No active colleges are available right now\./, 'An empty college catalogue must not appear as an endless loading state');
 
 console.log('Phase 4 college verification and student profile smoke checks passed.');

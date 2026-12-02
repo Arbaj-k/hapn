@@ -75,6 +75,8 @@ async function loadColleges(){
  const {data,error}=await sb.from('colleges').select('id,name').eq('is_active',true).order('name');
  if(error)throw error;
  colleges=data||[];
+ if(!colleges.length){$('college-select').innerHTML='<option value="">No active colleges are available right now.</option>';$('college-select').disabled=true;return;}
+ $('college-select').disabled=false;
  $('college-select').innerHTML='<option value="">Choose your college</option>'+colleges.map(c=>'<option value="'+c.id+'">'+window.CE.esc(c.name)+'</option>').join('');
  if(profile?.college_id)$('college-select').value=profile.college_id;
 }
@@ -106,8 +108,9 @@ async function saveProfile(event){
   const changes=legacyProfileSchema
    ? {full_name:fullName}
    : {full_name:fullName,phone:phone||null,department:department||null,graduation_year:year,bio:bio||null};
-  const {error}=await sb.from('profiles').update(changes).eq('user_id',user.id);
+  const {data:updated,error}=await sb.from('profiles').update(changes).eq('user_id',user.id).select('user_id').maybeSingle();
   if(error)throw error;
+  if(!updated)throw new Error('Your profile was not updated. Refresh the page and try again.');
   await refreshProfile();
   notice(legacyProfileSchema?'Your name was saved. Other profile fields will unlock after the Hapn profile database update.':'Your profile has been saved.','success');
  }catch(error){notice(error.message||'Could not save your profile.','error');}
@@ -118,8 +121,9 @@ async function changeCollege(){
  if(next===profile.college_id)return;
  $('college-select').disabled=true;
  try{
-  const {error}=await sb.from('profiles').update({college_id:next}).eq('user_id',user.id);
+  const {data:updated,error}=await sb.from('profiles').update({college_id:next}).eq('user_id',user.id).select('user_id').maybeSingle();
   if(error)throw error;
+  if(!updated)throw new Error('Your college selection was not saved. Refresh the page and try again.');
   await refreshProfile();
   if(window.HapnCollegeSelection){
    await window.HapnCollegeSelection.ready;
@@ -176,12 +180,26 @@ async function uploadAvatar(event){
   const {error:uploadError}=await sb.storage.from('profile-avatars').upload(path,file,{cacheControl:'3600',upsert:false,contentType:file.type});
   if(uploadError)throw uploadError;
   const previous=profile.avatar_path;
-  const {error:updateError}=await sb.from('profiles').update({avatar_path:path}).eq('user_id',user.id);
-  if(updateError){await sb.storage.from('profile-avatars').remove([path]);throw updateError;}
+  const {data:updated,error:updateError}=await sb.from('profiles').update({avatar_path:path}).eq('user_id',user.id).select('user_id').maybeSingle();
+  if(updateError||!updated){await sb.storage.from('profile-avatars').remove([path]);throw updateError||new Error('Your profile photo was not saved. Refresh the page and try again.');}
   if(previous&&previous!==path)await sb.storage.from('profile-avatars').remove([previous]).catch(()=>{});
   await refreshProfile();notice('Profile photo updated.','success');
  }catch(error){notice(error.message||'Could not upload your profile photo.','error');}
  finally{event.target.value='';}
+}
+function disableProfileControls(){
+ ['save-profile','full-name','phone','department','graduation-year','bio','avatar-file','college-select','college-email','manual-email','student-note','send-verification','manual-submit'].forEach(id=>{
+  const el=$(id);if(el)el.disabled=true;
+ });
+}
+function showProvisioningPending(error){
+ disableProfileControls();
+ const box=$('verification-status');
+ if(box){
+  box.className='account-status pending';
+  box.textContent='Student profile setup is still pending. Your Hapn sign-in is safe. The profile database update must finish before you can edit profile details or verify your college.';
+ }
+ notice(error?.message||'Your student profile is not ready yet. Your sign-in is safe; please try again shortly.','info');
 }
 async function init(){
  if(!sb){notice(window.CE?.setupProblem?.()||'Hapn account service is unavailable.','error');return;}
@@ -191,16 +209,47 @@ async function init(){
  const {data:verified,error:authError}=await sb.auth.getUser();
  if(authError||!verified.user){await sb.auth.signOut();location.replace('/login/');return;}
  user=verified.user;
+
+ // Keep logout available even when a profile migration or college query is pending.
+ $('logout-btn').addEventListener('click',async()=>{
+  await sb.auth.signOut();
+  location.replace('/');
+ });
+
+ let collegeLoadError=null;
  try{
-  await refreshProfile();await loadColleges();await loadManualStatus();
- }catch(error){notice(error.message||'Could not load your profile.','error');return;}
- if(legacyProfileSchema)notice('Your account is using the older profile schema. Basic profile access is available; additional fields and college verification will unlock after the pending database update.','info');
+  // Load the college catalogue independently; a missing profile row must not
+  // leave the selector stuck forever on "Loading colleges…".
+  await loadColleges();
+ }catch(error){
+  collegeLoadError=error;
+  const select=$('college-select');
+  if(select)select.innerHTML='<option value="">Colleges could not be loaded. Please refresh.</option>';
+ }
+ try{
+  await refreshProfile();
+  if(!collegeLoadError)await loadManualStatus();
+ }catch(error){
+  if(error?.code==='PROFILE_PROVISIONING_PENDING'){
+   showProvisioningPending(error);
+  }else{
+   disableProfileControls();
+   notice(error.message||'Could not load your student profile.','error');
+  }
+  if(collegeLoadError)notice('College list could not be loaded. '+(collegeLoadError.message||'Please refresh and try again.'),'error');
+  return;
+ }
+
  $('profile-form').addEventListener('submit',saveProfile);
  $('college-select').addEventListener('change',changeCollege);
  $('college-email-form').addEventListener('submit',sendVerification);
  $('manual-verification-form').addEventListener('submit',requestManual);
  $('avatar-file').addEventListener('change',uploadAvatar);
- $('logout-btn').addEventListener('click',async()=>{await sb.auth.signOut();location.replace('/');});
+ if(collegeLoadError){
+  $('college-select').disabled=true;
+  notice('Your profile loaded, but the college list could not be loaded. '+(collegeLoadError.message||'Please refresh and try again.'),'error');
+ }
+ if(legacyProfileSchema)notice('Your account is using the older profile schema. Basic profile access is available; additional fields and college verification will unlock after the pending database update.','info');
 }
 document.addEventListener('DOMContentLoaded',init);
 })();
