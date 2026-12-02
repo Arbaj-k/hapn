@@ -48,11 +48,17 @@ async function createEventPreview(request) {
   const url = new URL(request.url);
   const userAgent = request.headers.get("user-agent") || "";
   if (!EVENT_CRAWLER.test(userAgent)) return null;
-  if ((url.pathname !== "/event" && url.pathname !== "/event/") || !url.searchParams.get("id")) return null;
+  // Support both legacy query URLs and current SEO-friendly /event/<slug>-<uuid>/ links.
+  const pathIdMatch = url.pathname.match(/^\\/event\\/(?:[^/]+-)?([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\\/?$/i);
+  const queryId = url.pathname === "/event" || url.pathname === "/event/"
+    ? url.searchParams.get("id")
+    : "";
+  const eventId = pathIdMatch ? pathIdMatch[1] : queryId;
+  if (!eventId) return null;
 
   try {
     const apiUrl = new URL(SUPABASE_URL + "/rest/v1/events");
-    apiUrl.searchParams.set("id", "eq." + url.searchParams.get("id"));
+    apiUrl.searchParams.set("id", "eq." + eventId);
     apiUrl.searchParams.set("is_published", "eq.true");
     // College-scoped events must never be exposed through public social previews.
     apiUrl.searchParams.set("visibility_scope", "eq.all");
@@ -76,7 +82,7 @@ async function createEventPreview(request) {
     const details = [event.date, event.time, event.venue].filter(Boolean).join(" · ");
     const description = event.short_description || [title, details].filter(Boolean).join(" — ");
     const image = absoluteImageUrl(event.poster_url);
-    const canonicalUrl = "https://hapn.info/event/?id=" + encodeURIComponent(event.id);
+    const canonicalUrl = pathIdMatch ? url.origin + url.pathname : "https://hapn.info/event/?id=" + encodeURIComponent(event.id);
     const imageTags = image ? `
   <meta property="og:image" content="${escapeHtml(image)}">
   <meta property="og:image:secure_url" content="${escapeHtml(image)}">
