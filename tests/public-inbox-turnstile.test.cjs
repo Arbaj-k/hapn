@@ -6,6 +6,7 @@ const client = fs.readFileSync('js/send-message.js', 'utf8');
 const edge = fs.readFileSync('supabase/functions/submit-hapn-inbox/index.ts', 'utf8');
 const migration = fs.readFileSync('supabase/migrations/20261130180000_inbox_turnstile_server_verification.sql', 'utf8');
 const turnstileValidator = fs.readFileSync('supabase/functions/_shared/turnstile-verification.ts', 'utf8');
+const turnstileResponse = fs.readFileSync('supabase/functions/_shared/turnstile-siteverify-response.ts', 'utf8');
 const worker = fs.readFileSync('cloudflare/production-headers-worker.js', 'utf8');
 
 assert.match(html, /challenges\.cloudflare\.com\/turnstile\/v0\/api\.js/);
@@ -28,7 +29,9 @@ assert.match(edge, /req\.body\?\.getReader\(\)/,
 assert.doesNotMatch(edge, /Number\(req\.headers\.get\(["']content-length["']\)/,
   'Content-Length must not be the sole request-size enforcement');
 assert.match(edge, /new TextDecoder\(["']utf-8["'], \{ fatal: true \}\)/);
-assert.match(edge, /isValidHapnTurnstileVerification\(verification\)/);
+assert.match(edge, /classifyTurnstileResponse\(verifyResponse\)/);
+assert.ok(turnstileResponse.includes('import { isValidHapnTurnstileVerification } from "./turnstile-verification.ts";'));
+assert.ok(turnstileResponse.includes('isValidHapnTurnstileVerification(payload)'));
 assert.match(turnstileValidator, /result\.success === true/);
 assert.match(turnstileValidator, /result\.hostname === "hapn\.info"/);
 assert.match(turnstileValidator, /result\.hostname === "www\.hapn\.info"/);
