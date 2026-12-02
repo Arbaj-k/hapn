@@ -44,6 +44,8 @@ create table storage.objects(
   owner_id text
 );
 alter table storage.objects enable row level security;
+create policy "Public can view profile avatars" on storage.objects
+for select to anon,authenticated using(bucket_id='profile-avatars');
 grant usage on schema storage to authenticated, anon;
 grant select,insert,update,delete on storage.objects to authenticated;
 grant select on storage.buckets to authenticated, anon;
