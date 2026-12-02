@@ -17,7 +17,7 @@ for (const phrase of [
   'not authorization to execute',
   'Do not run `supabase db push`',
   'Do not create one or use production as a test environment',
-  '42 hosted rows',
+  'Forty-two hosted rows',
   'remove_fest_activity_limit',
   'No production SQL, migration-ledger, Auth-user, storage, or Edge Function changes'
 ]) assert.ok(plan.includes(phrase), 'Missing safety contract: ' + phrase);
