@@ -6,11 +6,11 @@ on:
       - "tests/phase38-production-like-overlay.sql"
       - "tests/phase38-production-like-rehearsal.sh"
       - "tests/phase31-supabase-phase4-setup.sql"
-      - "supabase/migrations/20261130190000_phase4_college_verification_student_profiles.sql"
-      - "supabase/migrations/20261130200000_phase4_finalize_student_verification.sql"
-      - "supabase/migrations/20261130210000_phase4_verification_request_cancellation_status.sql"
-      - "supabase/migrations/20261130220000_phase4_atomic_email_verification_rate_limit.sql"
-      - "supabase/migrations/20261201180000_phase4_public_student_profile_ids.sql"
+      - "supabase/migrations/20261202170000_phase4_college_verification_student_profiles.sql"
+      - "supabase/migrations/20261202170100_phase4_finalize_student_verification.sql"
+      - "supabase/migrations/20261202170200_phase4_verification_request_cancellation_status.sql"
+      - "supabase/migrations/20261202170300_phase4_atomic_email_verification_rate_limit.sql"
+      - "supabase/migrations/20261202170400_phase4_public_student_profile_ids.sql"
       - ".github/workflows/phase38-production-like-rehearsal.yml"
   pull_request:
     branches: ["main"]
