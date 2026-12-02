@@ -27,7 +27,7 @@ create table public.events(
   is_published boolean not null default true,visibility_scope text not null default 'college',
   college_id uuid references public.colleges(id)
 );
-insert into public.colleges(id,name) values
+insert into public.colleges(id,name,is_active) values
 ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','College A'),
 ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','College B'),
 ('cccccccc-cccc-4ccc-8ccc-cccccccccccc','Inactive College',false);
