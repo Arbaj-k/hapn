@@ -289,7 +289,8 @@ const api={
  async me(){
   const {data:{session},error:sessionError}=await DB.auth.getSession();
   if(sessionError)dbError(sessionError);
-  if(!session?.user)return null;
+  if(!session?.user){S.authenticated=false;return null;}
+  S.authenticated=true;
   const accountName=String(session.user.user_metadata?.full_name||session.user.user_metadata?.name||session.user.email?.split('@')[0]||'Hapn student').trim();
   S.me={id:session.user.id,email:session.user.email,name:accountName};
 
@@ -346,7 +347,7 @@ const api={
 /* =========================================================
    STATE
    ========================================================= */
-const S = Object.assign(window.__CAMPUS_STATE__||{}, {view:'home',q:'',type:MARKET_MODE?'Buy / Sell':'All',posts:null,error:'',loading:true,me:null,notifTick:0,savedIds:[],reportedIds:[],requests:[],notifications:[],contactPhones:{},colleges:[],selectedCollegeId:''});window.__CAMPUS_STATE__=S;
+const S = Object.assign(window.__CAMPUS_STATE__||{}, {view:'home',q:'',type:MARKET_MODE?'Buy / Sell':'All',posts:null,error:'',loading:true,me:null,authenticated:false,notifTick:0,savedIds:[],reportedIds:[],requests:[],notifications:[],contactPhones:{},colleges:[],selectedCollegeId:''});window.__CAMPUS_STATE__=S;
 const NAV = [['home', 'Home', 'home'], ['explore', 'Explore', 'explore'], ['mine', 'My Posts', 'posts'], ['saved', 'Saved', 'bookmark'], ['notifs', 'Notifications', 'bell']];
 const NAV_BOTTOM = [['guidelines', 'Guidelines', 'book'], ['settings', 'Settings', 'settings'], ['help', 'Help & Support', 'help']];
 
@@ -396,7 +397,7 @@ function Sidebar() {
 function MobileHeader() {
   const dark = theme() === 'dark';
   if(S.publicMode) return `<div style="display:flex;align-items:baseline;gap:10px"><a class="logo" href="/" aria-label="Go to Hapn home" style="padding:0;text-decoration:none;color:inherit">hapn</a><span class="eyebrow" style="font-size:10px">SHARE N CARE</span></div>
-    <div class="r"><button class="btn sm" data-act="login">Sign in</button><button class="icon-btn" data-act="theme" aria-label="Toggle theme">${ic(dark ? 'sun' : 'moon')}</button></div>`;
+    <div class="r"><button class="btn sm" data-act="${S.authenticated?'profile':'login'}">${S.authenticated?'My profile':'Sign in'}</button><button class="icon-btn" data-act="theme" aria-label="Toggle theme">${ic(dark ? 'sun' : 'moon')}</button></div>`;
   return `<div style="display:flex;align-items:baseline;gap:10px"><a class="logo" href="/" aria-label="Go to Hapn home" style="padding:0;text-decoration:none;color:inherit">hapn</a><span class="eyebrow" style="font-size:10px">SHARE N CARE</span></div>
     <div class="r">
       <a class="icon-btn" href="/connect/notifications/" aria-label="Notifications" style="display:grid;place-items:center;text-decoration:none;position:relative">${ic('bell')}${unread() ? `<span class="badge">${unread()}</span>` : ''}</a><button class="icon-btn" data-go="guidelines" aria-label="Guidelines">${ic('book')}</button>
@@ -409,9 +410,9 @@ function MobileNav() {
   if(S.publicMode) return `
     <button class="active" data-go="home">${ic('home')}Home</button>
     <button data-go="explore">${ic('explore')}Explore</button>
-    <button class="plus" data-act="login" aria-label="Sign in to post">${ic('plus')}</button>
+    <button class="plus" data-act="${S.authenticated?'profile':'login'}" aria-label="${S.authenticated?'Complete student profile':'Sign in to post'}">${ic('plus')}</button>
     <button data-go="guidelines">${ic('book')}Guidelines</button>
-    <button data-act="login">${ic('link')}Connect</button>`;
+    <button data-act="${S.authenticated?'profile':'login'}">${ic('link')}${S.authenticated?'My profile':'Connect'}</button>`;
 
   const b = (id, label, icon) => `<button class="${S.view === id ? 'active' : ''}" data-go="${id}">${ic(icon)}${label}${id === 'notifs' && u ? `<span class="badge">${u}</span>` : ''}</button>`;
   return b('home', 'Home', 'home') + b('explore', 'Explore', 'explore') +
@@ -420,10 +421,12 @@ function MobileNav() {
 }
 function PageHead(eyebrow, title, sub, withActions) {
   const collegePicker = S.publicMode && !S.selectedCollegeId ? `<p class="sub" style="margin-top:14px">Please choose your college on the Hapn homepage first. <a href="/">Choose college</a></p>` : (S.publicMode && S.selectedCollegeName ? `<p class="sub" style="margin-top:8px">Showing posts for ${esc(S.selectedCollegeName)}</p>` : '');
+  const action = S.publicMode ? (S.authenticated ? 'profile' : 'login') : 'create';
+  const actionLabel = S.publicMode ? (S.authenticated ? 'Complete student profile' : 'Sign in to connect') : 'Create Post';
   return `<div class="eyebrow">${eyebrow}</div><h1>${title}</h1><p class="sub">${sub}</p>${collegePicker}` + (withActions ? `
     <div class="toolbar">
       <label class="search">${ic('search')}<input id="q" type="search" placeholder="Search anything around your campus..." value="${esc(S.q)}" aria-label="Search posts"></label>
-      <button class="btn" data-act="${S.publicMode?'login':'create'}">${ic('plus')} ${S.publicMode?'Sign in to post':'Create Post'}</button>
+      <button class="btn" data-act="${action}">${ic('plus')} ${actionLabel}</button>
     </div>` : '');
 }
 function Chips() {
@@ -526,7 +529,7 @@ function FeedBlock(list, emptyTitle, emptyText, showCta) {
 const V = {
   home() {
     const list = filtered((S.posts || []).filter(p => p.status !== 'hidden' && isLive(p)));
-    return PageHead(MARKET_MODE ? 'HAPNX MARKETPLACE' : 'CAMPUS COMMUNITY', MARKET_MODE ? 'HapnX.' : 'Campus Board.', MARKET_MODE ? 'Buy and sell items within your campus community. Check details and connect with the seller before making a deal.' : 'Everything happening around your campus, in one place.', true) + (S.publicMode ? '<div class="ack" style="margin:14px 0">Public preview · Choose your college to browse its posts. Sign in with your official college email to connect, save or publish.</div>' : '') + (MARKET_MODE ? '<div class="ack" style="margin:14px 0">Marketplace listings are student posts. Prices and item details are shared by sellers; verify an item before payment.</div>' : Chips()) +
+    return PageHead(MARKET_MODE ? 'HAPNX MARKETPLACE' : 'CAMPUS COMMUNITY', MARKET_MODE ? 'HapnX.' : 'Campus Board.', MARKET_MODE ? 'Buy and sell items within your campus community. Check details and connect with the seller before making a deal.' : 'Everything happening around your campus, in one place.', true) + (S.publicMode ? (S.authenticated ? '<div class="ack" style="margin:14px 0">You are signed in. Complete your student profile and verify your college to connect, save posts and publish. <a href="/profile/?next=%2Fconnect%2Fboard%2F">Finish student profile →</a></div>' : '<div class="ack" style="margin:14px 0">Public preview · Choose your college to browse. Create a Hapn account or sign in, complete your student profile, then verify your college email separately to connect, save or publish. <a href="/login/?next=%2Fconnect%2Fboard%2F">Sign in</a> · <a href="/signup/?next=%2Fprofile%2F%3Fnext%3D%252Fconnect%252Fboard%252F">Create student account</a></div>') : '') + (MARKET_MODE ? '<div class="ack" style="margin:14px 0">Marketplace listings are student posts. Prices and item details are shared by sellers; verify an item before payment.</div>' : Chips()) +
       FeedBlock(list, MARKET_MODE ? 'No listings yet' : 'Nothing here yet', S.q || S.type !== 'All' ? 'No posts match your search or filter.' : (MARKET_MODE ? 'Be the first to list an item for your campus.' : 'Be the first to post something for your campus.'), true);
   },
   explore() {
@@ -744,6 +747,7 @@ document.addEventListener('click', async (e) => {
   const el = e.target.closest('[data-go],[data-act],[data-type],[data-close],[data-typepick]');
   if (!el) return;
   if(el.dataset.act==='login') return requireCampusLogin();
+  if(el.dataset.act==='profile') return openStudentProfile();
   if(S.publicMode && ['create','connect','report','save','edit','extend','clearExpiry','complete','delete','doDelete','approve','doApprove','decline'].includes(el.dataset.act)) return requireCampusLogin();
   if (el.dataset.close && (e.target === el || el.tagName === 'BUTTON')) return closeModal();
   if (el.dataset.close) return;
@@ -846,6 +850,7 @@ document.addEventListener('submit', async (e) => {
 });
 
 function requireCampusLogin(){const next=location.pathname+location.search+location.hash;location.href='/connect/?next='+encodeURIComponent(next);}
+function openStudentProfile(){const next=location.pathname+location.search+location.hash;location.href='/profile/?next='+encodeURIComponent(next);}
 
 /* Init */
 load().then(() => {
