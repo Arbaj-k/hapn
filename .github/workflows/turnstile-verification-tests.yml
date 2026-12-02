@@ -2,7 +2,7 @@ name: Turnstile verification behavior tests
 
 on:
   pull_request:
-    branches: ["main", "test/inbox-rpc-error-contract", "test/inbox-rpc-postgres-runtime", "test/inbox-body-stream-boundaries", "test/inbox-body-utf8-byte-accounting", "test/inbox-body-stream-failure-handling", "fix/inbox-request-body-bounded-buffer", "test/inbox-body-midstream-failure", "fix/inbox-request-reader-acquisition", "test/inbox-body-invalid-chunk-type", "test/inbox-body-zero-byte-limit", "test/inbox-body-cancel-failure", "test/inbox-body-reader-lock-cleanup", "test/inbox-body-malformed-utf8", "test/inbox-body-invalid-utf8-sequences", "test/inbox-body-split-utf8-codepoints", "test/inbox-security-pipeline-gate-exceptions", "fix/inbox-security-pipeline-unexpected-challenge", "fix/inbox-security-pipeline-invalid-auth-result"]
+    branches: ["main", "test/inbox-rpc-error-contract", "test/inbox-rpc-postgres-runtime", "test/inbox-body-stream-boundaries", "test/inbox-body-utf8-byte-accounting", "test/inbox-body-stream-failure-handling", "fix/inbox-request-body-bounded-buffer", "test/inbox-body-midstream-failure", "fix/inbox-request-reader-acquisition", "test/inbox-body-invalid-chunk-type", "test/inbox-body-zero-byte-limit", "test/inbox-body-cancel-failure", "test/inbox-body-reader-lock-cleanup", "test/inbox-body-malformed-utf8", "test/inbox-body-invalid-utf8-sequences", "test/inbox-body-split-utf8-codepoints", "test/inbox-security-pipeline-gate-exceptions", "fix/inbox-security-pipeline-unexpected-challenge", "fix/inbox-security-pipeline-invalid-auth-result", "fix/inbox-validate-rpc-result-id"]
     paths:
       - "supabase/functions/_shared/turnstile-verification.ts"
       - "supabase/functions/_shared/turnstile-verification_test.ts"
@@ -16,6 +16,8 @@ on:
       - "supabase/functions/_shared/inbox-security-pipeline_test.ts"
       - "supabase/functions/_shared/inbox-payload.ts"
       - "supabase/functions/_shared/inbox-payload_test.ts"
+      - "supabase/functions/_shared/inbox-rpc-result.ts"
+      - "supabase/functions/_shared/inbox-rpc-result_test.ts"
       - "supabase/functions/_shared/inbox-rpc-error.ts"
       - "supabase/functions/_shared/inbox-contract-integration_test.ts"
       - "supabase/functions/submit-hapn-inbox/index.ts"
@@ -54,6 +56,6 @@ jobs:
         with:
           deno-version: v2.x
       - name: Test Turnstile response validation
-        run: deno test supabase/functions/_shared/turnstile-verification_test.ts supabase/functions/_shared/turnstile-siteverify-response_test.ts supabase/functions/_shared/inbox-request-body_test.ts supabase/functions/_shared/inbox-auth_test.ts supabase/functions/_shared/inbox-security-pipeline_test.ts supabase/functions/_shared/inbox-payload_test.ts supabase/functions/_shared/inbox-rpc-error_test.ts supabase/functions/_shared/inbox-contract-integration_test.ts
+        run: deno test supabase/functions/_shared/turnstile-verification_test.ts supabase/functions/_shared/turnstile-siteverify-response_test.ts supabase/functions/_shared/inbox-request-body_test.ts supabase/functions/_shared/inbox-auth_test.ts supabase/functions/_shared/inbox-security-pipeline_test.ts supabase/functions/_shared/inbox-payload_test.ts supabase/functions/_shared/inbox-rpc-result_test.ts supabase/functions/_shared/inbox-rpc-error_test.ts supabase/functions/_shared/inbox-contract-integration_test.ts
       - name: Type-check public inbox Edge Function
         run: deno check supabase/functions/submit-hapn-inbox/index.ts
