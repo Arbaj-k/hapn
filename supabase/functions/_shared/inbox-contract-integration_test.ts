@@ -5,6 +5,7 @@ import { runInboxSecurityPipeline } from "./inbox-security-pipeline.ts";
 import { classifyInboxRpcFailure } from "./inbox-rpc-error.ts";
 
 const validInput = {
+  p_idempotency_key: "123e4567-e89b-12d3-a456-426614174000",
   p_first_name: "  Campus ",
   p_last_name: " Student ",
   p_email: "STUDENT@EXAMPLE.TEST",
@@ -30,7 +31,7 @@ Deno.test("end-to-end guest submission passes normalized allowlisted payload to 
       calls.push("rpc");
       assertEquals(userId, null);
       assertEquals(Object.keys(parsed.payload).sort(), [
-        "p_college_id","p_email","p_first_name","p_last_name","p_message",
+        "p_college_id","p_email","p_first_name","p_idempotency_key","p_last_name","p_message",
         "p_phone","p_source_id","p_source_label","p_source_type",
       ]);
       return { data: "inbox-row-id", error: null };
