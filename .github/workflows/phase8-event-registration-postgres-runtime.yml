@@ -12,6 +12,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: phase8-registration-runtime
+  cancel-in-progress: false
+
 jobs:
   postgres-runtime:
     runs-on: ubuntu-latest
