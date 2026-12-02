@@ -23,13 +23,12 @@ assert.match(edge, /Access-Control-Allow-Headers.*authorization, apikey, content
   'Supabase Edge Function preflight must allow the SDK request headers');
 assert.match(edge, /Deno\.env\.get\(["']TURNSTILE_SECRET_KEY["']/);
 assert.match(edge, /challenges\.cloudflare\.com\/turnstile\/v0\/siteverify/);
-assert.match(requestBody, /maxBytes = 16000/,
-  'The extracted request-body helper must enforce the 16KB limit');
+assert.ok(edge.includes("readInboxJsonBody(req.body, 16000)"), "Edge Function must enforce the 16KB request limit");
 assert.match(requestBody, /getReader\(\)/,
   'Request body size must be enforced from the stream, even when Content-Length is absent');
 assert.doesNotMatch(edge, /Number\(req\.headers\.get\(["']content-length["']\)/,
   'Content-Length must not be the sole request-size enforcement');
-assert.match(requestBody, /new TextDecoder\([\"']utf-8[\"'], \\{ fatal: true \\}\\)/);
+assert.ok(requestBody.includes('fatal: true') && requestBody.includes('new TextDecoder'), 'Request JSON must be decoded as strict UTF-8');
 assert.match(edge, /classifyTurnstileResponse\(verifyResponse\)/);
 assert.match(turnstileValidator, /result\.success === true/);
 assert.match(turnstileValidator, /result\.hostname === "hapn\.info"/);
@@ -43,3 +42,8 @@ assert.match(migration, /v_email_day >= 8/);
 assert.match(migration, /v_user_day >= 12/);
 assert.match(worker, /https:\/\/challenges\.cloudflare\.com/);
 console.log('Public inbox Turnstile server-verification checks passed.');
+
+assert.ok(client.includes('if(submissionInFlight)return;'), 'Repeated submit events must be ignored while a request is in flight');
+assert.ok(client.includes('submissionInFlight=false'), 'Client must track an in-flight submission independently of button disabled state');
+assert.ok(client.includes('submissionInFlight=true;button.disabled=true;'));
+assert.ok(client.includes('finally{submissionInFlight=false;'), 'The in-flight lock must always release after success or failure');

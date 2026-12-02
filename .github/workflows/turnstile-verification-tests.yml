@@ -1,8 +1,10 @@
 name: Turnstile verification behavior tests
+# Includes public inbox browser contract checks for submit locking.
+# Request body limit is asserted at the Edge Function call site.
 
 on:
   pull_request:
-    branches: ["main", "test/inbox-rpc-error-contract", "test/inbox-rpc-postgres-runtime", "test/inbox-body-stream-boundaries", "test/inbox-body-utf8-byte-accounting", "test/inbox-body-stream-failure-handling", "fix/inbox-request-body-bounded-buffer", "test/inbox-body-midstream-failure", "fix/inbox-request-reader-acquisition", "test/inbox-body-invalid-chunk-type", "test/inbox-body-zero-byte-limit", "test/inbox-body-cancel-failure", "test/inbox-body-reader-lock-cleanup", "test/inbox-body-malformed-utf8", "test/inbox-body-invalid-utf8-sequences", "test/inbox-body-split-utf8-codepoints", "test/inbox-security-pipeline-gate-exceptions", "fix/inbox-security-pipeline-unexpected-challenge", "fix/inbox-security-pipeline-invalid-auth-result", "fix/inbox-validate-rpc-result-id", "test/turnstile-siteverify-body-read-failures", "fix/inbox-reject-blank-server-config", "fix/inbox-reject-malformed-authorization", "fix/inbox-auth-lookup-fail-closed", "fix/inbox-rpc-throws-fail-closed", "fix/inbox-rpc-error-status-contract"]
+    branches: ["main", "test/inbox-rpc-error-contract", "test/inbox-rpc-postgres-runtime", "test/inbox-body-stream-boundaries", "test/inbox-body-utf8-byte-accounting", "test/inbox-body-stream-failure-handling", "fix/inbox-request-body-bounded-buffer", "test/inbox-body-midstream-failure", "fix/inbox-request-reader-acquisition", "test/inbox-body-invalid-chunk-type", "test/inbox-body-zero-byte-limit", "test/inbox-body-cancel-failure", "test/inbox-body-reader-lock-cleanup", "test/inbox-body-malformed-utf8", "test/inbox-body-invalid-utf8-sequences", "test/inbox-body-split-utf8-codepoints", "test/inbox-security-pipeline-gate-exceptions", "fix/inbox-security-pipeline-unexpected-challenge", "fix/inbox-security-pipeline-invalid-auth-result", "fix/inbox-validate-rpc-result-id", "test/turnstile-siteverify-body-read-failures", "fix/inbox-reject-blank-server-config", "fix/inbox-reject-malformed-authorization", "fix/inbox-auth-lookup-fail-closed", "fix/inbox-rpc-throws-fail-closed", "fix/inbox-rpc-error-status-contract", "fix/inbox-client-double-submit-guard"]
     paths:
       - "supabase/functions/_shared/turnstile-verification.ts"
       - "supabase/functions/_shared/turnstile-verification_test.ts"
@@ -23,6 +25,8 @@ on:
       - "supabase/functions/_shared/inbox-rpc-error.ts"
       - "supabase/functions/_shared/inbox-contract-integration_test.ts"
       - "supabase/functions/submit-hapn-inbox/index.ts"
+      - "js/send-message.js"
+      - "tests/public-inbox-turnstile.test.cjs"
       - ".github/workflows/turnstile-verification-tests.yml"
   push:
     branches: ["main"]
@@ -59,5 +63,7 @@ jobs:
           deno-version: v2.x
       - name: Test Turnstile response validation
         run: deno test supabase/functions/_shared/turnstile-verification_test.ts supabase/functions/_shared/turnstile-siteverify-response_test.ts supabase/functions/_shared/inbox-request-body_test.ts supabase/functions/_shared/inbox-auth_test.ts supabase/functions/_shared/inbox-security-pipeline_test.ts supabase/functions/_shared/inbox-payload_test.ts supabase/functions/_shared/inbox-config_test.ts supabase/functions/_shared/inbox-rpc-result_test.ts supabase/functions/_shared/inbox-rpc-error_test.ts supabase/functions/_shared/inbox-contract-integration_test.ts
+      - name: Test public inbox browser integration contract
+        run: node tests/public-inbox-turnstile.test.cjs
       - name: Type-check public inbox Edge Function
         run: deno check supabase/functions/submit-hapn-inbox/index.ts

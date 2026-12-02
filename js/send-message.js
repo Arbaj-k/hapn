@@ -3,7 +3,7 @@
 const $=id=>document.getElementById(id),form=$('inbox-form'),status=$('inbox-status'),button=$('send-button');
 const params=new URLSearchParams(location.search),sourceType=['event_report','campus_post_report'].includes(params.get('source'))?params.get('source'):'message',sourceId=params.get('id')||null,sourceLabel=params.get('label')||'',esc=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const TURNSTILE_SITEKEY='0x4AAAAAAGZcszvUjRbQM44Q'; // Existing Cloudflare Managed widget: Hapn Public Contact Form.
-let turnstileWidget=null,turnstileToken='';
+let turnstileWidget=null,turnstileToken='',submissionInFlight=false;
 function note(text,error){status.hidden=false;status.className='inbox-status'+(error?' error':'');status.textContent=text;}
 function resetChallenge(){turnstileToken='';button.disabled=true;if(turnstileWidget!==null&&window.turnstile)window.turnstile.reset(turnstileWidget);}
 function mountTurnstile(){
@@ -44,8 +44,9 @@ async function init(){
  }
  form.addEventListener('submit',async e=>{
   e.preventDefault();
+  if(submissionInFlight)return;
   if(!turnstileToken){note('Please complete the security check before sending.',true);button.disabled=true;return;}
-  button.disabled=true;button.textContent='Sending…';status.hidden=true;
+  submissionInFlight=true;button.disabled=true;button.textContent='Sending…';status.hidden=true;
   try{
    const {data,error}=await sb.functions.invoke('submit-hapn-inbox',{body:{
     p_college_id:$('college').value,p_first_name:$('first-name').value.trim(),p_last_name:$('last-name').value.trim(),
@@ -56,7 +57,7 @@ async function init(){
    if(!data?.success)throw new Error(data?.error||'Could not submit your message.');
    form.reset();$('college').value='';note('Your message has been sent. Thank you for contacting Hapn.');window.scrollTo({top:0,behavior:'smooth'});
   }catch(err){note(err.message||'Could not send your message. Please try again.',true);}
-  finally{button.textContent='Send Message';resetChallenge();}
+  finally{submissionInFlight=false;button.textContent='Send Message';resetChallenge();}
  });
 }
 init().catch(()=>note('Could not load the message form. Please refresh.',true));
