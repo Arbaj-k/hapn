@@ -41,3 +41,15 @@ insert into auth.users(id,email,email_confirmed_at) values
 insert into public.profiles(user_id,role,is_active,college_id) values
 ('11111111-1111-1111-1111-111111111111','student',true,'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'),
 ('22222222-2222-2222-2222-222222222222','student',true,'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa');
+
+-- Hold the winning transaction open after the RPC's advisory lock has been
+-- acquired, forcing the other test sessions to contend on the same lock.
+create or replace function public.test_delay_verification_insert()
+returns trigger language plpgsql as $$
+begin
+  perform pg_sleep(0.5);
+  return new;
+end $$;
+create trigger test_delay_verification_insert
+before insert on public.college_verification_requests
+for each row execute function public.test_delay_verification_insert();
