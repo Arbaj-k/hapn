@@ -8,8 +8,8 @@ alter table public.profiles
 alter table public.profiles
   add constraint profiles_avatar_path_owner check (
     avatar_path is null or
-    avatar_path ~ ('^' || user_id::text || '/[0-9a-fA-F-]{36}[.](jpg|jpeg|png|webp)$') or
-    avatar_path ~ '^[0-9a-fA-F-]{36}[.](jpg|jpeg|png|webp)$'
+    avatar_path ~ ('^' || user_id::text || '/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}[.](jpg|jpeg|png|webp)$') or
+    avatar_path ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}[.](jpg|jpeg|png|webp)$'
   );
 
 create or replace function public.guard_student_profile_update()
@@ -33,8 +33,8 @@ begin
         using errcode = '42501';
     end if;
     if new.avatar_path is distinct from old.avatar_path and new.avatar_path is not null
-       and new.avatar_path !~ ('^' || old.user_id::text || '/[0-9a-fA-F-]{36}[.](jpg|jpeg|png|webp)$')
-       and new.avatar_path !~ '^[0-9a-fA-F-]{36}[.](jpg|jpeg|png|webp)$' then
+       and new.avatar_path !~ ('^' || old.user_id::text || '/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}[.](jpg|jpeg|png|webp)$')
+       and new.avatar_path !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}[.](jpg|jpeg|png|webp)$' then
       raise exception 'Invalid avatar storage path' using errcode = '22023';
     end if;
   end if;
@@ -116,7 +116,7 @@ select
   p.public_id as id,
   p.full_name,
   case
-    when p.avatar_path ~ '^[0-9a-fA-F-]{36}[.](jpg|jpeg|png|webp)$' then p.avatar_path
+    when p.avatar_path ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}[.](jpg|jpeg|png|webp)$' then p.avatar_path
     else null
   end as avatar_url,
   p.college_id,
@@ -139,7 +139,7 @@ declare
   public_avatar text;
 begin
   public_avatar := case
-    when new.avatar_path ~ '^[0-9a-fA-F-]{36}[.](jpg|jpeg|png|webp)$' then new.avatar_path
+    when new.avatar_path ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}[.](jpg|jpeg|png|webp)$' then new.avatar_path
     else null
   end;
   if new.avatar_path is distinct from old.avatar_path then
@@ -160,13 +160,13 @@ revoke all on function public.sync_student_avatar_to_campus_posts() from public,
 
 update public.campus_posts cp
 set public_avatar_path = case
-  when p.avatar_path ~ '^[0-9a-fA-F-]{36}[.](jpg|jpeg|png|webp)$' then p.avatar_path
+  when p.avatar_path ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}[.](jpg|jpeg|png|webp)$' then p.avatar_path
   else null
 end
 from public.profiles p
 where p.user_id = cp.user_id
   and cp.public_avatar_path is distinct from case
-    when p.avatar_path ~ '^[0-9a-fA-F-]{36}[.](jpg|jpeg|png|webp)$' then p.avatar_path
+    when p.avatar_path ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}[.](jpg|jpeg|png|webp)$' then p.avatar_path
     else null
   end;
 
