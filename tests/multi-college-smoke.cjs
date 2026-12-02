@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const read = (p) => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
 const migration = read('supabase/migrations/20261112_multi_college_platform.sql');
+const eventPosterHardening = read('supabase/migrations/20261202123000_harden_event_poster_college_scope.sql');
 const disableArchiveMigration = read('supabase/migrations/20261115000600_disable_event_archive.sql');
 const home = read('index.html');
 const publicEvents = read('events.html');
@@ -33,6 +34,11 @@ for (const legacyPolicy of ['Admins with MFA can upload event posters','Admins w
 }
 assert.ok(migration.includes("and (select auth.jwt() ->> 'aal') = 'aal2'"), 'Poster writes must require AAL2');
 assert.ok(migration.includes("(storage.foldername(name))[1] = public.current_college_id()::text"), 'College Admin poster writes must stay inside their assigned college folder');
+for (const legacyPolicy of ['Admins with MFA can upload event posters','Admins with MFA can update event posters','Admins with MFA can delete event posters']) {
+  assert.ok(eventPosterHardening.includes('drop policy if exists "' + legacyPolicy + '" on storage.objects'), 'Forward migration must remove broad legacy policy: ' + legacyPolicy);
+}
+assert.ok(eventPosterHardening.includes("and (select auth.jwt() ->> 'aal') = 'aal2'"), 'Forward poster policy must require AAL2');
+assert.ok(eventPosterHardening.includes("(storage.foldername(name))[1] = public.current_college_id()::text"), 'Forward poster policy must enforce college folder isolation');
 assert.ok(!/grant\s+select\s+on\s+public\.event_archive\s+to\s+anon/i.test(migration), 'Archive must not be readable by anon');
 assert.ok(!/create\s+policy\s+\"Public can read archived event summaries\"/i.test(migration), 'Archive must not have a public read policy');
 assert.ok(migration.includes('create policy "Super admins manage archive"'), 'Archive must be Super Admin-only');
