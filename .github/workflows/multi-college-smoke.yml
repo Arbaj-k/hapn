@@ -72,6 +72,8 @@ jobs:
         run: node tests/browser-reference-trigger-hardening.test.cjs
       - name: Run unused anon DML privilege checks
         run: node tests/unused-anon-dml-hardening.test.cjs
+      - name: Run Phase 38 public event-submission ACL checks
+        run: node tests/phase38-public-event-submission-acl.test.cjs
       - name: Run internal function EXECUTE checks
         run: node tests/internal-function-execute-hardening.test.cjs
       - name: Run browser TRUNCATE privilege checks
@@ -177,6 +179,8 @@ jobs:
           psql -h 127.0.0.1 -U postgres -d hapn_campus_identity_runtime -v ON_ERROR_STOP=1 -f tests/campus-post-identity-forward-hardening-postgres-runtime.sql
           createdb -h 127.0.0.1 -U postgres hapn_browser_truncate_runtime
           psql -h 127.0.0.1 -U postgres -d hapn_browser_truncate_runtime -v ON_ERROR_STOP=1 -f tests/browser-truncate-hardening-postgres-runtime.sql
+          createdb -h 127.0.0.1 -U postgres hapn_phase38_event_submission_acl
+          psql -h 127.0.0.1 -U postgres -d hapn_phase38_event_submission_acl -v ON_ERROR_STOP=1 -f tests/phase38-public-event-submission-acl-postgres-runtime.sql
 
   supabase-auth-mfa-runtime:
     runs-on: ubuntu-latest
