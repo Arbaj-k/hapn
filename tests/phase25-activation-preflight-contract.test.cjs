@@ -23,7 +23,7 @@ assert.ok(migrationPaths.every((p, i) => sql[i].length > 100), 'Every activation
 // Keep the dependency chain explicit: Phase 3 -> Phase 4 -> public IDs -> avatar storage.
 assert.deepEqual(migrationPaths.map(p => p.match(/\/(\d{14})_/)[1]), [
   '20261130000200','20261130000300','20261130000400','20261130000500',
-  '20261130190000','20261130200000','20261130210000','20261130220000',
+  '20261130213827','20261130213828','20261130213829','20261130220000',
   '20261201180000','20261201190000'
 ]);
 
