@@ -128,3 +128,14 @@ Deno.test("explicit guest identity remains valid after auth result validation", 
   assertEquals(result, { kind: "submitted", data: "guest-row", error: null });
   assertEquals(calls, ["null"]);
 });
+
+Deno.test("privileged RPC exception returns unavailable and never reports submission success", async () => {
+  const calls: string[] = [];
+  const result = await runInboxSecurityPipeline(
+    async () => { calls.push("turnstile"); return "valid"; },
+    async () => { calls.push("auth"); return { ok: true, userId: null }; },
+    async () => { calls.push("rpc"); throw new Error("network timeout"); },
+  );
+  assertEquals(result, { kind: "rpc-unavailable" });
+  assertEquals(calls, ["turnstile", "auth", "rpc"]);
+});
