@@ -1,0 +1,59 @@
+name: Turnstile verification behavior tests
+
+on:
+  pull_request:
+    branches: ["main", "test/inbox-rpc-error-contract", "test/inbox-rpc-postgres-runtime"]
+    paths:
+      - "supabase/functions/_shared/turnstile-verification.ts"
+      - "supabase/functions/_shared/turnstile-verification_test.ts"
+      - "supabase/functions/_shared/turnstile-siteverify-response.ts"
+      - "supabase/functions/_shared/turnstile-siteverify-response_test.ts"
+      - "supabase/functions/_shared/inbox-request-body.ts"
+      - "supabase/functions/_shared/inbox-request-body_test.ts"
+      - "supabase/functions/_shared/inbox-auth.ts"
+      - "supabase/functions/_shared/inbox-auth_test.ts"
+      - "supabase/functions/_shared/inbox-security-pipeline.ts"
+      - "supabase/functions/_shared/inbox-security-pipeline_test.ts"
+      - "supabase/functions/_shared/inbox-payload.ts"
+      - "supabase/functions/_shared/inbox-payload_test.ts"
+      - "supabase/functions/_shared/inbox-rpc-error.ts"
+      - "supabase/functions/_shared/inbox-contract-integration_test.ts"
+      - "supabase/functions/submit-hapn-inbox/index.ts"
+      - ".github/workflows/turnstile-verification-tests.yml"
+  push:
+    branches: ["main"]
+    paths:
+      - "supabase/functions/_shared/turnstile-verification.ts"
+      - "supabase/functions/_shared/turnstile-verification_test.ts"
+      - "supabase/functions/_shared/turnstile-siteverify-response.ts"
+      - "supabase/functions/_shared/turnstile-siteverify-response_test.ts"
+      - "supabase/functions/_shared/inbox-request-body.ts"
+      - "supabase/functions/_shared/inbox-request-body_test.ts"
+      - "supabase/functions/_shared/inbox-auth.ts"
+      - "supabase/functions/_shared/inbox-auth_test.ts"
+      - "supabase/functions/_shared/inbox-security-pipeline.ts"
+      - "supabase/functions/_shared/inbox-security-pipeline_test.ts"
+      - "supabase/functions/_shared/inbox-payload.ts"
+      - "supabase/functions/_shared/inbox-payload_test.ts"
+      - "supabase/functions/_shared/inbox-rpc-error.ts"
+      - "supabase/functions/_shared/inbox-rpc-error_test.ts"
+      - "supabase/functions/_shared/inbox-contract-integration_test.ts"
+      - "supabase/functions/submit-hapn-inbox/index.ts"
+      - ".github/workflows/turnstile-verification-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deno-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Test Turnstile response validation
+        run: deno test supabase/functions/_shared/turnstile-verification_test.ts supabase/functions/_shared/turnstile-siteverify-response_test.ts supabase/functions/_shared/inbox-request-body_test.ts supabase/functions/_shared/inbox-auth_test.ts supabase/functions/_shared/inbox-security-pipeline_test.ts supabase/functions/_shared/inbox-payload_test.ts supabase/functions/_shared/inbox-rpc-error_test.ts supabase/functions/_shared/inbox-contract-integration_test.ts
+      - name: Type-check public inbox Edge Function
+        run: deno check supabase/functions/submit-hapn-inbox/index.ts
