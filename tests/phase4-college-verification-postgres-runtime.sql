@@ -158,11 +158,44 @@ values ('20000000-0000-4000-8000-000000000001','admin@college.edu','College Admi
 insert into public.campus_members(user_id,email,college_id,full_name)
 values ('20000000-0000-4000-8000-000000000002','existing@college.edu','10000000-0000-4000-8000-000000000001','Existing Member');
 
+-- Anonymous Auth identities must never be provisioned as student profiles.
+insert into auth.users(id,email,is_anonymous,email_confirmed_at,raw_user_meta_data)
+values ('20000000-0000-4000-8000-000000000007',null,true,null,'{}');
+
 \ir ../supabase/migrations/20261130190000_phase4_college_verification_student_profiles.sql
 \ir ../supabase/migrations/20261130200000_phase4_finalize_student_verification.sql
 \ir ../supabase/migrations/20261130210000_phase4_verification_request_cancellation_status.sql
 \ir ../supabase/migrations/20261130220000_phase4_atomic_email_verification_rate_limit.sql
 \ir ../supabase/migrations/20261201180000_phase4_public_student_profile_ids.sql
+
+
+-- Preserve the existing admin identity, exclude anonymous users, and exercise
+-- repeated Auth confirmation callbacks against one profile identity.
+do $test$
+begin
+  if not exists(select 1 from public.profiles where user_id='20000000-0000-4000-8000-000000000001'
+    and role='college_admin' and college_id='10000000-0000-4000-8000-000000000001') then
+    raise exception 'Phase 4 changed or removed the existing College Admin profile';
+  end if;
+  if exists(select 1 from public.profiles where user_id='20000000-0000-4000-8000-000000000007') then
+    raise exception 'Anonymous Auth identity received a student profile';
+  end if;
+end
+$test$;
+
+insert into auth.users(id,email,is_anonymous,email_confirmed_at,raw_user_meta_data)
+values ('20000000-0000-4000-8000-000000000008','repeat-callback@gmail.com',false,null,'{"full_name":"Repeat Callback"}');
+update auth.users set email_confirmed_at=now()
+where id='20000000-0000-4000-8000-000000000008';
+update auth.users set email_confirmed_at=now()+interval '1 second'
+where id='20000000-0000-4000-8000-000000000008';
+do $test$
+begin
+  if (select count(*) from public.profiles where user_id='20000000-0000-4000-8000-000000000008') <> 1 then
+    raise exception 'Repeated Auth confirmation callbacks created duplicate student profiles';
+  end if;
+end
+$test$;
 
 do $test$
 begin
