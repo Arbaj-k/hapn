@@ -72,6 +72,9 @@ update public.events set registration_mode='internal' where id in (
  'aaaaaaaa-0000-4000-8000-000000000007'
 );
 \ir ../supabase/migrations/20261130290000_phase8_event_registration.sql
+-- Test-only privilege for simulating the event start transition in this disposable database.
+grant update on public.events to authenticated;
+
 insert into auth.sessions(id,user_id) values
 ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','99999999-9999-4999-8999-999999999999'),
 ('ffffffff-ffff-4fff-8fff-ffffffffffff','77777777-7777-4777-8777-777777777777');
