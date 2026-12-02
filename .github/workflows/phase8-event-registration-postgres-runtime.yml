@@ -1,0 +1,49 @@
+name: Phase 8 Event Registration PostgreSQL Runtime
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/phase8-event-registration-postgres-runtime.yml"
+      - "tests/phase8-event-registration-postgres-runtime.sql"
+      - "supabase/migrations/20261130290000_phase8_event_registration.sql"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: hapn_phase8_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d hapn_phase8_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+
+      - name: Run disposable Phase 8 registration tests
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: 5432
+          PGUSER: postgres
+          PGPASSWORD: postgres
+          PGDATABASE: hapn_phase8_test
+        run: psql -v ON_ERROR_STOP=1 -f tests/phase8-event-registration-postgres-runtime.sql
