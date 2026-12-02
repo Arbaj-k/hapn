@@ -21,7 +21,7 @@ BEGIN
   IF v_college IS NULL THEN
     RAISE EXCEPTION 'Verified campus membership is required.' USING errcode = '42501';
   END IF;
-  IF pg_catalog.length(pg_catalog.trim(COALESCE(p_full_name, ''))) NOT BETWEEN 1 AND 50 THEN
+  IF pg_catalog.length(pg_catalog.btrim(COALESCE(p_full_name, ''))) NOT BETWEEN 1 AND 50 THEN
     RAISE EXCEPTION 'Enter a valid display name.';
   END IF;
   IF p_academic_year IS NULL OR p_academic_year NOT IN
@@ -33,12 +33,12 @@ BEGIN
     RAISE EXCEPTION 'Enter a valid WhatsApp number.';
   END IF;
   UPDATE public.campus_members
-  SET full_name = pg_catalog.trim(p_full_name),
+  SET full_name = pg_catalog.btrim(p_full_name),
       academic_year = p_academic_year,
       updated_at = pg_catalog.now()
   WHERE user_id = v_uid;
   INSERT INTO public.campus_member_private(user_id, college_id, whatsapp_phone, updated_at)
-  VALUES (v_uid, v_college, NULLIF(pg_catalog.trim(p_whatsapp_phone), ''), pg_catalog.now())
+  VALUES (v_uid, v_college, NULLIF(pg_catalog.btrim(p_whatsapp_phone), ''), pg_catalog.now())
   ON CONFLICT (user_id) DO UPDATE
   SET whatsapp_phone = EXCLUDED.whatsapp_phone, updated_at = EXCLUDED.updated_at;
 END;
