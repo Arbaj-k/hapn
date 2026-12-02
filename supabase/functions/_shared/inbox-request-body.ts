@@ -11,7 +11,14 @@ export async function readInboxJsonBody(stream: ReadableStream<Uint8Array> | nul
 
   // One fixed-size buffer bounds memory independently of how many chunks the stream emits.
   const bytes = new Uint8Array(maxBytes);
-  const reader = stream.getReader();
+  let reader: ReadableStreamDefaultReader<Uint8Array>;
+  try {
+    // A caller may pass a stream that is already locked; fail closed instead of throwing.
+    reader = stream.getReader();
+  } catch {
+    return { ok: false, status: 400, error: "Invalid request body." };
+  }
+
   let totalBytes = 0;
   try {
     while (true) {
