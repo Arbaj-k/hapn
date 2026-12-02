@@ -6,6 +6,7 @@ import { runInboxSecurityPipeline } from "../_shared/inbox-security-pipeline.ts"
 import { parseInboxPayload } from "../_shared/inbox-payload.ts";
 import { classifyInboxRpcFailure } from "../_shared/inbox-rpc-error.ts";
 import { isInboxSubmissionId } from "../_shared/inbox-rpc-result.ts";
+import { hasRequiredInboxConfiguration } from "../_shared/inbox-config.ts";
 
 const ALLOWED_ORIGINS = new Set(["https://hapn.info", "https://www.hapn.info"]);
 const SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
@@ -41,7 +42,12 @@ Deno.serve(async (req: Request) => {
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     const turnstileSecret = Deno.env.get("TURNSTILE_SECRET_KEY");
-    if (!supabaseUrl || !anonKey || !serviceRoleKey || !turnstileSecret) {
+    if (!hasRequiredInboxConfiguration({
+      SUPABASE_URL: supabaseUrl,
+      SUPABASE_ANON_KEY: anonKey,
+      SUPABASE_SERVICE_ROLE_KEY: serviceRoleKey,
+      TURNSTILE_SECRET_KEY: turnstileSecret,
+    })) {
       console.error("[submit-hapn-inbox] Missing required server configuration.");
       return json({ error: "The contact form is temporarily unavailable. Please try again later." }, 503);
     }
