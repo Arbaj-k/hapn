@@ -5,10 +5,20 @@ const REQUIRED_INBOX_CONFIG_KEYS = [
   "TURNSTILE_SECRET_KEY",
 ] as const;
 
-/** Require every server-side inbox setting to be a non-empty, trimmed string. */
+export type InboxConfiguration = Record<
+  (typeof REQUIRED_INBOX_CONFIG_KEYS)[number],
+  string
+>;
+
+export type InboxConfigurationInput = Record<
+  (typeof REQUIRED_INBOX_CONFIG_KEYS)[number],
+  string | undefined
+>;
+
+/** Require every server-side inbox setting to be a non-empty string. */
 export function hasRequiredInboxConfiguration(
-  values: Record<(typeof REQUIRED_INBOX_CONFIG_KEYS)[number], string | undefined>,
-): boolean {
+  values: InboxConfigurationInput,
+): values is InboxConfiguration {
   return REQUIRED_INBOX_CONFIG_KEYS.every((key) => {
     const value = values[key];
     return typeof value === "string" && value.trim().length > 0;
