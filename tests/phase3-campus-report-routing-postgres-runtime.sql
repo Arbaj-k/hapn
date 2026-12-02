@@ -73,13 +73,15 @@ alter table public.campus_post_reports enable row level security;
 grant insert, select on public.campus_post_reports to authenticated;
 grant select on public.campus_posts, public.campus_members to authenticated;
 
--- Simulate an existing report created before the routing correction.
+\i supabase/migrations/20261126000500_route_campus_reports_to_inbox.sql
+
+-- Create a legacy report while the original inbox trigger is active. The
+-- follow-up migration must move both the report and its inbox evidence.
 insert into public.campus_post_reports(reporter_id,college_id,post_id,reason)
 values ('11111111-1111-4111-8111-111111111111',
  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
  'dddddddd-dddd-4ddd-8ddd-dddddddddddd','Legacy report');
 
-\i supabase/migrations/20261126000500_route_campus_reports_to_inbox.sql
 \i supabase/migrations/20261130160000_route_campus_reports_to_post_college.sql
 
 -- The routing policy reads the owning post row as the authenticated reporter.
