@@ -15,6 +15,7 @@ assert.match(sql, /from public\.profiles[\s\S]*?for update/i,
   'the selected college/profile row must remain stable through request creation');
 assert.match(sql, /status='pending'/i);
 assert.match(sql, /created_at > pg_catalog\.now\(\)-interval '24 hours'/i);
-assert.match(sql, /having count\(\) >= 3/i);
+assert.match(sql, /having count\(\*\) >= 3/i,
+  'the 24-hour request cap must count existing requests');
 assert.match(sql, /grant execute on function public\.request_manual_college_verification\(text,text\)[\s\S]*?to authenticated/i);
 console.log('Atomic manual college-verification request guard assertions passed.');
