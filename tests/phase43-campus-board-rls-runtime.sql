@@ -37,8 +37,8 @@ insert into profiles values
  ('30000000-0000-4000-8000-000000000002','college_admin','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',true);
 insert into campus_posts values
  ('40000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','active','college',null),
- ('40000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000002','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','active','all',null),
- ('40000000-0000-4000-8000-000000000003','20000000-0000-4000-8000-000000000003','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','active','all',null);
+ ('40000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000002','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','active','college',null),
+ ('40000000-0000-4000-8000-000000000003','20000000-0000-4000-8000-000000000003','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','active','college',null);
 insert into campus_member_private values
  ('10000000-0000-4000-8000-000000000001','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','+911111111111'),
  ('10000000-0000-4000-8000-000000000002','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','+922222222222');
