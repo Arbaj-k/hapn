@@ -44,3 +44,43 @@ Deno.test("missing user despite no reported error is rejected", async () => {
   }));
   assertEquals(result, { ok: false });
 });
+
+Deno.test("whitespace-only Authorization is rejected instead of downgraded to guest", async () => {
+  let calls = 0;
+  const result = await resolveInboxUserId("   ", "anon-key", async () => {
+    calls++;
+    return { user: null, error: null };
+  });
+  assertEquals(result, { ok: false });
+  assertEquals(calls, 0);
+});
+
+Deno.test("Bearer scheme without a token is rejected instead of downgraded to guest", async () => {
+  let calls = 0;
+  const result = await resolveInboxUserId("Bearer   ", "anon-key", async () => {
+    calls++;
+    return { user: null, error: null };
+  });
+  assertEquals(result, { ok: false });
+  assertEquals(calls, 0);
+});
+
+Deno.test("unsupported authorization schemes are rejected without auth lookup", async () => {
+  let calls = 0;
+  const result = await resolveInboxUserId("Basic credentials", "anon-key", async () => {
+    calls++;
+    return { user: null, error: null };
+  });
+  assertEquals(result, { ok: false });
+  assertEquals(calls, 0);
+});
+
+Deno.test("Bearer header with extra credential fields is rejected", async () => {
+  let calls = 0;
+  const result = await resolveInboxUserId("Bearer token extra", "anon-key", async () => {
+    calls++;
+    return { user: { id: "user-123" }, error: null };
+  });
+  assertEquals(result, { ok: false });
+  assertEquals(calls, 0);
+});
