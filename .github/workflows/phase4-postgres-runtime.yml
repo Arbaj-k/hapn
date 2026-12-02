@@ -9,6 +9,10 @@ on:
       - "supabase/migrations/20261130213829_phase4_verification_request_cancellation_status.sql"
       - "supabase/migrations/20261130220000_phase4_atomic_email_verification_rate_limit.sql"
       - "supabase/migrations/20261201180000_phase4_public_student_profile_ids.sql"
+      - "supabase/migrations/20261202160000_phase4_atomic_manual_verification_requests.sql"
+      - "tests/phase4-manual-verification-atomic.test.cjs"
+      - "tests/fixtures/phase4-manual-verification-concurrency.sql"
+      - "tests/phase4-manual-verification-concurrency.sh"
       - "tests/phase4-postgres-runtime.sql"
       - "tests/phase4-postgres-concurrency.sh"
       - ".github/workflows/phase4-postgres-runtime.yml"
@@ -61,3 +65,32 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f tests/phase4-postgres-runtime.sql
       - name: Exercise concurrent token issuance and single-use completion
         run: bash tests/phase4-postgres-concurrency.sh
+
+  manual-verification-concurrency:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: hapn_manual_verification_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d hapn_manual_verification_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/hapn_manual_verification_test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Run manual-verification source regression
+        run: node tests/phase4-manual-verification-atomic.test.cjs
+      - name: Run concurrent pending-request and 24-hour-limit checks
+        run: bash tests/phase4-manual-verification-concurrency.sh
