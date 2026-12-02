@@ -46,7 +46,7 @@ console.log('Public inbox Turnstile server-verification checks passed.');
 
 assert.ok(client.includes('if(submissionInFlight)return;'), 'Repeated submit events must be ignored while a request is in flight');
 assert.ok(client.includes('submissionInFlight=false'), 'Client must track an in-flight submission independently of button disabled state');
-assert.ok(client.includes('submissionInFlight=true;button.disabled=true;'));
+assert.ok(client.includes('submissionInFlight=true;submissionAttempted=true;button.disabled=true;'));
 assert.ok(client.includes('finally{submissionInFlight=false;'), 'The in-flight lock must always release after success or failure');
 assert.match(edge, /submit_hapn_inbox_idempotent/);
 assert.ok(idempotencyMigration.includes("create table if not exists public.hapn_inbox_idempotency"));
