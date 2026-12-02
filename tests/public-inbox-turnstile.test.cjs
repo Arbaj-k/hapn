@@ -30,8 +30,8 @@ assert.doesNotMatch(edge, /Number\(req\.headers\.get\(["']content-length["']\)/,
   'Content-Length must not be the sole request-size enforcement');
 assert.match(edge, /new TextDecoder\(["']utf-8["'], \{ fatal: true \}\)/);
 assert.match(edge, /classifyTurnstileResponse\(verifyResponse\)/);
-assert.match(turnstileResponse, /import \\{ isValidHapnTurnstileVerification \\} from [\"']\\.\\/turnstile-verification\\.ts[\"']/);
-assert.match(turnstileResponse, /isValidHapnTurnstileVerification\\(payload\\)/);
+assert.ok(turnstileResponse.includes('import { isValidHapnTurnstileVerification } from "./turnstile-verification.ts";'));
+assert.ok(turnstileResponse.includes('isValidHapnTurnstileVerification(payload)'));
 assert.match(turnstileValidator, /result\.success === true/);
 assert.match(turnstileValidator, /result\.hostname === "hapn\.info"/);
 assert.match(turnstileValidator, /result\.hostname === "www\.hapn\.info"/);
