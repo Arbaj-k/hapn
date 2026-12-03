@@ -41,7 +41,7 @@ const server=http.createServer((req,res)=>{
         internal_registration_deadline:'${eventDate}T12:00:00+05:30'};
       window.sb={
         from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:event,error:null})})})}),
-        rpc:async(name)=>{
+        rpc:async(name)=>{window.__rpcCalls=window.__rpcCalls||[];window.__rpcCalls.push(name);
           if(name==='college_event_registration_roster')return {data:[],error:null};
           if(name==='college_event_attendance_session_status')return {data:sessionOpen?[{session_id:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',opened_at:'${sessionOpenedAt}'}]:[],error:null};
           if(name==='college_event_attendance_summary')return {data:[{registered_count:2,checked_in_count:1,pending_count:1,attendance_rate:50}],error:null};
