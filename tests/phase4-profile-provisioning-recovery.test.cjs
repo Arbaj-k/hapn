@@ -35,6 +35,6 @@ assert.ok(migration.includes('not exists (select 1 from public.profiles p where 
 assert.ok(migration.includes("i.status = 'pending' and i.expires_at > now()"));
 assert.ok(migration.includes('A confirmed primary Hapn login email is not, by itself, college verification'));
 assert.ok(connect.includes('We could not load your student profile right now'));
-assert.ok(connect.includes('student profile setup is still pending'));
+assert.ok(connect.includes("location.replace('/profile/?next='+encodeURIComponent(nextPath))"), 'Missing or incomplete student profiles must be routed to profile setup');
 assert.ok(connect.includes("profile.role!=='student'||!profile.is_active"));
 console.log('Phase 4 student profile provisioning recovery checks passed.');
