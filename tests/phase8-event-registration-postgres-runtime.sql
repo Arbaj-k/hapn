@@ -69,7 +69,7 @@ update public.events set internal_registration_deadline=now()-interval '1 day'
 update public.events set registration_mode='internal' where id in (
  'aaaaaaaa-0000-4000-8000-000000000003','aaaaaaaa-0000-4000-8000-000000000004',
  'aaaaaaaa-0000-4000-8000-000000000005','aaaaaaaa-0000-4000-8000-000000000006',
- 'aaaaaaaa-0000-4000-8000-000000000007'
+ 'aaaaaaaa-0000-4000-8000-000000000007','aaaaaaaa-0000-4000-8000-000000000008'
 );
 \ir ../supabase/migrations/20261130290000_phase8_event_registration.sql
 -- Test-only privilege for simulating the event start transition in this disposable database.
