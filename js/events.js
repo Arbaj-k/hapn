@@ -275,7 +275,7 @@
     const eventHtml = picks.map((ev,index) => {
       // Reuse the accessible event card markup, and mark it as a carousel
       // slide so every eligible upcoming event is navigable in Campus Spotlight.
-      return cardHtml(ev,index).replace('class="event-card reveal','class="featured-card event-card reveal');
+      return cardHtml(ev,index).replace('class="event-card reveal','class="featured-card event-card');
     });
     const shareA=renderShareCareCardA(preview||{college_name:collegeName,posts:[]},loading,previewError);
     const shareB=renderShareCareCardB(preview||{college_name:collegeName,posts:[]},loading,previewError);
