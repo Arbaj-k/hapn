@@ -603,7 +603,8 @@
       $('category-other-required').hidden = !otherSelected;
       syncInternshipForm();
     }));
-    syncInternshipForm();\n    $('event-form').addEventListener('submit', submitForm);
+    syncInternshipForm();
+    $('event-form').addEventListener('submit', submitForm);
   }
 
   /* ---------- start ---------- */
