@@ -189,6 +189,7 @@
     $('deadline-hint').textContent = internship ? 'Optional. Applications close after this date.' : 'Optional. After this date the Register Now button is turned off.';
     $('registration_link').placeholder = internship ? 'https://company.com/careers/apply' : 'https://...';
     $('application-link-label').textContent = internship ? 'Application Link' : 'Registration Link';
+    $('registration_link').required = internship;
     $('application-link-hint').textContent = internship
       ? 'Required. Students will be sent to this application form or careers page.'
       : 'Optional. Leave blank to publish without a registration button.';
@@ -269,7 +270,7 @@
     if (values.registration_link && !CE.httpsUrl(values.registration_link)) return 'Enter a valid ' + (internship ? 'application' : 'registration') + ' link starting with https://, or leave it blank.';
     if (values.end_date && values.date && values.end_date < values.date) return 'The end date cannot be before the start date.';
     if (values.date && values.end_date === values.date && values.end_time && values.time && values.end_time < values.time) return 'For an event ending on the same date, the end time cannot be before the start time.';
-    if (values.registration_deadline && values.date && values.registration_deadline > values.date) return 'The registration deadline cannot be after the event start date.';
+    if (values.registration_deadline && values.date && values.registration_deadline > values.date) return 'The ' + (internship ? 'application' : 'registration') + ' deadline cannot be after the event start date.';
     if (internship && values.registration_mode === 'internal') return 'Internships use an external application link, not Hapn registration.';
     if (values.registration_mode === 'internal' && !values.date) return 'Set the event start date before enabling Hapn registration.';
     if (values.registration_capacity !== null && (!Number.isInteger(values.registration_capacity) || values.registration_capacity < 1 || values.registration_capacity > 1000000)) return 'Enter a valid seat capacity, or leave it blank for unlimited seats.';
