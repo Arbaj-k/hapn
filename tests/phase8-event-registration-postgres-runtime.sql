@@ -72,9 +72,20 @@ update public.events set registration_mode='internal' where id in (
  'aaaaaaaa-0000-4000-8000-000000000007','aaaaaaaa-0000-4000-8000-000000000008'
 );
 \ir ../supabase/migrations/20261130290000_phase8_event_registration.sql
--- Test-only privilege for simulating the event start transition in this disposable database.
-grant update on public.events to authenticated;
-grant update ("date") on public.events to authenticated;
+-- Test-only trigger simulates the event starting immediately after registration, without granting students event-table writes.
+create or replace function public.phase8_test_start_event_after_registration()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if new.event_id='aaaaaaaa-0000-4000-8000-000000000008'::uuid then
+    update public.events set "date"=date '2000-01-01' where id=new.event_id;
+  end if;
+  return new;
+end;
+$$;
+create trigger phase8_test_start_event_after_registration
+  after insert on public.event_registrations
+  for each row execute function public.phase8_test_start_event_after_registration();
+
 
 insert into auth.sessions(id,user_id) values
 ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','99999999-9999-4999-8999-999999999999'),
@@ -154,7 +165,6 @@ begin
   perform set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
   perform set_config('request.jwt.claims','{"sub":"11111111-1111-4111-8111-111111111111","aal":"aal1"}',true);
   perform * from public.register_for_event('aaaaaaaa-0000-4000-8000-000000000008');
-  update public.events set "date"=date '2000-01-01' where id='aaaaaaaa-0000-4000-8000-000000000008';
   v_failed:=false;
   begin perform public.cancel_event_registration('aaaaaaaa-0000-4000-8000-000000000008');
   exception when others then if sqlstate='22023' then v_failed:=true; else raise; end if; end;
