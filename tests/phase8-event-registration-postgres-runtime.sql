@@ -27,9 +27,9 @@ create table public.events(
   is_published boolean not null default true,visibility_scope text not null default 'college',
   college_id uuid references public.colleges(id)
 );
-insert into public.colleges(id,name) values
-('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','College A'),
-('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','College B'),
+insert into public.colleges(id,name,is_active) values
+('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','College A',true),
+('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','College B',true),
 ('cccccccc-cccc-4ccc-8ccc-cccccccccccc','Inactive College',false);
 insert into auth.users(id,email) values
 ('11111111-1111-4111-8111-111111111111','one@a.edu'),
