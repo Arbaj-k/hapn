@@ -2,7 +2,7 @@ name: Phase 8 Event Registration PostgreSQL Runtime
 
 on:
   push:
-    branches: [main]
+    branches: ['**']
     paths:
       - "tests/phase8-event-registration-postgres-runtime.sql"
       - "supabase/migrations/20261130290000_phase8_event_registration.sql"
