@@ -269,8 +269,9 @@
     if (!picks.length && !collegeId) { box.hidden = true; return; }
     const cards = [];
     const eventHtml = picks.map((ev,index) => {
-      const eventUrl='/event/?id='+encodeURIComponent(ev.id), dateValue=ev.date?new Date(String(ev.date).slice(0,10)+'T12:00:00'):null;
-      const validDate=dateValue&&!Number.isNaN(dateValue.getTime()), posterDay=validDate?String(dateValue.getDate()):'', posterMonth=validDate?dateValue.toLocaleDateString('en',{month:'short'}).toUpperCase():'';
+      // Reuse the accessible event card markup, and mark it as a carousel
+      // slide so every eligible upcoming event is navigable in Campus Spotlight.
+      return cardHtml(ev,index).replace('class="event-card reveal','class="featured-card event-card reveal');
     });
     const shareA=renderShareCareCardA(preview||{college_name:collegeName,posts:[]},loading,previewError);
     const shareB=renderShareCareCardB(preview||{college_name:collegeName,posts:[]},loading,previewError);
@@ -281,7 +282,8 @@
       if((index+1)%3===0) slideItems.push(shareCards[(Math.floor((index+1)/3))%shareCards.length]);
     });
     const count=slideItems.length;
-    box.innerHTML='<div class="featured-head"><div class="featured-heading-copy"><span class="ticket-label">Campus Spotlight</span><p class="featured-subtitle">Swipe to discover what’s happening next</p></div><div class="carousel-controls"><button type="button" class="carousel-prev" aria-label="Previous slide">‹</button><button type="button" class="carousel-next" aria-label="Next slide">›</button></div></div><div class="featured-carousel" role="region" aria-label="Upcoming college events and Share N Care" tabindex="0">'+slideItems.join('')+'</div>';
+    const eventCountLabel = picks.length ? picks.length + (picks.length === 1 ? ' upcoming event' : ' upcoming events') : 'No upcoming events yet';
+    box.innerHTML='<div class="featured-head"><div class="featured-heading-copy"><span class="ticket-label">Campus Spotlight</span><p class="featured-subtitle">'+eventCountLabel+' · swipe to explore</p><a class="featured-view-all" href="/events/">View all events ↗</a></div><div class="carousel-controls"><button type="button" class="carousel-prev" aria-label="Previous slide">‹</button><button type="button" class="carousel-next" aria-label="Next slide">›</button></div></div><div class="featured-carousel" role="region" aria-label="Upcoming college events and Share N Care" tabindex="0">'+slideItems.join('')+'</div>';
     const rail=box.querySelector('.featured-carousel'), allCards=Array.from(rail.querySelectorAll('.featured-card'));
     let activeIndex=0,scrollFrame=0;
     let setActive=index=>{activeIndex=index;allCards.forEach((card,i)=>{card.classList.toggle('is-active',i===index);card.classList.toggle('stack-next',i===(index+1)%count);card.classList.toggle('stack-next-2',i===(index+2)%count&&count>2);card.classList.toggle('stack-prev',i===(index-1+count)%count&&count>1);card.classList.toggle('stack-prev-2',i===(index-2+count)%count&&count>3);card.setAttribute('aria-hidden',String(i!==index));});};
