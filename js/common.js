@@ -166,7 +166,7 @@
     document.head.appendChild(pwaScript);
   }
   CE.BUCKET = 'event-posters';
-  CE.CATEGORIES = ['Technical', 'Workshop', 'Hackathon', 'Cultural', 'Sports', 'Career', 'Other'];
+  CE.CATEGORIES = ['Technical', 'Workshop', 'Hackathon', 'Cultural', 'Sports', 'Career', 'Internship', 'Other'];
   CE.PLACEHOLDER = ROOT + 'assets/images/placeholder-poster.svg';
 
   /* Escape text before inserting it into HTML (protects against XSS). */

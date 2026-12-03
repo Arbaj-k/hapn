@@ -5,6 +5,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const {chromium}=require('playwright');
 const root=path.join(__dirname,'..');
+const eventDate=new Date(Date.now()+86400000).toISOString().slice(0,10);
 const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml'};
 const server=http.createServer((req,res)=>{
   const pathname=new URL(req.url,'http://localhost').pathname;
@@ -32,18 +33,18 @@ const server=http.createServer((req,res)=>{
     await page.route('**/js/supabase.js',route=>route.fulfill({status:200,contentType:'text/javascript',body:`
       let sessionOpen=true;
       const event={id:'aaaaaaaa-0000-4000-8000-000000000001',title:'Hapn Campus Hackathon',
-        date:'2026-11-30',time:'12:00',end_date:'2026-11-30',end_time:'18:00',
+        date:eventDate,time:'12:00',end_date:eventDate,end_time:'18:00',
         venue:'Main Auditorium',organizer:'Hapn',category:'Technical',is_published:true,
         visibility_scope:'college',registration_mode:'internal',registration_capacity:100,
-        internal_registration_deadline:'2026-11-30T12:00:00+05:30'};
+        internal_registration_deadline:eventDate+'T12:00:00+05:30'};
       window.sb={
         from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:event,error:null})})})}),
         rpc:async(name)=>{
           if(name==='college_event_registration_roster')return {data:[],error:null};
-          if(name==='college_event_attendance_session_status')return {data:sessionOpen?[{session_id:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',opened_at:'2026-11-30T10:00:00Z'}]:[],error:null};
+          if(name==='college_event_attendance_session_status')return {data:sessionOpen?[{session_id:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',opened_at:eventDate+'T10:00:00Z'}]:[],error:null};
           if(name==='college_event_attendance_summary')return {data:[{registered_count:2,checked_in_count:1,pending_count:1,attendance_rate:50}],error:null};
-          if(name==='college_event_attendance_roster')return {data:[{student_name:'Student One',department:'CS',registered_at:'2026-11-30T09:00:00Z',checked_in_at:'2026-11-30T10:30:00Z'}],error:null};
-          if(name==='issue_event_attendance_qr')return {data:[{qr_token:'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',expires_at:'2026-11-30T10:31:00Z'}],error:null};
+          if(name==='college_event_attendance_roster')return {data:[{student_name:'Student One',department:'CS',registered_at:eventDate+'T09:00:00Z',checked_in_at:eventDate+'T10:30:00Z'}],error:null};
+          if(name==='issue_event_attendance_qr')return {data:[{qr_token:'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',expires_at:eventDate+'T10:31:00Z'}],error:null};
           if(name==='close_event_attendance'){sessionOpen=false;return {data:true,error:null};}
           if(name==='open_event_attendance'){sessionOpen=true;return {data:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',error:null};}
           return {data:null,error:{message:'Unexpected RPC: '+name}};

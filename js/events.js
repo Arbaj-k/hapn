@@ -25,6 +25,8 @@
     return !!left && !!right && left === right;
   }
 
+  function isInternship(ev) { return String(ev && ev.category || '').split(',').some((c) => c.trim().toLowerCase() === 'internship'); }
+
   // Use one permanent dynamic route so newly published events work immediately,
   // without waiting for GitHub Pages to generate a title-based folder at build time.
   function eventPath(ev) {
@@ -51,13 +53,17 @@
     const posterDay = posterDateValid ? String(posterDate.getDate()) : '';
     const posterMonth = posterDateValid ? posterDate.toLocaleDateString('en', { month: 'short' }).toUpperCase() : '';
 
-    const button = ev.registration_mode === 'internal'
-      ? (internalOpen
-        ? '<a class="btn btn-primary btn-block" href="' + detailUrl + '">View &amp; Register</a>'
-        : '<span class="btn btn-block btn-disabled" aria-disabled="true">' + (status !== 'upcoming' ? 'Event Ended' : 'Registration Closed') + '</span>')
-      : (canRegister
-        ? '<a class="btn btn-primary btn-block" href="' + CE.esc(link) + '" target="_blank" rel="noopener noreferrer">Register Now</a>'
-        : (link ? '<span class="btn btn-block btn-disabled" aria-disabled="true">' + (status !== 'upcoming' ? 'Event Ended' : 'Registration Closed') + '</span>' : ''));
+    const button = isInternship(ev)
+      ? (canRegister
+        ? '<a class="btn btn-primary btn-block" href="' + CE.esc(link) + '" target="_blank" rel="noopener noreferrer">Apply Now</a>'
+        : '<span class="btn btn-block btn-disabled" aria-disabled="true">' + (status !== 'upcoming' ? 'Internship Closed' : (link ? 'Applications Closed' : 'Application Link Unavailable')) + '</span>')
+      : (ev.registration_mode === 'internal'
+        ? (internalOpen
+          ? '<a class="btn btn-primary btn-block" href="' + detailUrl + '">View &amp; Register</a>'
+          : '<span class="btn btn-block btn-disabled" aria-disabled="true">' + (status !== 'upcoming' ? 'Event Ended' : 'Registration Closed') + '</span>')
+        : (canRegister
+          ? '<a class="btn btn-primary btn-block" href="' + CE.esc(link) + '" target="_blank" rel="noopener noreferrer">Register Now</a>'
+          : (link ? '<span class="btn btn-block btn-disabled" aria-disabled="true">' + (status !== 'upcoming' ? 'Event Ended' : 'Registration Closed') + '</span>' : ''))); 
 
     const stagger = 'style="--i:' + (index % 12) + '"';
     const page = document.body.getAttribute('data-page');
@@ -410,13 +416,17 @@
     const canRegister = CE.registrationOpen(ev) && link;
     const internalOpen = ev.registration_mode === 'internal' && status === 'upcoming' &&
       (!ev.internal_registration_deadline || Date.parse(ev.internal_registration_deadline) > Date.now());
-    const cta = ev.registration_mode === 'internal'
-      ? (internalOpen
-        ? '<button class="btn btn-primary btn-lg" type="button" id="hapn-register-button" data-event-id="' + CE.esc(ev.id) + '">Register with Hapn</button><small>For active students with a verified college email. <a href="/my-registrations/">My registrations</a></small>'
-        : '<span class="btn btn-lg btn-disabled" aria-disabled="true">' + (status !== 'upcoming' ? 'This event has ended' : 'Registration closed') + '</span>')
-      : (canRegister
-        ? '<a class="btn btn-primary btn-lg" href="' + CE.esc(link) + '" target="_blank" rel="noopener noreferrer">Register</a><small>Opens the registration form in a new tab.</small>'
-        : '<span class="btn btn-lg btn-disabled" aria-disabled="true">' + (status !== 'upcoming' ? 'This event has ended' : 'Registration closed') + '</span>');
+    const cta = isInternship(ev)
+      ? (canRegister
+        ? '<a class="btn btn-primary btn-lg" href="' + CE.esc(link) + '" target="_blank" rel="noopener noreferrer">Apply Now</a><small>Opens the internship application form or careers page in a new tab.</small>'
+        : '<span class="btn btn-lg btn-disabled" aria-disabled="true">' + (status !== 'upcoming' ? 'This internship has closed' : (link ? 'Applications closed' : 'Application link unavailable')) + '</span>')
+      : (ev.registration_mode === 'internal'
+        ? (internalOpen
+          ? '<button class="btn btn-primary btn-lg" type="button" id="hapn-register-button" data-event-id="' + CE.esc(ev.id) + '">Register with Hapn</button><small>For active students with a verified college email. <a href="/my-registrations/">My registrations</a></small>'
+          : '<span class="btn btn-lg btn-disabled" aria-disabled="true">' + (status !== 'upcoming' ? 'This event has ended' : 'Registration closed') + '</span>')
+        : (canRegister
+          ? '<a class="btn btn-primary btn-lg" href="' + CE.esc(link) + '" target="_blank" rel="noopener noreferrer">Register</a><small>Opens the registration form in a new tab.</small>'
+          : '<span class="btn btn-lg btn-disabled" aria-disabled="true">' + (status !== 'upcoming' ? 'This event has ended' : 'Registration closed') + '</span>'));
 
     // Treat empty values and literal "undefined"/"null" from older records as missing.
     const cleanValue = (value) => {
@@ -435,7 +445,7 @@
       ['VENUE', venue],
       ['COLLEGE', collegeName],
       ['ORGANIZER', organizer],
-      ['📝 Register by', deadline ? CE.formatDate(deadline) : '']
+      [isInternship(ev) ? '📨 Apply by' : '📝 Register by', deadline ? CE.formatDate(deadline) : '']
     ].filter((row) => cleanValue(row[1]));
 
     return '' +

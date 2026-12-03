@@ -95,6 +95,7 @@
             <label class="check"><input type="checkbox" name="event-category" value="Cultural"> Cultural</label>
             <label class="check"><input type="checkbox" name="event-category" value="Sports"> Sports</label>
             <label class="check"><input type="checkbox" name="event-category" value="Career"> Career</label>
+            <label class="check"><input type="checkbox" name="event-category" value="Internship"> Internship</label>
             <label class="check"><input type="checkbox" name="event-category" value="Other"> Other</label>
           </div>
           <div class="field" id="category-other-wrap" hidden>
@@ -104,9 +105,9 @@
           <span class="hint">Optional. Select one or more categories. If you select Other, enter its name only if you want to.</span>
         </div>
         <div class="field">
-          <label for="registration_deadline">Registration Deadline</label>
+          <label for="registration_deadline" id="deadline-label">Registration Deadline</label>
           <input id="registration_deadline" type="date">
-          <span class="hint">Optional. After this date the Register Now button is turned off.</span>
+          <span class="hint" id="deadline-hint">Optional. After this date the Register Now button is turned off.</span>
         </div>
 
         <div class="field full">
@@ -122,7 +123,7 @@
         </div>
 
         <div class="field full">
-          <label for="registration_mode">Registration method</label>
+          <label for="registration_mode" id="registration-mode-label">Registration method</label>
           <select id="registration_mode">
             <option value="external" selected>External link (Google Forms, etc.)</option>
             <option value="internal">Register on Hapn (verified students)</option>
@@ -164,8 +165,9 @@
           </div>
         </div>
         <div class="field full">
-          <label for="registration_link">Registration Link</label>
-        <input id="registration_link" type="url" placeholder="https://...">\n          <span class="hint">Optional. Leave blank to publish without a registration button.</span>
+          <label for="registration_link" id="application-link-label">Registration Link</label>
+        <input id="registration_link" type="url" placeholder="https://...">
+          <span class="hint" id="application-link-hint">Optional. Leave blank to publish without a registration button.</span>
         </div>
       </div>
 
@@ -186,8 +188,8 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="../js/config.js"></script>
   <script src="../js/supabase.js"></script>
-  <script src="../js/common.js"></script>
+  <script src="../js/common.js?v=20261203internshipapply1"></script>
   <script src="../js/auth.js"></script>
-  <script src="../js/admin.js?v=20261202-event-schema-compat"></script>
+  <script src="../js/admin.js?v=20261203internshipapply1"></script>
 </body>
 </html>

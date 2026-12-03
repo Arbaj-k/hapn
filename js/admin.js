@@ -177,6 +177,31 @@
   let attendanceRefreshTimer = null;
 
 
+  function selectedInternship() { return Array.from(document.querySelectorAll('input[name="event-category"]:checked')).some((el) => el.value.toLowerCase() === 'internship'); }
+
+  function syncInternshipForm() {
+    const internship = selectedInternship();
+    const mode = $('registration_mode');
+    const internalOption = mode.querySelector('option[value="internal"]');
+    if (internalOption) internalOption.disabled = internship;
+    if (internship && mode.value === 'internal') mode.value = 'external';
+    $('deadline-label').textContent = internship ? 'Application Deadline' : 'Registration Deadline';
+    $('deadline-hint').textContent = internship ? 'Optional. Applications close after this date.' : 'Optional. After this date the Register Now button is turned off.';
+    $('registration_link').placeholder = internship ? 'https://company.com/careers/apply' : 'https://...';
+    $('application-link-label').textContent = internship ? 'Application Link' : 'Registration Link';
+    $('registration_link').required = internship;
+    $('application-link-hint').textContent = internship
+      ? 'Required. Students will be sent to this application form or careers page.'
+      : 'Optional. Leave blank to publish without a registration button.';
+    $('registration-mode-label').textContent = internship ? 'Application method' : 'Registration method';
+    mode.options[0].textContent = internship ? 'External application link' : 'External link (Google Forms, etc.)';
+    mode.options[1].textContent = internship ? 'Hapn registration unavailable for internships' : 'Register on Hapn (verified students)';
+    $('registration_capacity').disabled = internship;
+    $('internal_registration_deadline').disabled = internship;
+    $('registration-roster-panel').hidden = internship || !editing || mode.value !== 'internal';
+    $('attendance-panel').hidden = internship || !editing || mode.value !== 'internal';
+  }
+
   function readForm() {
     const v = (id) => $(id).value.trim();
     return {
@@ -240,10 +265,13 @@
   }
 
   function validate(values, file) {
-    if (values.registration_link && !CE.httpsUrl(values.registration_link)) return 'Enter a valid registration link starting with https://, or leave it blank.';
+    const internship = String(values.category || '').split(',').some((c) => c.trim().toLowerCase() === 'internship');
+    if (internship && !values.registration_link) return 'Add an application link for this internship before publishing.';
+    if (values.registration_link && !CE.httpsUrl(values.registration_link)) return 'Enter a valid ' + (internship ? 'application' : 'registration') + ' link starting with https://, or leave it blank.';
     if (values.end_date && values.date && values.end_date < values.date) return 'The end date cannot be before the start date.';
     if (values.date && values.end_date === values.date && values.end_time && values.time && values.end_time < values.time) return 'For an event ending on the same date, the end time cannot be before the start time.';
-    if (values.registration_deadline && values.date && values.registration_deadline > values.date) return 'The registration deadline cannot be after the event start date.';
+    if (values.registration_deadline && values.date && values.registration_deadline > values.date) return 'The ' + (internship ? 'application' : 'registration') + ' deadline cannot be after the event start date.';
+    if (internship && values.registration_mode === 'internal') return 'Internships use an external application link, not Hapn registration.';
     if (values.registration_mode === 'internal' && !values.date) return 'Set the event start date before enabling Hapn registration.';
     if (values.registration_capacity !== null && (!Number.isInteger(values.registration_capacity) || values.registration_capacity < 1 || values.registration_capacity > 1000000)) return 'Enter a valid seat capacity, or leave it blank for unlimited seats.';
     if (values.internal_registration_deadline && Number.isNaN(Date.parse(values.internal_registration_deadline))) return 'Enter a valid Hapn registration closing time.';
@@ -550,7 +578,8 @@
       $('poster-hint').textContent = 'Leave empty to keep the current poster. JPG, PNG or WebP, up to 5 MB.';
       document.title = 'Edit event – Hapn';
       fillForm(data);
-      if (data.registration_mode === 'internal') {
+      syncInternshipForm();
+      if (data.registration_mode === 'internal' && !selectedInternship()) {
         await loadRegistrationRoster(data.id);
         await loadAttendancePanel(data.id);
       }
@@ -575,7 +604,9 @@
       const otherSelected = document.querySelector('input[name="event-category"][value="Other"]').checked;
       $('category-other-wrap').hidden = !otherSelected;
       $('category-other-required').hidden = !otherSelected;
+      syncInternshipForm();
     }));
+    syncInternshipForm();
     $('event-form').addEventListener('submit', submitForm);
   }
 
