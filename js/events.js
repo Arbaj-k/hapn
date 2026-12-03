@@ -290,23 +290,33 @@
       '<div class="featured-carousel" role="region" aria-label="Upcoming event posters" tabindex="0">' + slides.join('') + '</div>';
 
     const rail = box.querySelector('.featured-carousel');
-    const allCards = Array.from(rail.querySelectorAll('.featured-card'));
+    const allCards = rail ? Array.from(rail.querySelectorAll('.featured-card')) : [];
+    const renderedCount = allCards.length;
+    if (!rail || !renderedCount) {
+      box.hidden = true;
+      box.innerHTML = '';
+      return;
+    }
     let activeIndex = 0;
     let scrollFrame = 0;
     const setActive = (index) => {
-      activeIndex = index;
+      if (!renderedCount) return;
+      activeIndex = Math.max(0, Math.min(renderedCount - 1, Number(index) || 0));
       allCards.forEach((card, i) => {
         card.classList.toggle('is-active', i === index);
-        card.classList.toggle('stack-next', i === (index + 1) % count);
-        card.classList.toggle('stack-next-2', i === (index + 2) % count && count > 2);
-        card.classList.toggle('stack-prev', i === (index - 1 + count) % count && count > 1);
-        card.classList.toggle('stack-prev-2', i === (index - 2 + count) % count && count > 3);
+        card.classList.toggle('stack-next', i === (index + 1) % renderedCount);
+        card.classList.toggle('stack-next-2', i === (index + 2) % renderedCount && count > 2);
+        card.classList.toggle('stack-prev', i === (index - 1 + count) % renderedCount && count > 1);
+        card.classList.toggle('stack-prev-2', i === (index - 2 + count) % renderedCount && count > 3);
         card.setAttribute('aria-hidden', String(i !== index));
       });
     };
     const goTo = (index, behavior) => {
-      const next = (index + count) % count;
+      if (!rail || !renderedCount) return;
+      const numeric = Number(index);
+      const next = ((Number.isFinite(numeric) ? numeric : 0) % renderedCount + renderedCount) % renderedCount;
       const card = allCards[next];
+      if (!card) return;
       rail.scrollTo({
         left: Math.max(0, card.offsetLeft - (rail.clientWidth - card.clientWidth) / 2),
         behavior: behavior || 'smooth'
