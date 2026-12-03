@@ -163,6 +163,8 @@ jobs:
           psql -h 127.0.0.1 -U postgres -d hapn_unified_chat_runtime -v ON_ERROR_STOP=1 -f tests/unified-chat-auth-identity-postgres-runtime.sql
           createdb -h 127.0.0.1 -U postgres hapn_chat_abuse_runtime
           psql -h 127.0.0.1 -U postgres -d hapn_chat_abuse_runtime -v ON_ERROR_STOP=1 -f tests/chat-community-abuse-and-private-report-guard-postgres-runtime.sql
+          createdb -h 127.0.0.1 -U postgres hapn_chat_report_lifecycle_runtime
+          psql -h 127.0.0.1 -U postgres -d hapn_chat_report_lifecycle_runtime -v ON_ERROR_STOP=1 -f tests/chat-report-lifecycle-postgres-runtime.sql
           createdb -h 127.0.0.1 -U postgres hapn_phase7_runtime
           psql -h 127.0.0.1 -U postgres -d hapn_phase7_runtime -v ON_ERROR_STOP=1 -f tests/phase7-college-staff-clubs-postgres-runtime.sql
           createdb -h 127.0.0.1 -U postgres hapn_phase8_runtime
