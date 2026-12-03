@@ -5,7 +5,9 @@ assert.match(source, /legacyListColumns\s*=\s*'[^']*registration_link[^']*visibi
 assert.match(source, /missingOptionalRegistrationColumn/);
 assert.match(source, /result\.error\.code\s*===\s*'42703'/);
 assert.match(source, /registration_mode\|registration_capacity\|internal_registration_deadline/);
-assert.match(source, /select\(legacyListColumns\)/);
+assert.match(source, /const columns = useLegacyColumns \? legacyListColumns : LIST_COLUMNS/);
+assert.match(source, /\.select\(columns\)/);
+assert.match(source, /\.range\(offset, offset \+ pageSize - 1\)/);
 assert.match(source, /state\.events\s*=\s*data\s*\|\|\s*\[\]/);
 console.log('Public events listing remains compatible with the pre-Phase 8 schema.');
 
