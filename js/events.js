@@ -279,12 +279,9 @@
     });
     const shareA=renderShareCareCardA(preview||{college_name:collegeName,posts:[]},loading,previewError);
     const shareB=renderShareCareCardB(preview||{college_name:collegeName,posts:[]},loading,previewError);
-    const shareCards=accountState.opened?[shareA]:[shareA,shareB];
-    const slideItems=[shareA];
-    eventHtml.forEach((html,index)=>{
-      slideItems.push(html);
-      if((index+1)%3===0) slideItems.push(shareCards[(Math.floor((index+1)/3))%shareCards.length]);
-    });
+    // Keep every eligible event as its own navigable slide. Share N Care stays
+    // as the first card instead of being injected between event cards.
+    const slideItems=[shareA,...eventHtml];
     const count=slideItems.length;
     const eventCountLabel = picks.length ? picks.length + (picks.length === 1 ? ' upcoming event' : ' upcoming events') : 'No upcoming events yet';
     box.innerHTML='<div class="featured-head"><div class="featured-heading-copy"><span class="ticket-label">Campus Spotlight</span><p class="featured-subtitle">'+eventCountLabel+' · swipe to explore</p><a class="featured-view-all" href="/events/">View all events ↗</a></div><div class="carousel-controls"><button type="button" class="carousel-prev" aria-label="Previous slide">‹</button><button type="button" class="carousel-next" aria-label="Next slide">›</button></div></div><div class="featured-carousel" role="region" aria-label="Upcoming college events and Share N Care" tabindex="0">'+slideItems.join('')+'</div>';
@@ -359,21 +356,34 @@
       // those missing columns blank the entire public events listing.
       const legacyListColumns = 'id,title,poster_url,date,time,end_date,end_time,venue,category,short_description,registration_deadline,registration_link,is_featured,is_pinned,college_id,visibility_scope';
       const loadEvents = async () => {
-        let result = await publicDb.from('events')
-          .select(LIST_COLUMNS)
-          .order('date', { ascending: true })
-          .order('time', { ascending: true });
-        const missingOptionalRegistrationColumn = result.error &&
-          (result.error.code === '42703' || result.error.code === 'PGRST204' || result.error.code === 'PGRST200') &&
-          /registration_mode|registration_capacity|internal_registration_deadline/i.test(result.error.message || '');
-        if (missingOptionalRegistrationColumn) {
-          console.warn('Hapn events: using compatible legacy registration fields until Phase 8 schema is activated.');
-          result = await publicDb.from('events')
-            .select(legacyListColumns)
+        const pageSize = 500;
+        const rows = [];
+        let offset = 0;
+        let useLegacyColumns = false;
+        while (true) {
+          const columns = useLegacyColumns ? legacyListColumns : LIST_COLUMNS;
+          let result = await publicDb.from('events')
+            .select(columns)
             .order('date', { ascending: true })
-            .order('time', { ascending: true });
+            .order('time', { ascending: true })
+            .range(offset, offset + pageSize - 1);
+          const missingOptionalRegistrationColumn = result.error &&
+            (result.error.code === '42703' || result.error.code === 'PGRST204' || result.error.code === 'PGRST200') &&
+            /registration_mode|registration_capacity|internal_registration_deadline/i.test(result.error.message || '');
+          if (missingOptionalRegistrationColumn && !useLegacyColumns) {
+            console.warn('Hapn events: using compatible legacy registration fields until Phase 8 schema is activated.');
+            useLegacyColumns = true;
+            rows.length = 0;
+            offset = 0;
+            continue;
+          }
+          if (result.error) return { data: null, error: result.error };
+          const page = result.data || [];
+          rows.push(...page);
+          if (page.length < pageSize) break;
+          offset += pageSize;
         }
-        return result;
+        return { data: rows, error: null };
       };
 
       const timeout = new Promise((_, reject) =>
