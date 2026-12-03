@@ -211,6 +211,7 @@ begin
 
 end $$;
 reset role;
+set role postgres;
 do $$ begin
   begin delete from public.events where id='aaaaaaaa-0000-4000-8000-000000000001';
     raise exception 'event with registration history was deleted';
