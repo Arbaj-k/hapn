@@ -106,10 +106,12 @@ const shareCareMigration = read('supabase/migrations/20261115190000_sharencare_h
 assert.ok(shareCareMigration.includes('get_sharencare_home_preview'));
 assert.ok(shareCareMigration.includes('mark_sharencare_opened'));
 assert.ok(shareCareMigration.includes('sharencare_opened_at'));
-assert.ok(publicEventsJs.includes('sharencare_card_a_impression'));
-assert.ok(publicEventsJs.includes('sharencare_card_b_impression'));
-assert.ok(publicEventsJs.includes('sharencare_card_a_post_click'));
-assert.ok(publicEventsJs.includes('prefers-reduced-motion: reduce'));
+// The public homepage carousel is now the poster-only Campus Spotlight.
+assert.ok(publicEventsJs.includes('event-poster-card'), 'Spotlight slides must use poster-only event cards');
+assert.ok(publicEventsJs.includes('featured-poster'), 'Spotlight cards must render the event poster');
+assert.ok(publicEventsJs.includes("Boolean(String(ev.poster_url || '').trim())"), 'Events without posters must be excluded');
+assert.ok(publicEventsJs.includes("box.hidden = true"), 'Empty Spotlight must be hidden');
+assert.ok(publicEventsJs.includes("matchMedia('(prefers-reduced-motion: reduce)')"), 'Spotlight autoplay must respect reduced-motion preferences');
 assert.ok(campusBoard.includes('mark_sharencare_opened'));
 assert.ok(campusBoard.includes('params.get(\'post\')'));
 assert.match(home, /events\.js\?v=[^"'\s]+/);
