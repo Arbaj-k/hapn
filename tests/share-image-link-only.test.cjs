@@ -8,12 +8,13 @@ const eventShare = common.slice(
   common.indexOf('/* Share event details and the original poster URL'),
   common.indexOf('/* If a poster image fails to load')
 );
-assert.ok(eventShare.includes("imageUrl ? 'Poster image: ' + imageUrl : ''"));
-assert.ok(eventShare.includes('navigator.share({ title: title, text: text, url: url })'));
-assert.ok(eventShare.includes('navigator.clipboard.writeText(text)'));
-assert.ok(!eventShare.includes('new File('), 'Event sharing must not construct image files');
-assert.ok(!eventShare.includes('navigator.canShare'), 'Event sharing must not attach files');
-assert.ok(!eventShare.includes('await fetch('), 'Event sharing must not download poster files');
+assert.ok(eventShare.includes("const imageUrl = imageValue ? new URL(imageValue, location.href).href : ''"));
+assert.ok(eventShare.includes('const file = new File([blob],'));
+assert.ok(eventShare.includes('const shareData = { files: [file], title: title, text: text, url: url }'));
+assert.ok(eventShare.includes('navigator.canShare(shareData)'));
+assert.ok(eventShare.includes('await navigator.share(shareData)'));
+assert.ok(eventShare.includes('await fetch(imageUrl'));
+assert.ok(eventShare.includes('navigator.share({ title: title, text: text, url: url })'), 'Non-event shares must retain link sharing');
 
 const boardShare = board.slice(board.indexOf('async function shareCampusPost'), board.indexOf('\nfunction Post(', board.indexOf('async function shareCampusPost')));
 assert.ok(boardShare.includes("imageUrl ? 'Image link: ' + imageUrl : ''"));
