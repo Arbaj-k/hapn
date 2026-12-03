@@ -282,13 +282,15 @@
     // Keep every eligible event as its own navigable slide. Share N Care stays
     // as the first card instead of being injected between event cards.
     const slideItems=[shareA,...eventHtml];
-    const count=slideItems.length;
     const eventCountLabel = picks.length ? picks.length + (picks.length === 1 ? ' upcoming event' : ' upcoming events') : 'No upcoming events yet';
     box.innerHTML='<div class="featured-head"><div class="featured-heading-copy"><span class="ticket-label">Campus Spotlight</span><p class="featured-subtitle">'+eventCountLabel+' · swipe to explore</p><a class="featured-view-all" href="/events/">View all events ↗</a></div><div class="carousel-controls"><button type="button" class="carousel-prev" aria-label="Previous slide">‹</button><button type="button" class="carousel-next" aria-label="Next slide">›</button></div></div><div class="featured-carousel" role="region" aria-label="Upcoming college events and Share N Care" tabindex="0">'+slideItems.join('')+'</div>';
-    const rail=box.querySelector('.featured-carousel'), allCards=Array.from(rail.querySelectorAll('.featured-card'));
+    const rail=box.querySelector('.featured-carousel');
+    const allCards=rail ? Array.from(rail.querySelectorAll('.featured-card')) : [];
+    const count=allCards.length;
+    if (!count) { box.hidden=true; return; }
     let activeIndex=0,scrollFrame=0;
-    let setActive=index=>{activeIndex=index;allCards.forEach((card,i)=>{card.classList.toggle('is-active',i===index);card.classList.toggle('stack-next',i===(index+1)%count);card.classList.toggle('stack-next-2',i===(index+2)%count&&count>2);card.classList.toggle('stack-prev',i===(index-1+count)%count&&count>1);card.classList.toggle('stack-prev-2',i===(index-2+count)%count&&count>3);card.setAttribute('aria-hidden',String(i!==index));});};
-    const goTo=(index,behavior)=>{const next=(index+count)%count,card=allCards[next];rail.scrollTo({left:Math.max(0,card.offsetLeft-(rail.clientWidth-card.clientWidth)/2),behavior:behavior||'smooth'});setActive(next);};
+    let setActive=index=>{if(!count)return;activeIndex=index;allCards.forEach((card,i)=>{card.classList.toggle('is-active',i===index);card.classList.toggle('stack-next',i===(index+1)%count);card.classList.toggle('stack-next-2',i===(index+2)%count&&count>2);card.classList.toggle('stack-prev',i===(index-1+count)%count&&count>1);card.classList.toggle('stack-prev-2',i===(index-2+count)%count&&count>3);card.setAttribute('aria-hidden',String(i!==index));});};
+    const goTo=(index,behavior)=>{if(!count)return;const numeric=Number(index);const next=((Number.isFinite(numeric)?numeric:0)%count+count)%count;const card=allCards[next];if(!card)return;rail.scrollTo({left:Math.max(0,card.offsetLeft-(rail.clientWidth-card.clientWidth)/2),behavior:behavior||'smooth'});setActive(next);};
     const update=()=>{scrollFrame=0;const center=rail.getBoundingClientRect().left+rail.clientWidth/2;let best=0,dist=Infinity;allCards.forEach((c,i)=>{const d=Math.abs(c.getBoundingClientRect().left+c.clientWidth/2-center);if(d<dist){dist=d;best=i;}});setActive(best);};
     rail.addEventListener('scroll',()=>{if(!scrollFrame)scrollFrame=requestAnimationFrame(update);},{passive:true});
     rail.addEventListener('keydown',e=>{if(e.key==='ArrowRight'){e.preventDefault();goTo(activeIndex+1);}if(e.key==='ArrowLeft'){e.preventDefault();goTo(activeIndex-1);}});
