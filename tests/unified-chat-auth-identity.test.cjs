@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const read = file => fs.readFileSync(file, 'utf8');
 
 const migration = read('supabase/migrations/20261202000100_unify_chat_auth_identity.sql');
+const privateRateLimit = read('supabase/migrations/20261203000100_chat_private_message_rate_limit.sql');
 const chat = read('js/anonymous-chat-v3.js');
 const home = read('chat/index.html');
 const room = read('chat/room/index.html');
@@ -29,6 +30,15 @@ assert.match(migration, /revoke update, delete, truncate on public\.chat_message
 assert.match(migration, /revoke update, delete, truncate on public\.chat_private_messages/);
 assert.match(migration, /revoke update, delete, truncate on public\.chat_reports/);
 assert.match(migration, /revoke update, delete, truncate on public\.chat_private_reports/);
+assert.match(privateRateLimit, /create or replace function public\.enforce_private_chat_message_rate_limit\(\)/);
+assert.match(privateRateLimit, /new\.sender_id is distinct from \(select auth\.uid\(\)\)/);
+assert.match(privateRateLimit, /pg_advisory_xact_lock/);
+assert.match(privateRateLimit, /interval '2 seconds'/);
+assert.match(privateRateLimit, /interval '1 minute'/);
+assert.match(privateRateLimit, /v_recent_count >= 20/);
+assert.match(privateRateLimit, /create trigger chat_private_message_rate_limit/);
+assert.match(privateRateLimit, /revoke all on function public\.enforce_private_chat_message_rate_limit\(\)/);
+
 assert.doesNotMatch(migration, /auth\.jwt\(\)[\s\S]{0,100}is_anonymous/);
 assert.doesNotMatch(migration, /delete from auth\.users|^\s*truncate\s+|^\s*drop table\s+/im);
 
