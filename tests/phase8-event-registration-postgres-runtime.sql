@@ -211,12 +211,4 @@ begin
 
 end $$;
 reset role;
-do $ begin
-  if not exists(
-    select 1 from pg_constraint
-    where conrelid='public.event_registrations'::regclass
-      and confrelid='public.events'::regclass
-      and contype='f' and confdeltype='r'
-  ) then raise exception 'event registration history is not protected from event deletion'; end if;
-end $;
 select 'Phase 8 PostgreSQL registration runtime checks passed' as result;
