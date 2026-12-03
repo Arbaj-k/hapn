@@ -186,6 +186,8 @@
     if (internalOption) internalOption.disabled = internship;
     if (internship && mode.value === 'internal') mode.value = 'external';
     $('deadline-label').textContent = internship ? 'Application Deadline' : 'Registration Deadline';
+    $('deadline-hint').textContent = internship ? 'Optional. Applications close after this date.' : 'Optional. After this date the Register Now button is turned off.';
+    $('registration_link').placeholder = internship ? 'https://company.com/careers/apply' : 'https://...';
     $('application-link-label').textContent = internship ? 'Application Link' : 'Registration Link';
     $('application-link-hint').textContent = internship
       ? 'Required. Students will be sent to this application form or careers page.'
