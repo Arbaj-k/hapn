@@ -5,7 +5,9 @@ const fs=require('node:fs');
 const path=require('node:path');
 const {chromium}=require('playwright');
 const root=path.join(__dirname,'..');
-const eventDate=new Date(Date.now()+86400000).toISOString().slice(0,10);\nconst sessionOpenedAt=new Date(Date.now()-60000).toISOString();\nconst qrExpiresAt=new Date(Date.now()+600000).toISOString();
+const eventDate=new Date(Date.now()+86400000).toISOString().slice(0,10);
+const sessionOpenedAt=new Date(Date.now()-60000).toISOString();
+const qrExpiresAt=new Date(Date.now()+600000).toISOString();
 const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml'};
 const server=http.createServer((req,res)=>{
   const pathname=new URL(req.url,'http://localhost').pathname;
