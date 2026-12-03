@@ -2618,3 +2618,24 @@ body[data-page="home"] .home-calendar {
     max-width:300px!important;
   }
 }
+
+
+/* Campus Spotlight slides show the complete event artwork only. */
+#next-up .event-poster-card .featured-poster-wrap {
+  aspect-ratio: 4 / 5;
+  background: #fff;
+}
+#next-up .event-poster-card .featured-poster {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+}
+#next-up .event-poster-card .featured-poster img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center;
+}

@@ -251,76 +251,143 @@
     const box = document.getElementById('next-up');
     if (!box) return;
     if (shareCareAutoTimer) { clearInterval(shareCareAutoTimer); shareCareAutoTimer = null; }
-    // Resolve the active campus from both page state and the shared college selector.
-    // The homepage can render before state.college is hydrated, so relying on it alone
-    // incorrectly hides every college-scoped event from Campus Spotlight.
+
+    // Campus Spotlight is intentionally poster-only: omit events without an
+    // uploaded poster and keep titles/details outside the visual slide.
     const activeCollegeId = state.college || window.HapnCollegeSelection?.get?.() || '';
-    const upcoming = sortForDisplay(state.events).filter((e) => CE.eventStatus(e) === 'upcoming' && (e.visibility_scope === 'all' || (activeCollegeId && sameCollege(e.college_id, activeCollegeId))));
-    const picks = upcoming.slice().sort((a, b) => Number(Boolean(b.is_featured)) - Number(Boolean(a.is_featured)) || Number(Boolean(b.is_pinned)) - Number(Boolean(a.is_pinned)) || byDateTime(a, b));
-    let preview = null, previewError = false, loading = false;
-    const accountState = await (async()=>{try{const authDb=window.sb||window.sbPublic;const {data:{session}}=await authDb.auth.getSession();if(!session?.user)return {opened:false,collegeId:''};const {data,error}=await authDb.from('campus_members').select('college_id,sharencare_opened_at').eq('user_id',session.user.id).maybeSingle();return {opened:!error&&!!data?.sharencare_opened_at,collegeId:!error&&data?.college_id||''};}catch(_){return {opened:false,collegeId:''};}})();
-    const collegeId = accountState.collegeId || state.college || window.HapnCollegeSelection?.get?.() || '';
-    const collegeName = state.colleges.find(c => c.id === collegeId)?.name || 'YOUR CAMPUS';
-    if (collegeId) {
-      const cached = shareCareCache.key === String(collegeId) && Date.now()-shareCareCache.at<60000;
-      if (cached) { preview = shareCareCache.data; previewError = !!shareCareCache.error; }
-      else {
-        loading = true;
-        if (!shareCarePending || shareCarePending.key !== String(collegeId)) {
-          const pending = loadShareCarePreview(collegeId);
-          shareCarePending = { key: String(collegeId), promise: pending };
-          pending.catch(error => console.warn('Share N Care preview unavailable:', error && (error.code || error.name) || 'unknown')).finally(() => {
-            if (shareCarePending?.key === String(collegeId)) shareCarePending = null;
-            renderNextUp();
-          });
-        }
-      }
+    const posters = sortForDisplay(state.events).filter((ev) =>
+      CE.eventStatus(ev) === 'upcoming' &&
+      Boolean(String(ev.poster_url || '').trim()) &&
+      (ev.visibility_scope === 'all' || (activeCollegeId && sameCollege(ev.college_id, activeCollegeId)))
+    ).sort((a, b) =>
+      Number(Boolean(b.is_featured)) - Number(Boolean(a.is_featured)) ||
+      Number(Boolean(b.is_pinned)) - Number(Boolean(a.is_pinned)) ||
+      byDateTime(a, b)
+    );
+
+    if (!posters.length) {
+      box.hidden = true;
+      box.innerHTML = '';
+      return;
     }
-    if (!picks.length && !collegeId) { box.hidden = true; return; }
-    const cards = [];
-    const eventHtml = picks.map((ev,index) => {
-      // Reuse the accessible event card markup, and mark it as a carousel
-      // slide so every eligible upcoming event is navigable in Campus Spotlight.
-      return cardHtml(ev,index).replace('class="event-card reveal','class="featured-card event-card');
+
+    const slides = posters.map((ev, index) => {
+      const detailUrl = eventPath(ev);
+      const posterUrl = CE.posterSrc(ev.poster_url);
+      return '<article class="featured-card event-poster-card" style="--i:' + (index % 12) + '">' +
+        '<div class="featured-poster-wrap">' +
+          '<a class="featured-poster" href="' + detailUrl + '" aria-label="View event poster: ' + CE.esc(ev.title || 'Event') + '">' +
+            '<img src="' + CE.esc(posterUrl) + '" alt="' + CE.esc((ev.title || 'Event') + ' poster') + '" loading="' + (index === 0 ? 'eager' : 'lazy') + '" decoding="async" fetchpriority="' + (index === 0 ? 'high' : 'low') + '">' +
+          '</a>' +
+        '</div>' +
+      '</article>';
     });
-    const shareA=renderShareCareCardA(preview||{college_name:collegeName,posts:[]},loading,previewError);
-    const shareB=renderShareCareCardB(preview||{college_name:collegeName,posts:[]},loading,previewError);
-    // Keep every eligible event as its own navigable slide. Share N Care stays
-    // as the first card instead of being injected between event cards.
-    const slideItems=[shareA,...eventHtml];
-    const count=slideItems.length;
-    const eventCountLabel = picks.length ? picks.length + (picks.length === 1 ? ' upcoming event' : ' upcoming events') : 'No upcoming events yet';
-    box.innerHTML='<div class="featured-head"><div class="featured-heading-copy"><span class="ticket-label">Campus Spotlight</span><p class="featured-subtitle">'+eventCountLabel+' · swipe to explore</p><a class="featured-view-all" href="/events/">View all events ↗</a></div><div class="carousel-controls"><button type="button" class="carousel-prev" aria-label="Previous slide">‹</button><button type="button" class="carousel-next" aria-label="Next slide">›</button></div></div><div class="featured-carousel" role="region" aria-label="Upcoming college events and Share N Care" tabindex="0">'+slideItems.join('')+'</div>';
-    const rail=box.querySelector('.featured-carousel'), allCards=Array.from(rail.querySelectorAll('.featured-card'));
-    let activeIndex=0,scrollFrame=0;
-    let setActive=index=>{activeIndex=index;allCards.forEach((card,i)=>{card.classList.toggle('is-active',i===index);card.classList.toggle('stack-next',i===(index+1)%count);card.classList.toggle('stack-next-2',i===(index+2)%count&&count>2);card.classList.toggle('stack-prev',i===(index-1+count)%count&&count>1);card.classList.toggle('stack-prev-2',i===(index-2+count)%count&&count>3);card.setAttribute('aria-hidden',String(i!==index));});};
-    const goTo=(index,behavior)=>{const next=(index+count)%count,card=allCards[next];rail.scrollTo({left:Math.max(0,card.offsetLeft-(rail.clientWidth-card.clientWidth)/2),behavior:behavior||'smooth'});setActive(next);};
-    const update=()=>{scrollFrame=0;const center=rail.getBoundingClientRect().left+rail.clientWidth/2;let best=0,dist=Infinity;allCards.forEach((c,i)=>{const d=Math.abs(c.getBoundingClientRect().left+c.clientWidth/2-center);if(d<dist){dist=d;best=i;}});setActive(best);};
-    rail.addEventListener('scroll',()=>{if(!scrollFrame)scrollFrame=requestAnimationFrame(update);},{passive:true});
-    rail.addEventListener('keydown',e=>{if(e.key==='ArrowRight'){e.preventDefault();goTo(activeIndex+1);}if(e.key==='ArrowLeft'){e.preventDefault();goTo(activeIndex-1);}});
-    let sx=0,sy=0,pid=null;rail.addEventListener('pointerdown',e=>{sx=e.clientX;sy=e.clientY;pid=e.pointerId;rail.classList.add('is-dragging');});
-    rail.addEventListener('pointerup',e=>{if(pid!==e.pointerId)return;const dx=e.clientX-sx,dy=e.clientY-sy;pid=null;rail.classList.remove('is-dragging');if(Math.abs(dx)>42&&Math.abs(dx)>Math.abs(dy)*1.2)goTo(activeIndex+(dx<0?1:-1));});
-    rail.addEventListener('pointercancel',()=>{pid=null;rail.classList.remove('is-dragging');});
-    box.querySelector('.carousel-prev').addEventListener('click',()=>goTo(activeIndex-1));box.querySelector('.carousel-next').addEventListener('click',()=>goTo(activeIndex+1));
-    let auto=null,paused=false;const stop=()=>{if(auto){clearInterval(auto);auto=null;}};const start=()=>{stop();if(count<2||matchMedia('(prefers-reduced-motion: reduce)').matches)return;auto=setInterval(()=>{if(!document.hidden&&!paused)goTo(activeIndex+1);},3000);};
-    box.addEventListener('mouseenter',()=>{paused=true;stop();});box.addEventListener('mouseleave',()=>{paused=false;start();});box.addEventListener('focusin',stop);box.addEventListener('focusout',e=>{if(!box.contains(e.relatedTarget))start();});rail.addEventListener('pointerdown',()=>{paused=true;stop();},{passive:true});rail.addEventListener('pointerup',()=>{setTimeout(()=>{paused=false;if(!box.matches(':hover')&&!box.contains(document.activeElement))start();},900);},{passive:true});document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();else if(!paused)start();});
-    box.addEventListener('click',async e=>{const share=e.target.closest('.snc-share-button');if(share){e.preventDefault();e.stopPropagation();const url=new URL(share.dataset.shareUrl||'/connect/',location.origin).href;const title=share.dataset.shareTitle||'Hapn Connect';if(navigator.share){try{await navigator.share({title,text:'Check out Hapn Connect',url});return;}catch(err){if(err?.name==='AbortError')return;}}try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(url);CE.toast('Hapn Connect link copied!','success');return;}}catch(_){}try{const field=document.createElement('textarea');field.value=url;field.setAttribute('readonly','');field.style.position='fixed';field.style.opacity='0';document.body.appendChild(field);field.select();const copied=document.execCommand('copy');field.remove();if(copied){CE.toast('Hapn Connect link copied!','success');return;}}catch(_){}CE.toast('Share this link: '+url);return;}const openLink=e.target.closest('.snc-open');if(openLink){const card=openLink.closest('[data-snc-card]');if(card)shareCareEvent('sharencare_card_'+card.dataset.sncCard+'_click');}const post=e.target.closest('[data-snc-post]');if(post){shareCareEvent('sharencare_card_a_post_click',{post_id:post.dataset.sncPost});location.href='/connect/board/?post='+encodeURIComponent(post.dataset.sncPost);return;}const card=e.target.closest('[data-snc-card]');if(card&&!e.target.closest('a,button')){shareCareEvent('sharencare_card_'+card.dataset.sncCard+'_click');location.href='/connect/';}});
-    box.addEventListener('keydown',e=>{const card=e.target.closest('[data-snc-card]');if(card&&(e.key==='Enter'||e.key===' ')){if(e.target.closest('a,button'))return;e.preventDefault();shareCareEvent('sharencare_card_'+card.dataset.sncCard+'_click');location.href='/connect/';}});
-    const seen=new WeakSet();if('IntersectionObserver'in window){const io=new IntersectionObserver(entries=>entries.forEach(entry=>{if(entry.isIntersecting&&entry.intersectionRatio>=.6&&!seen.has(entry.target)){seen.add(entry.target);shareCareEvent(entry.target.dataset.sncCard==='a'?'sharencare_card_a_impression':'sharencare_card_b_impression');}}),{threshold:[.6]});allCards.filter(c=>c.dataset.sncCard).forEach(c=>io.observe(c));}
-    setActive(0);box.hidden=false;box.classList.add('ticket-ready');requestAnimationFrame(()=>goTo(0,'auto'));start();
-    const aCard=allCards.findIndex(c=>c.dataset.sncCard==='a');
-    const aElement=aCard>=0?allCards[aCard]:null;
-    let rowIndex=0,rowTimer=null;
-    const rotateRows=()=>{if(!aElement||aCard!==activeIndex||paused||document.hidden||matchMedia('(prefers-reduced-motion: reduce)').matches)return;const rows=Array.from(aElement.querySelectorAll('.snc-post-row'));if(rows.length<2)return;rowIndex=(rowIndex+1)%rows.length;const first=rows.shift();if(first)aElement.querySelector('.snc-post-list').appendChild(first);const rotated=Array.from(aElement.querySelectorAll('.snc-post-row'));rotated.forEach((r,i)=>r.classList.toggle('newest',i===0));const dotsRow=aElement.querySelectorAll('.snc-progress i');dotsRow.forEach((d,i)=>d.classList.toggle('on',i===rowIndex));};
-    const startRows=()=>{if(rowTimer)clearInterval(rowTimer);if(aElement&&aCard===activeIndex&&!matchMedia('(prefers-reduced-motion: reduce)').matches)rowTimer=setInterval(rotateRows,5000);};
-    const stopRows=()=>{if(rowTimer){clearInterval(rowTimer);rowTimer=null;}};
-    const previousSetActive=setActive;
-    setActive=index=>{previousSetActive(index);if(index===aCard)startRows();else stopRows();};
-    startRows();
-    box.addEventListener('mouseenter',stopRows);box.addEventListener('mouseleave',startRows);
-    box.addEventListener('focusin',stopRows);box.addEventListener('focusout',e=>{if(!box.contains(e.relatedTarget))startRows();});
-    rail.addEventListener('pointerdown',stopRows,{passive:true});rail.addEventListener('pointerup',()=>setTimeout(startRows,900),{passive:true});
-    document.addEventListener('visibilitychange',()=>{if(document.hidden)stopRows();else startRows();});
+
+    const count = slides.length;
+    box.innerHTML = '<div class="featured-head"><div class="featured-heading-copy"><span class="ticket-label">Campus Spotlight</span><p class="featured-subtitle">' +
+      count + (count === 1 ? ' upcoming event poster' : ' upcoming event posters') +
+      ' · swipe to explore</p></div><div class="carousel-controls"><button type="button" class="carousel-prev" aria-label="Previous poster">‹</button><button type="button" class="carousel-next" aria-label="Next poster">›</button></div></div>' +
+      '<div class="featured-carousel" role="region" aria-label="Upcoming event posters" tabindex="0">' + slides.join('') + '</div>';
+
+    const rail = box.querySelector('.featured-carousel');
+    const allCards = Array.from(rail.querySelectorAll('.featured-card'));
+    let activeIndex = 0;
+    let scrollFrame = 0;
+    const setActive = (index) => {
+      activeIndex = index;
+      allCards.forEach((card, i) => {
+        card.classList.toggle('is-active', i === index);
+        card.classList.toggle('stack-next', i === (index + 1) % count);
+        card.classList.toggle('stack-next-2', i === (index + 2) % count && count > 2);
+        card.classList.toggle('stack-prev', i === (index - 1 + count) % count && count > 1);
+        card.classList.toggle('stack-prev-2', i === (index - 2 + count) % count && count > 3);
+        card.setAttribute('aria-hidden', String(i !== index));
+      });
+    };
+    const goTo = (index, behavior) => {
+      const next = (index + count) % count;
+      const card = allCards[next];
+      rail.scrollTo({
+        left: Math.max(0, card.offsetLeft - (rail.clientWidth - card.clientWidth) / 2),
+        behavior: behavior || 'smooth'
+      });
+      setActive(next);
+    };
+    const update = () => {
+      scrollFrame = 0;
+      const center = rail.getBoundingClientRect().left + rail.clientWidth / 2;
+      let best = 0;
+      let distance = Infinity;
+      allCards.forEach((card, i) => {
+        const current = Math.abs(card.getBoundingClientRect().left + card.clientWidth / 2 - center);
+        if (current < distance) { distance = current; best = i; }
+      });
+      setActive(best);
+    };
+    rail.addEventListener('scroll', () => {
+      if (!scrollFrame) scrollFrame = requestAnimationFrame(update);
+    }, { passive: true });
+    rail.addEventListener('keydown', (event) => {
+      if (event.key === 'ArrowRight') { event.preventDefault(); goTo(activeIndex + 1); }
+      if (event.key === 'ArrowLeft') { event.preventDefault(); goTo(activeIndex - 1); }
+    });
+    let startX = 0;
+    let startY = 0;
+    let pointerId = null;
+    rail.addEventListener('pointerdown', (event) => {
+      startX = event.clientX;
+      startY = event.clientY;
+      pointerId = event.pointerId;
+      rail.classList.add('is-dragging');
+    });
+    rail.addEventListener('pointerup', (event) => {
+      if (pointerId !== event.pointerId) return;
+      const dx = event.clientX - startX;
+      const dy = event.clientY - startY;
+      pointerId = null;
+      rail.classList.remove('is-dragging');
+      if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy) * 1.2) goTo(activeIndex + (dx < 0 ? 1 : -1));
+    });
+    rail.addEventListener('pointercancel', () => {
+      pointerId = null;
+      rail.classList.remove('is-dragging');
+    });
+    box.querySelector('.carousel-prev').addEventListener('click', () => goTo(activeIndex - 1));
+    box.querySelector('.carousel-next').addEventListener('click', () => goTo(activeIndex + 1));
+
+    let autoplay = null;
+    let paused = false;
+    const stop = () => { if (autoplay) { clearInterval(autoplay); autoplay = null; } };
+    const start = () => {
+      stop();
+      if (count < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      autoplay = setInterval(() => {
+        if (!document.hidden && !paused) goTo(activeIndex + 1);
+      }, 3500);
+    };
+    box.addEventListener('mouseenter', () => { paused = true; stop(); });
+    box.addEventListener('mouseleave', () => { paused = false; start(); });
+    box.addEventListener('focusin', stop);
+    box.addEventListener('focusout', (event) => {
+      if (!box.contains(event.relatedTarget)) start();
+    });
+    rail.addEventListener('pointerdown', () => { paused = true; stop(); }, { passive: true });
+    rail.addEventListener('pointerup', () => {
+      setTimeout(() => {
+        paused = false;
+        if (!box.matches(':hover') && !box.contains(document.activeElement)) start();
+      }, 900);
+    }, { passive: true });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) stop();
+      else if (!paused) start();
+    });
+
+    setActive(0);
+    box.hidden = false;
+    box.classList.add('ticket-ready');
+    requestAnimationFrame(() => goTo(0, 'auto'));
+    start();
   }
 
   function showListError(message) {
