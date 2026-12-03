@@ -245,7 +245,11 @@
     const box = document.getElementById('next-up');
     if (!box) return;
     if (shareCareAutoTimer) { clearInterval(shareCareAutoTimer); shareCareAutoTimer = null; }
-    const upcoming = sortForDisplay(state.events).filter((e) => CE.eventStatus(e) === 'upcoming' && (e.visibility_scope === 'all' || (state.college && sameCollege(e.college_id, state.college))));
+    // Resolve the active campus from both page state and the shared college selector.
+    // The homepage can render before state.college is hydrated, so relying on it alone
+    // incorrectly hides every college-scoped event from Campus Spotlight.
+    const activeCollegeId = state.college || window.HapnCollegeSelection?.get?.() || '';
+    const upcoming = sortForDisplay(state.events).filter((e) => CE.eventStatus(e) === 'upcoming' && (e.visibility_scope === 'all' || (activeCollegeId && sameCollege(e.college_id, activeCollegeId))));
     const picks = upcoming.slice().sort((a, b) => Number(Boolean(b.is_featured)) - Number(Boolean(a.is_featured)) || Number(Boolean(b.is_pinned)) - Number(Boolean(a.is_pinned)) || byDateTime(a, b));
     let preview = null, previewError = false, loading = false;
     const accountState = await (async()=>{try{const authDb=window.sb||window.sbPublic;const {data:{session}}=await authDb.auth.getSession();if(!session?.user)return {opened:false,collegeId:''};const {data,error}=await authDb.from('campus_members').select('college_id,sharencare_opened_at').eq('user_id',session.user.id).maybeSingle();return {opened:!error&&!!data?.sharencare_opened_at,collegeId:!error&&data?.college_id||''};}catch(_){return {opened:false,collegeId:''};}})();
