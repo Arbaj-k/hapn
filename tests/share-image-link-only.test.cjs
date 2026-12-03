@@ -23,11 +23,11 @@ assert.ok(boardShare.includes('navigator.share({ title, text, url })'));
 assert.ok(!boardShare.includes('new File('));
 assert.ok(!boardShare.includes('await fetch('));
 
-assert.ok(events.includes('const eventHtml = picks.map((ev,index) => {'));
-assert.ok(events.includes('return cardHtml(ev,index).replace'));
-assert.ok(events.includes('class="featured-card event-card'));
-assert.ok(!events.includes('featured-card event-card reveal'), 'Spotlight event slides must not retain the one-time reveal class');
-assert.ok(events.includes('.range(offset, offset + pageSize - 1)'), 'Homepage events must load in pages so large event lists are not truncated');
-assert.ok(events.includes('const slideItems=[shareA,...eventHtml]'), 'Every eligible event must get its own consecutive Spotlight slide');
-assert.ok(!events.includes('if((index+1)%3===0)'), 'Share N Care cards must not interrupt the event sequence');
+assert.ok(events.includes('const slides = posters.map((ev, index) => {'), 'Campus Spotlight must render poster-only event slides');
+assert.ok(events.includes('class="featured-card event-poster-card'), 'Spotlight slides must use the poster-only card layout');
+assert.ok(events.includes('const renderedCount = allCards.length;'), 'Carousel count must match cards actually rendered');
+assert.ok(events.includes('if (!rail || !renderedCount)'), 'Carousel must safely hide when its rail or cards are missing');
+assert.ok(events.includes('if (!card) return;'), 'Carousel navigation must tolerate a missing target card');
+assert.ok(events.includes('box.hidden = true;'), 'Empty poster results must leave the carousel hidden');
+assert.ok(!events.includes('const slideItems=[shareA,...eventHtml]'), 'Poster-only Spotlight must not inject Share N Care cards');
 console.log('Poster sharing and Campus Spotlight event rendering regression checks passed.');
