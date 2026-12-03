@@ -5,7 +5,7 @@ const common = fs.readFileSync('js/common.js', 'utf8');
 const board = fs.readFileSync('connect/board/index.html', 'utf8');
 
 const eventShare = common.slice(
-  common.indexOf('/* Share event details and the original poster URL'),
+  common.indexOf("const button = event.target.closest('.share-button')"),
   common.indexOf('/* If a poster image fails to load')
 );
 assert.ok(eventShare.includes("const imageUrl = imageValue ? new URL(imageValue, location.href).href : ''"));
