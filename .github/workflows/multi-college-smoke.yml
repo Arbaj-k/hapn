@@ -107,6 +107,7 @@ jobs:
       - name: Run chat community abuse and private report guard checks
         run: node tests/chat-community-abuse-and-private-report-guard.test.cjs
       - name: Run chat report lifecycle regression checks
+        if: always()
         run: node tests/chat-report-lifecycle-regression.test.cjs
       - name: Run Phase 6 Super Admin dashboard checks
         run: node tests/phase6-super-admin-dashboard.test.cjs
