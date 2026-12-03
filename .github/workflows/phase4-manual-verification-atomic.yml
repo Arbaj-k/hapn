@@ -1,0 +1,57 @@
+name: Phase 4 manual verification concurrency guard
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "supabase/migrations/20261202160000_phase4_atomic_manual_verification_requests.sql"
+      - "tests/**"
+      - "tests/phase8-event-registration-postgres-runtime.sql"
+      - ".github/workflows/phase4-manual-verification-atomic.yml"
+      - ".github/workflows/phase4-postgres-runtime.yml"
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "supabase/migrations/20261202160000_phase4_atomic_manual_verification_requests.sql"
+      - "tests/**"
+      - ".github/workflows/phase4-manual-verification-atomic.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  source-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check atomic manual verification request guard
+        run: node tests/phase4-manual-verification-atomic.test.cjs
+
+  postgres-concurrency:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: hapn_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d hapn_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/hapn_test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Run real concurrent request integration test
+        run: bash tests/phase4-manual-verification-concurrency.sh
