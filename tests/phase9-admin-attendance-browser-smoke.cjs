@@ -54,9 +54,22 @@ const server=http.createServer((req,res)=>{
       };
     `}));
     await page.route('**/js/auth.js',route=>route.fulfill({status:200,contentType:'text/javascript',body:''}));
-    const errors=[];page.on('pageerror',error=>errors.push(error.message));
+    const errors=[];const consoleMessages=[];page.on('pageerror',error=>errors.push(error.message));
+    page.on('console',msg=>{if(msg.type()==='error'||msg.type()==='warning')consoleMessages.push(msg.type()+': '+msg.text());});
     await page.goto('http://127.0.0.1:'+server.address().port+'/admin/add-event.html?id=aaaaaaaa-0000-4000-8000-000000000001',{waitUntil:'networkidle'});
-    await page.getByText('Attendance is open').waitFor();
+    try { await page.getByText('Attendance is open').waitFor({timeout:10000}); }
+    catch (error) {
+      const diagnostic=await page.evaluate(()=>({
+        page:document.body.getAttribute('data-page'),
+        status:document.getElementById('attendance-session-status')?.textContent,
+        panelHidden:document.getElementById('attendance-panel')?.hidden,
+        adminHidden:document.getElementById('admin-content')?.hidden,
+        registrationMode:document.getElementById('registration_mode')?.value,
+        category:Array.from(document.querySelectorAll('input[name=\"event-category\"]:checked')).map(el=>el.value),
+        rpcCalls:window.__rpcCalls||[]
+      }));
+      throw new Error('Attendance panel diagnostic: '+JSON.stringify({diagnostic,errors,consoleMessages})+'; original: '+error.message);
+    }
     assert.equal(await page.locator('#attendance-qr-token').textContent(),'a'.repeat(64));
     assert.equal(await page.locator('#attendance-qr-wrap').isVisible(),true);
     assert.equal(await page.locator('#attendance-summary').innerText(),'1 checked in · 1 not yet checked in · 2 active registrations · 50% attendance');
