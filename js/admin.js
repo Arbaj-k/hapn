@@ -262,11 +262,14 @@
   }
 
   function validate(values, file) {
-    const internship = String(values.category || '').split(',').some((c) => c.trim().toLowerCase() === 'internship');\n    if (internship && !values.registration_link) return 'Add an application link for this internship before publishing.';\n    if (values.registration_link && !CE.httpsUrl(values.registration_link)) return 'Enter a valid ' + (internship ? 'application' : 'registration') + ' link starting with https://, or leave it blank.';
+    const internship = String(values.category || '').split(',').some((c) => c.trim().toLowerCase() === 'internship');
+    if (internship && !values.registration_link) return 'Add an application link for this internship before publishing.';
+    if (values.registration_link && !CE.httpsUrl(values.registration_link)) return 'Enter a valid ' + (internship ? 'application' : 'registration') + ' link starting with https://, or leave it blank.';
     if (values.end_date && values.date && values.end_date < values.date) return 'The end date cannot be before the start date.';
     if (values.date && values.end_date === values.date && values.end_time && values.time && values.end_time < values.time) return 'For an event ending on the same date, the end time cannot be before the start time.';
     if (values.registration_deadline && values.date && values.registration_deadline > values.date) return 'The registration deadline cannot be after the event start date.';
-    if (internship && values.registration_mode === 'internal') return 'Internships use an external application link, not Hapn registration.';\n    if (values.registration_mode === 'internal' && !values.date) return 'Set the event start date before enabling Hapn registration.';
+    if (internship && values.registration_mode === 'internal') return 'Internships use an external application link, not Hapn registration.';
+    if (values.registration_mode === 'internal' && !values.date) return 'Set the event start date before enabling Hapn registration.';
     if (values.registration_capacity !== null && (!Number.isInteger(values.registration_capacity) || values.registration_capacity < 1 || values.registration_capacity > 1000000)) return 'Enter a valid seat capacity, or leave it blank for unlimited seats.';
     if (values.internal_registration_deadline && Number.isNaN(Date.parse(values.internal_registration_deadline))) return 'Enter a valid Hapn registration closing time.';
     if (file) {
