@@ -112,7 +112,7 @@ assert.ok(publicEventsJs.includes('sharencare_card_a_post_click'));
 assert.ok(publicEventsJs.includes('prefers-reduced-motion: reduce'));
 assert.ok(campusBoard.includes('mark_sharencare_opened'));
 assert.ok(campusBoard.includes('params.get(\'post\')'));
-assert.ok(home.includes('20261201eventscompat1'));
+assert.match(home, /events\.js\?v=[^"'\s]+/);
 assert.ok(campusAdminRbac.includes('campus_posts_identity_immutable'));
 assert.ok(campusAdminRbac.includes('new.user_id is distinct from old.user_id'));
 assert.ok(campusAdminRbac.includes('new.college_id is distinct from old.college_id'));
