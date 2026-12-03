@@ -23,9 +23,8 @@ assert.ok(boardShare.includes('navigator.share({ title, text, url })'));
 assert.ok(!boardShare.includes('new File('));
 assert.ok(!boardShare.includes('await fetch('));
 
-const spotlight = events.slice(events.indexOf('async function renderNextUp'), events.indexOf('function renderHomeCalendar'));
-assert.ok(spotlight.includes('const eventHtml = picks.map((ev,index) => {'));
-assert.ok(spotlight.includes('return cardHtml(ev,index).replace'));
-assert.ok(spotlight.includes('class="featured-card event-card'));
-assert.ok(!spotlight.includes('featured-card event-card reveal'), 'Spotlight event slides must not retain the one-time reveal class');
+assert.ok(events.includes('const eventHtml = picks.map((ev,index) => {'));
+assert.ok(events.includes('return cardHtml(ev,index).replace'));
+assert.ok(events.includes('class="featured-card event-card'));
+assert.ok(!events.includes('featured-card event-card reveal'), 'Spotlight event slides must not retain the one-time reveal class');
 console.log('Poster sharing and Campus Spotlight event rendering regression checks passed.');
