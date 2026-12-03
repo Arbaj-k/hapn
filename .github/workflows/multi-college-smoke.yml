@@ -2,7 +2,7 @@ name: Multi-college platform smoke checks
 
 on:
   push:
-    branches: [multi-college-platform-v1]
+    branches: [main, multi-college-platform-v1]
   pull_request:
     branches: [main]
 
@@ -106,6 +106,8 @@ jobs:
         run: node tests/phase5-chat-retention-hardening.test.cjs
       - name: Run chat community abuse and private report guard checks
         run: node tests/chat-community-abuse-and-private-report-guard.test.cjs
+      - name: Run chat report lifecycle regression checks
+        run: node tests/chat-report-lifecycle-regression.test.cjs
       - name: Run Phase 6 Super Admin dashboard checks
         run: node tests/phase6-super-admin-dashboard.test.cjs
       - name: Run Phase 7 college staff and Clubs checks
