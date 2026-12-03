@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const common = fs.readFileSync('js/common.js', 'utf8');
 const board = fs.readFileSync('connect/board/index.html', 'utf8');
+const events = fs.readFileSync('js/events.js', 'utf8');
 
 const eventShare = common.slice(
   common.indexOf("const button = event.target.closest('.share-button')"),
@@ -16,9 +17,14 @@ assert.ok(eventShare.includes('await navigator.share(shareData)'));
 assert.ok(eventShare.includes('await fetch(imageUrl'));
 assert.ok(eventShare.includes('navigator.share({ title: title, text: text, url: url })'), 'Non-event shares must retain link sharing');
 
-const boardShare = board.slice(board.indexOf('async function shareCampusPost'), board.indexOf('\nfunction Post(', board.indexOf('async function shareCampusPost')));
+const boardShare = board.slice(board.indexOf('async function shareCampusPost'), board.indexOf('\\nfunction Post(', board.indexOf('async function shareCampusPost')));
 assert.ok(boardShare.includes("imageUrl ? 'Image link: ' + imageUrl : ''"));
 assert.ok(boardShare.includes('navigator.share({ title, text, url })'));
 assert.ok(!boardShare.includes('new File('));
 assert.ok(!boardShare.includes('await fetch('));
-console.log('Link-only image sharing regression checks passed.');
+
+const spotlight = events.slice(events.indexOf('async function renderNextUp'), events.indexOf('function renderHomeCalendar'));
+assert.ok(spotlight.includes('const eventHtml = picks.map((ev,index) => {\\n      return cardHtml(ev,index).replace'));
+assert.ok(spotlight.includes('class="featured-card event-card'));
+assert.ok(!spotlight.includes('featured-card event-card reveal'), 'Spotlight event slides must not retain the one-time reveal class');
+console.log('Poster sharing and Campus Spotlight event rendering regression checks passed.');
