@@ -25,7 +25,7 @@
     return !!left && !!right && left === right;
   }
 
-  // Use one permanent dynamic route so newly published events work immediately,
+  function isInternship(ev) { return String(ev && ev.category || '').split(',').some((c) => c.trim().toLowerCase() === 'internship'); }\n\n  // Use one permanent dynamic route so newly published events work immediately,
   // without waiting for GitHub Pages to generate a title-based folder at build time.
   function eventPath(ev) {
     return '/event/?id=' + encodeURIComponent(String(ev.id || '').toLowerCase());
@@ -57,7 +57,7 @@
         : '<span class="btn btn-block btn-disabled" aria-disabled="true">' + (status !== 'upcoming' ? 'Event Ended' : 'Registration Closed') + '</span>')
       : (canRegister
         ? '<a class="btn btn-primary btn-block" href="' + CE.esc(link) + '" target="_blank" rel="noopener noreferrer">Register Now</a>'
-        : (link ? '<span class="btn btn-block btn-disabled" aria-disabled="true">' + (status !== 'upcoming' ? 'Event Ended' : 'Registration Closed') + '</span>' : ''));
+        : (link ? '<span class="btn btn-block btn-disabled" aria-disabled="true">' + (status !== 'upcoming' ? 'Event Ended' : 'Registration Closed') + '</span>' : '')));
 
     const stagger = 'style="--i:' + (index % 12) + '"';
     const page = document.body.getAttribute('data-page');
@@ -416,7 +416,7 @@
         : '<span class="btn btn-lg btn-disabled" aria-disabled="true">' + (status !== 'upcoming' ? 'This event has ended' : 'Registration closed') + '</span>')
       : (canRegister
         ? '<a class="btn btn-primary btn-lg" href="' + CE.esc(link) + '" target="_blank" rel="noopener noreferrer">Register</a><small>Opens the registration form in a new tab.</small>'
-        : '<span class="btn btn-lg btn-disabled" aria-disabled="true">' + (status !== 'upcoming' ? 'This event has ended' : 'Registration closed') + '</span>');
+        : '<span class="btn btn-lg btn-disabled" aria-disabled="true">' + (status !== 'upcoming' ? 'This event has ended' : 'Registration closed') + '</span>'));
 
     // Treat empty values and literal "undefined"/"null" from older records as missing.
     const cleanValue = (value) => {
@@ -435,7 +435,7 @@
       ['VENUE', venue],
       ['COLLEGE', collegeName],
       ['ORGANIZER', organizer],
-      ['📝 Register by', deadline ? CE.formatDate(deadline) : '']
+      [isInternship(ev) ? '📨 Apply by' : '📝 Register by', deadline ? CE.formatDate(deadline) : '']
     ].filter((row) => cleanValue(row[1]));
 
     return '' +
