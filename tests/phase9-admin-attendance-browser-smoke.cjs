@@ -6,6 +6,8 @@ const path=require('node:path');
 const {chromium}=require('playwright');
 const root=path.join(__dirname,'..');
 const eventDate=new Date(Date.now()+86400000).toISOString().slice(0,10);
+const sessionOpenedAt=new Date(Date.now()-60000).toISOString();
+const qrExpiresAt=new Date(Date.now()+600000).toISOString();
 const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml'};
 const server=http.createServer((req,res)=>{
   const pathname=new URL(req.url,'http://localhost').pathname;
@@ -33,18 +35,18 @@ const server=http.createServer((req,res)=>{
     await page.route('**/js/supabase.js',route=>route.fulfill({status:200,contentType:'text/javascript',body:`
       let sessionOpen=true;
       const event={id:'aaaaaaaa-0000-4000-8000-000000000001',title:'Hapn Campus Hackathon',
-        date:eventDate,time:'12:00',end_date:eventDate,end_time:'18:00',
+        date:'${eventDate}',time:'12:00',end_date:'${eventDate}',end_time:'18:00',
         venue:'Main Auditorium',organizer:'Hapn',category:'Technical',is_published:true,
         visibility_scope:'college',registration_mode:'internal',registration_capacity:100,
-        internal_registration_deadline:eventDate+'T12:00:00+05:30'};
+        internal_registration_deadline:'${eventDate}T12:00:00+05:30'};
       window.sb={
         from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:event,error:null})})})}),
-        rpc:async(name)=>{
+        rpc:async(name)=>{window.__rpcCalls=window.__rpcCalls||[];window.__rpcCalls.push(name);
           if(name==='college_event_registration_roster')return {data:[],error:null};
-          if(name==='college_event_attendance_session_status')return {data:sessionOpen?[{session_id:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',opened_at:eventDate+'T10:00:00Z'}]:[],error:null};
+          if(name==='college_event_attendance_session_status')return {data:sessionOpen?[{session_id:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',opened_at:'${sessionOpenedAt}'}]:[],error:null};
           if(name==='college_event_attendance_summary')return {data:[{registered_count:2,checked_in_count:1,pending_count:1,attendance_rate:50}],error:null};
-          if(name==='college_event_attendance_roster')return {data:[{student_name:'Student One',department:'CS',registered_at:eventDate+'T09:00:00Z',checked_in_at:eventDate+'T10:30:00Z'}],error:null};
-          if(name==='issue_event_attendance_qr')return {data:[{qr_token:'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',expires_at:eventDate+'T10:31:00Z'}],error:null};
+          if(name==='college_event_attendance_roster')return {data:[{student_name:'Student One',department:'CS',registered_at:'${sessionOpenedAt}',checked_in_at:'${sessionOpenedAt}'}],error:null};
+          if(name==='issue_event_attendance_qr')return {data:[{qr_token:'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',expires_at:'${qrExpiresAt}'}],error:null};
           if(name==='close_event_attendance'){sessionOpen=false;return {data:true,error:null};}
           if(name==='open_event_attendance'){sessionOpen=true;return {data:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',error:null};}
           return {data:null,error:{message:'Unexpected RPC: '+name}};
@@ -52,9 +54,22 @@ const server=http.createServer((req,res)=>{
       };
     `}));
     await page.route('**/js/auth.js',route=>route.fulfill({status:200,contentType:'text/javascript',body:''}));
-    const errors=[];page.on('pageerror',error=>errors.push(error.message));
+    const errors=[];const consoleMessages=[];page.on('pageerror',error=>errors.push(error.message));
+    page.on('console',msg=>{if(msg.type()==='error'||msg.type()==='warning')consoleMessages.push(msg.type()+': '+msg.text());});
     await page.goto('http://127.0.0.1:'+server.address().port+'/admin/add-event.html?id=aaaaaaaa-0000-4000-8000-000000000001',{waitUntil:'networkidle'});
-    await page.getByText('Attendance is open').waitFor();
+    try { await page.getByText('Attendance is open').waitFor({timeout:10000}); }
+    catch (error) {
+      const diagnostic=await page.evaluate(()=>({
+        page:document.body.getAttribute('data-page'),
+        status:document.getElementById('attendance-session-status')?.textContent,
+        panelHidden:document.getElementById('attendance-panel')?.hidden,
+        adminHidden:document.getElementById('admin-content')?.hidden,
+        registrationMode:document.getElementById('registration_mode')?.value,
+        category:Array.from(document.querySelectorAll('input[name=\"event-category\"]:checked')).map(el=>el.value),
+        rpcCalls:window.__rpcCalls||[]
+      }));
+      throw new Error('Attendance panel diagnostic: '+JSON.stringify({diagnostic,errors,consoleMessages})+'; original: '+error.message);
+    }
     assert.equal(await page.locator('#attendance-qr-token').textContent(),'a'.repeat(64));
     assert.equal(await page.locator('#attendance-qr-wrap').isVisible(),true);
     assert.equal(await page.locator('#attendance-summary').innerText(),'1 checked in · 1 not yet checked in · 2 active registrations · 50% attendance');
