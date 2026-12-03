@@ -211,13 +211,15 @@ begin
 
 end $$;
 reset role;
-set role postgres;
-do $$ begin
-  begin delete from public.events where id='aaaaaaaa-0000-4000-8000-000000000001';
-    raise exception 'event with registration history was deleted';
-  exception when foreign_key_violation then null; end;
+do $ begin
+  if not exists(
+    select 1 from pg_constraint
+    where conrelid='public.event_registrations'::regclass
+      and confrelid='public.events'::regclass
+      and contype='f' and confdeltype='r'
+  ) then raise exception 'event registration history is not protected from event deletion'; end if;
   if not exists(select 1 from public.event_registrations where event_id='aaaaaaaa-0000-4000-8000-000000000001') then
     raise exception 'registration history was not preserved';
   end if;
-end $$;
+end $;
 select 'Phase 8 PostgreSQL registration runtime checks passed' as result;
