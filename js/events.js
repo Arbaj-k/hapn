@@ -25,7 +25,9 @@
     return !!left && !!right && left === right;
   }
 
-  function isInternship(ev) { return String(ev && ev.category || '').split(',').some((c) => c.trim().toLowerCase() === 'internship'); }\n\n  // Use one permanent dynamic route so newly published events work immediately,
+  function isInternship(ev) { return String(ev && ev.category || '').split(',').some((c) => c.trim().toLowerCase() === 'internship'); }
+
+  // Use one permanent dynamic route so newly published events work immediately,
   // without waiting for GitHub Pages to generate a title-based folder at build time.
   function eventPath(ev) {
     return '/event/?id=' + encodeURIComponent(String(ev.id || '').toLowerCase());
