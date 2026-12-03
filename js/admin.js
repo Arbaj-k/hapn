@@ -575,7 +575,8 @@
       $('poster-hint').textContent = 'Leave empty to keep the current poster. JPG, PNG or WebP, up to 5 MB.';
       document.title = 'Edit event – Hapn';
       fillForm(data);
-      if (data.registration_mode === 'internal') {
+      syncInternshipForm();
+      if (data.registration_mode === 'internal' && !selectedInternship()) {
         await loadRegistrationRoster(data.id);
         await loadAttendancePanel(data.id);
       }
@@ -600,6 +601,7 @@
       const otherSelected = document.querySelector('input[name="event-category"][value="Other"]').checked;
       $('category-other-wrap').hidden = !otherSelected;
       $('category-other-required').hidden = !otherSelected;
+      syncInternshipForm();
     }));
     syncInternshipForm();\n    $('event-form').addEventListener('submit', submitForm);
   }
