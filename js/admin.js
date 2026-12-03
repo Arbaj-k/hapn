@@ -177,7 +177,7 @@
   let attendanceRefreshTimer = null;
 
 
-  function selectedInternship() { return String((document.querySelectorAll('input[name="event-category"]:checked') || [])).split ? false : Array.from(document.querySelectorAll('input[name="event-category"]:checked')).some((el) => el.value.toLowerCase() === 'internship'); }
+  function selectedInternship() { return Array.from(document.querySelectorAll('input[name="event-category"]:checked')).some((el) => el.value.toLowerCase() === 'internship'); }
 
   function syncInternshipForm() {
     const internship = selectedInternship();
