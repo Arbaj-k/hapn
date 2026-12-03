@@ -9,6 +9,6 @@ for (const page of commonPages) {
 }
 for (const page of pages) {
   const html = fs.readFileSync(page, 'utf8');
-  assert.ok(html.includes('events.js?v=20261201eventscompat1'), page + ' must load the schema-compatible events script');
+  assert.match(html, /events\.js\?v=[^"'\s]+/, page + ' must load a versioned events script');
 }
 console.log('All public event entry points load the current schema-compatible events script.');

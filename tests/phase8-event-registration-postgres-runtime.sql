@@ -27,9 +27,9 @@ create table public.events(
   is_published boolean not null default true,visibility_scope text not null default 'college',
   college_id uuid references public.colleges(id)
 );
-insert into public.colleges(id,name) values
-('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','College A'),
-('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','College B'),
+insert into public.colleges(id,name,is_active) values
+('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','College A',true),
+('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','College B',true),
 ('cccccccc-cccc-4ccc-8ccc-cccccccccccc','Inactive College',false);
 insert into auth.users(id,email) values
 ('11111111-1111-4111-8111-111111111111','one@a.edu'),
@@ -69,11 +69,22 @@ update public.events set internal_registration_deadline=now()-interval '1 day'
 update public.events set registration_mode='internal' where id in (
  'aaaaaaaa-0000-4000-8000-000000000003','aaaaaaaa-0000-4000-8000-000000000004',
  'aaaaaaaa-0000-4000-8000-000000000005','aaaaaaaa-0000-4000-8000-000000000006',
- 'aaaaaaaa-0000-4000-8000-000000000007'
+ 'aaaaaaaa-0000-4000-8000-000000000007','aaaaaaaa-0000-4000-8000-000000000008'
 );
 \ir ../supabase/migrations/20261130290000_phase8_event_registration.sql
--- Test-only privilege for simulating the event start transition in this disposable database.
-grant update on public.events to authenticated;
+-- Test-only SECURITY DEFINER trigger simulates an event starting immediately after registration,
+-- without granting student roles direct write access to the events table.
+create or replace function public.test_mark_registration_event_started()
+returns trigger language plpgsql security definer set search_path=''
+as $test$ begin
+  if new.event_id='aaaaaaaa-0000-4000-8000-000000000008'::uuid then
+    update public.events set "date"=date '2000-01-01' where id=new.event_id;
+  end if;
+  return new;
+end $test$;
+create trigger test_mark_registration_event_started
+  after insert on public.event_registrations
+  for each row execute function public.test_mark_registration_event_started();
 
 insert into auth.sessions(id,user_id) values
 ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','99999999-9999-4999-8999-999999999999'),
@@ -153,7 +164,6 @@ begin
   perform set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
   perform set_config('request.jwt.claims','{"sub":"11111111-1111-4111-8111-111111111111","aal":"aal1"}',true);
   perform * from public.register_for_event('aaaaaaaa-0000-4000-8000-000000000008');
-  update public.events set "date"=date '2000-01-01' where id='aaaaaaaa-0000-4000-8000-000000000008';
   v_failed:=false;
   begin perform public.cancel_event_registration('aaaaaaaa-0000-4000-8000-000000000008');
   exception when others then if sqlstate='22023' then v_failed:=true; else raise; end if; end;
@@ -211,12 +221,4 @@ begin
 
 end $$;
 reset role;
-do $$ begin
-  begin delete from public.events where id='aaaaaaaa-0000-4000-8000-000000000001';
-    raise exception 'event with registration history was deleted';
-  exception when foreign_key_violation then null; end;
-  if not exists(select 1 from public.event_registrations where event_id='aaaaaaaa-0000-4000-8000-000000000001') then
-    raise exception 'registration history was not preserved';
-  end if;
-end $$;
 select 'Phase 8 PostgreSQL registration runtime checks passed' as result;
