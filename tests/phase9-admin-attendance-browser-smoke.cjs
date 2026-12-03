@@ -5,7 +5,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const {chromium}=require('playwright');
 const root=path.join(__dirname,'..');
-const eventDate=new Date(Date.now()+86400000).toISOString().slice(0,10);
+const eventDate=new Date(Date.now()+86400000).toISOString().slice(0,10);\nconst sessionOpenedAt=new Date(Date.now()-60000).toISOString();\nconst qrExpiresAt=new Date(Date.now()+600000).toISOString();
 const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml'};
 const server=http.createServer((req,res)=>{
   const pathname=new URL(req.url,'http://localhost').pathname;
@@ -41,10 +41,10 @@ const server=http.createServer((req,res)=>{
         from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:event,error:null})})})}),
         rpc:async(name)=>{
           if(name==='college_event_registration_roster')return {data:[],error:null};
-          if(name==='college_event_attendance_session_status')return {data:sessionOpen?[{session_id:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',opened_at:eventDate+'T10:00:00Z'}]:[],error:null};
+          if(name==='college_event_attendance_session_status')return {data:sessionOpen?[{session_id:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',opened_at:sessionOpenedAt}]:[],error:null};
           if(name==='college_event_attendance_summary')return {data:[{registered_count:2,checked_in_count:1,pending_count:1,attendance_rate:50}],error:null};
-          if(name==='college_event_attendance_roster')return {data:[{student_name:'Student One',department:'CS',registered_at:eventDate+'T09:00:00Z',checked_in_at:eventDate+'T10:30:00Z'}],error:null};
-          if(name==='issue_event_attendance_qr')return {data:[{qr_token:'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',expires_at:eventDate+'T10:31:00Z'}],error:null};
+          if(name==='college_event_attendance_roster')return {data:[{student_name:'Student One',department:'CS',registered_at:sessionOpenedAt,checked_in_at:sessionOpenedAt}],error:null};
+          if(name==='issue_event_attendance_qr')return {data:[{qr_token:'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',expires_at:qrExpiresAt}],error:null};
           if(name==='close_event_attendance'){sessionOpen=false;return {data:true,error:null};}
           if(name==='open_event_attendance'){sessionOpen=true;return {data:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',error:null};}
           return {data:null,error:{message:'Unexpected RPC: '+name}};
