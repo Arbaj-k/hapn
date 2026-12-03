@@ -76,12 +76,12 @@ update public.events set registration_mode='internal' where id in (
 -- without granting student roles direct write access to the events table.
 create or replace function public.test_mark_registration_event_started()
 returns trigger language plpgsql security definer set search_path=''
-as $ begin
+as $test$ begin
   if new.event_id='aaaaaaaa-0000-4000-8000-000000000008'::uuid then
     update public.events set "date"=date '2000-01-01' where id=new.event_id;
   end if;
   return new;
-end $;
+end $test$;
 create trigger test_mark_registration_event_started
   after insert on public.event_registrations
   for each row execute function public.test_mark_registration_event_started();
