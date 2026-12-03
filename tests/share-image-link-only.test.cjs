@@ -27,4 +27,7 @@ assert.ok(events.includes('const eventHtml = picks.map((ev,index) => {'));
 assert.ok(events.includes('return cardHtml(ev,index).replace'));
 assert.ok(events.includes('class="featured-card event-card'));
 assert.ok(!events.includes('featured-card event-card reveal'), 'Spotlight event slides must not retain the one-time reveal class');
+assert.ok(events.includes('.range(offset, offset + pageSize - 1)'), 'Homepage events must load in pages so large event lists are not truncated');
+assert.ok(events.includes('const slideItems=[shareA,...eventHtml]'), 'Every eligible event must get its own consecutive Spotlight slide');
+assert.ok(!events.includes('if((index+1)%3===0)'), 'Share N Care cards must not interrupt the event sequence');
 console.log('Poster sharing and Campus Spotlight event rendering regression checks passed.');
