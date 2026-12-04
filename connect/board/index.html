@@ -726,7 +726,6 @@ async function load() {
     if(sessionResult.error) throw sessionResult.error;
     const signedInUser = sessionResult.data?.session?.user && sessionResult.data.session.user.is_anonymous !== true;
     if(!S.me){S.publicMode=true;DB=window.sbPublic||window.sb;S.selectedCollegeId=window.HapnCollegeSelection?.get?.()||'';S.selectedCollegeName=window.HapnCollegeSelection?.getName?.()||'';}
-    else {try { await DB.rpc('mark_sharencare_opened'); } catch (e) { console.warn('Could not record Share N Care open state:',e); }}
     const featureKey = MARKET_MODE ? 'hapnx' : 'explore';
     S.featureGateChecked = true;
     const featureResult = signedInUser
@@ -734,6 +733,7 @@ async function load() {
       : (S.selectedCollegeId ? await DB.rpc('is_college_feature_enabled',{p_feature_key:featureKey,p_college_id:S.selectedCollegeId}) : {data:true,error:null});
     if(featureResult.error) throw featureResult.error;
     if(featureResult.data !== true){S.featureDisabled=true;S.posts=[];S.loading=false;render();return;}
+    if(S.me){try { await DB.rpc('mark_sharencare_opened'); } catch (e) { console.warn('Could not record Share N Care open state:',e); }}
     S.posts = await api.listPosts();
   }
   catch (e) {
