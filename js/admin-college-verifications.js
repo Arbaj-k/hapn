@@ -41,8 +41,16 @@ async function init(){
  currentUser=auth.user;
  const {data:profile,error:profileError}=await sb.from('profiles').select('role,college_id,is_active').eq('user_id',currentUser.id).maybeSingle();
  if(profileError||!profile||!profile.is_active||!['college_admin','super_admin'].includes(profile.role)){$('gate').textContent='Access denied. Active College Admin or Super Admin permission is required.';return;}
- const {data:assurance,error:assuranceError}=await sb.auth.mfa.getAuthenticatorAssuranceLevel();
- if(assuranceError||assurance.currentLevel!=='aal2'){location.replace('/admin/mfa.html?next='+encodeURIComponent(location.pathname));return;}
+ let mfaRequired=true;
+ if(profile.role==='college_admin'){
+  const policy=await sb.rpc('is_my_college_admin_mfa_required');
+  if(policy.error||typeof policy.data!=='boolean'){$('gate').textContent='Could not verify your college MFA policy. Please reload.';return;}
+  mfaRequired=policy.data;
+ }
+ if(mfaRequired){
+  const {data:assurance,error:assuranceError}=await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+  if(assuranceError||assurance.currentLevel!=='aal2'){location.replace('/admin/mfa.html?next='+encodeURIComponent(location.pathname));return;}
+ }
  $('admin-email').textContent=currentUser.email||'';$('gate').hidden=true;$('admin-content').hidden=false;
  $('logout-btn').addEventListener('click',async()=>{await sb.auth.signOut();location.replace('login.html');});
  $('refresh-queue').addEventListener('click',loadQueue);await loadQueue();
