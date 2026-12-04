@@ -3,7 +3,7 @@
 const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let user=null, colleges=[], admins=[], invitations=[], events=[], collegeDomains=[], auditRows=[], featureRows=[], studentCount=null, currentView='overview', adminTab='admins';
 const titles={overview:'Overview',colleges:'Colleges',admins:'College Admins',features:'College Features',events:'All Events',analytics:'Analytics',audit:'Audit History',security:'Security Centre',system:'System Health',settings:'Settings'};
-const FEATURE_CATALOG=[['campus_board','Campus Board'],['events','College Events'],['event_registration','Event Registration'],['attendance','Attendance & QR Check-in'],['clubs','Clubs'],['hapnx','HapnX'],['anon_chat','Anonymous Chat'],['share_n_care','Share N Care'],['college_verification','College Verification']];
+const FEATURE_CATALOG=[['anonchat','Anonymous Chat'],['hapnx','HapnX Marketplace'],['explore','Hapn Connect / Share N Care']];
 function note(t,ok=false){$('notice').hidden=false;$('notice').className='notice'+(ok?' success':'');$('notice').textContent=t;}
 function clearNote(){$('notice').hidden=true;}
 async function checkAccess(){
