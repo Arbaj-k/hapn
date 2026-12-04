@@ -11,6 +11,7 @@ on:
       - "js/student-auth.js"
       - "js/profile-activities.js"
       - "tests/profile-activities.test.cjs"
+      - "tests/phase9-profile-completion.test.cjs"
       - "tests/phase8-event-registration.test.cjs"
       - "supabase/migrations/20261130290000_phase8_event_registration.sql"
       - "tests/phase4-student-browser-smoke.cjs"
@@ -56,6 +57,8 @@ jobs:
         run: node tests/phase6-session-scope.test.cjs
       - name: Verify Phase 7 profile avatar Storage security contract
         run: node tests/phase19-profile-avatar-storage.test.cjs
+      - name: Verify Phase 9 profile completeness indicator
+        run: node tests/phase9-profile-completion.test.cjs
       - name: Verify Phase 7 profile activity and event registration integration
         run: |
           node tests/profile-activities.test.cjs
