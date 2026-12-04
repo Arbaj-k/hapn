@@ -40,13 +40,14 @@ Deno.serve(async (req: Request) => {
     const oneSignalKey = Deno.env.get("ONESIGNAL_REST_API_KEY");
     if (!supabaseUrl || !anonKey || !serviceRoleKey || !oneSignalKey) return fail("missing_server_configuration");
 
-    const authClient = createClient(supabaseUrl, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    const authClient = createClient(supabaseUrl, anonKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { headers: { Authorization: "Bearer " + token } },
+    });
     const { data: authData, error: authError } = await authClient.auth.getUser(token);
     if (authError || !authData.user) return json({ error: "Invalid session" }, 401);
     const { data: claimsData, error: claimsError } = await authClient.auth.getClaims(token);
-    if (claimsError || claimsData?.claims?.aal !== "aal2") {
-      return json({ error: "Two-step verification is required for administrator notifications." }, 403);
-    }
+    if (claimsError) return json({ error: "Could not verify administrator session." }, 401);
 
     const adminClient = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
     const sessionId = String(claimsData?.claims?.session_id || "");
@@ -66,6 +67,15 @@ Deno.serve(async (req: Request) => {
     const isCollegeAdmin = profile?.role === "college_admin" && profile.is_active === true && !!profile.college_id;
     const isLegacyAdmin = !!legacyAdmin;
     if (!isSuperAdmin && !isCollegeAdmin && !isLegacyAdmin) return json({ error: "Admin access required" }, 403);
+    let mfaRequired = true;
+    if (isCollegeAdmin) {
+      const { data: policy, error: policyError } = await authClient.rpc("is_my_college_admin_mfa_required");
+      if (policyError || typeof policy !== "boolean") return fail("college_mfa_policy_lookup_failed");
+      mfaRequired = policy;
+    }
+    if (mfaRequired && claimsData?.claims?.aal !== "aal2") {
+      return json({ error: "Two-step verification is required by your account security policy." }, 403);
+    }
 
     let body: Record<string, unknown>;
     try {
