@@ -40,7 +40,7 @@ async function init(){
   const email=document.createElement('div');email.className='student-header-email';email.textContent=profile.full_name||user.email||'Hapn student';pop.appendChild(email);
   const links=[['Profile','/profile/'],...(publicProfile?.public_id?[['View public profile','/student/?id='+encodeURIComponent(publicProfile.public_id)]]:[]),['My Registrations','/my-registrations/'],['Event Check-in','/attendance/'],['Campus Board','/connect/board/'],['Anonchat','/chat/'],['Account Settings','/profile/#account-settings']];
   for(const [label,href] of links){const a=document.createElement('a');a.href=href;a.textContent=label;pop.appendChild(a);}
-  const logout=document.createElement('button');logout.type='button';logout.textContent='Log out';logout.addEventListener('click',async()=>{logout.disabled=true;await sb.auth.signOut();location.replace('/');});pop.appendChild(logout);
+  const logout=document.createElement('button');logout.type='button';logout.textContent='Log out';logout.addEventListener('click',async()=>{logout.disabled=true;try{const {error}=await sb.auth.signOut({scope:'local'});if(error)throw error;location.replace('/');}catch(_){logout.disabled=false;if(window.CE?.toast)window.CE.toast('Could not log out on this device. Please try again.','error');else logout.textContent='Try again';}});pop.appendChild(logout);
   menu.append(trigger,pop);header.appendChild(menu);
   trigger.addEventListener('click',()=>{const open=!menu.classList.contains('open');menu.classList.toggle('open',open);trigger.setAttribute('aria-expanded',String(open));});
   document.addEventListener('click',event=>{if(!menu.contains(event.target)){menu.classList.remove('open');trigger.setAttribute('aria-expanded','false');}});
