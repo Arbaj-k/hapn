@@ -121,6 +121,8 @@ jobs:
         run: node tests/phase6-super-admin-dashboard.test.cjs
       - name: Run Phase 7 college staff and Clubs checks
         run: node tests/phase7-college-staff-clubs.test.cjs
+      - name: Run club event publishing permission checks
+        run: node tests/club-event-publishing.test.cjs
       - name: Run Phase 8 event registration checks
         run: node tests/phase8-event-registration.test.cjs
       - name: Run Phase 9 QR attendance and PWA security checks
