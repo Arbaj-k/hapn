@@ -19,17 +19,25 @@ function safeNext(value){
 }
 function getNext(){return safeNext(new URL(location.href).searchParams.get('next')||'/profile/');}
 async function continueToNext(destination){
- const next=safeNext(destination);
- if(next.startsWith('/connect/board/')){
-  try{
-   const {data:{user}}=await sb.auth.getUser();
-   if(user){
-    const {data:profile}=await sb.from('profiles').select('role,is_active,college_id,college_email_verified').eq('user_id',user.id).maybeSingle();
-    if(!profile||profile.role!=='student'||!profile.is_active||!profile.college_email_verified||!profile.college_id){
-     location.replace('/profile/?next='+encodeURIComponent(next));return;
-    }
-   }
-  }catch(_){location.replace('/profile/?next='+encodeURIComponent(next));return;}
+ const requested=safeNext(destination);
+ const {data:{user},error:userError}=await sb.auth.getUser();
+ if(userError||!user){notice('Your session could not be verified. Please sign in again.','error');return;}
+ const {data:profile,error:profileError}=await sb.from('profiles')
+  .select('role,is_active,college_id,college_email_verified').eq('user_id',user.id).maybeSingle();
+ if(profileError||!profile){
+  notice('Hapn could not verify your account role. No protected page has been opened. Please contact support if this continues.','error');return;
+ }
+ if(profile.is_active!==true){
+  notice('This Hapn account is inactive. Please contact support.','error');return;
+ }
+ if(profile.role==='super_admin'){location.replace('/admin/super-admin.html');return;}
+ if(profile.role==='college_admin'){location.replace('/admin/dashboard.html');return;}
+ if(profile.role!=='student'){
+  notice('This login is not assigned to a student account. Please use the correct Hapn sign-in route.','error');return;
+ }
+ const next=requested.startsWith('/admin/')?'/profile/':requested;
+ if(next.startsWith('/connect/board/')&&(!profile.college_email_verified||!profile.college_id)){
+  location.replace('/profile/?next='+encodeURIComponent(next));return;
  }
  location.replace(next);
 }
