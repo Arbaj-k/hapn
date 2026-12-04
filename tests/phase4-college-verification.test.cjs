@@ -181,6 +181,6 @@ assert.ok(publicPostsFunction.length > 0, 'Public Campus Board feed function mus
 assert.match(publicPostsFunction, /p.public_profile_id,p.public_avatar_path/);
 assert.match(publicPostsFunction, /p.visibility='all'/);
 assert.match(publicPostsFunction, /p.status='active'/);
-assert.match(profile, /Your email, phone number, roll number and college email remain private/);
+assert.match(profilePage, /Your email, phone number, roll number and college email remain private/, 'Privacy notice belongs to the rendered profile page');
 
 console.log('Phase 4 college verification and student profile smoke checks passed.');
