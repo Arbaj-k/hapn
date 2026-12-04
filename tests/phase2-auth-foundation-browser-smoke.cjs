@@ -136,8 +136,14 @@ async function run(){
     await page.goto(base+'/auth/callback/?code=phase2-loop&next=%2Flogin');
     await page.waitForURL('**/profile/');
     assert.equal(new URL(page.url()).origin,base);
+    await page.goto(base+'/auth/callback/?code=phase2-protocol-relative&next=%2F%2Fevil.example%2Fsteal');
+    await page.waitForURL('**/profile/');
+    assert.equal(new URL(page.url()).origin,base);
+    await page.goto(base+'/auth/callback/?code=phase2-javascript&next=javascript%3Aalert(1)');
+    await page.waitForURL('**/profile/');
+    assert.equal(new URL(page.url()).origin,base);
 
-    console.log('Phase 2 Auth foundation browser smoke passed: email signup confirmation state, no public role/verification assignment, password login, session reuse, Google OAuth callback URL, PKCE and legacy callback exchange, recovery email/callback/password update, safe return URLs, and logout.');
+    console.log('Phase 2 Auth foundation browser smoke passed: email signup confirmation state, no public role/verification assignment, password login, session reuse, Google OAuth callback URL, PKCE and legacy callback exchange, recovery email/callback/password update, same-origin return URL allowlisting, rejection of external/protocol-relative/javascript/auth-loop targets, and logout.');
   }finally{
     await browser.close();
     server.close();
