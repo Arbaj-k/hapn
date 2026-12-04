@@ -13,6 +13,7 @@ const mfaPolicy = read('supabase/migrations/20261205130000_respect_college_mfa_f
 const activeProfile = read('supabase/migrations/20261205140000_require_active_student_for_club_event_access.sql');
 const docs = read('docs/CLUB_EVENT_PUBLISHING.md');
 const auth = read('js/auth.js');
+const mfa = read('js/admin-mfa.js');
 const admin = read('js/admin.js');
 const clubs = read('js/admin-clubs.js');
 const clubsHtml = read('admin/clubs.html');
@@ -32,6 +33,8 @@ assert.match(helper, /auth\.jwt\(\)->>'aal',''\)='aal2'/);
 assert.match(poster, /Club leads upload own event posters/);
 assert.match(harden, /Club leads read own club events/);
 assert.match(auth, /is_my_club_event_admin/);
+assert.match(mfa, /clubLeadError/);
+assert.match(mfa, /accountRole = 'club_lead'/);
 assert.match(admin, /my_managed_clubs/);
 assert.match(admin, /club_review_status = club\.direct_publish === true \? 'approved' : 'pending'/);
 assert.match(admin, /You can only edit events belonging to your own club/);
