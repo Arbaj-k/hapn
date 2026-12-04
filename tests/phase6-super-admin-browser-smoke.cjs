@@ -20,7 +20,8 @@ function mockClient(){
       {user_id:'admin-1',email:'college-admin@example.test',full_name:'College Admin',role:'college_admin',is_active:true,college_id:'college-1',created_at:'2026-11-29T10:00:00Z'},
       {user_id:'student-1',role:'student',is_active:true,created_at:'2026-11-28T10:00:00Z'}
     ];
-    let collegeMfaRequired=true;\n    const rows={
+    let collegeMfaRequired=true;
+    const rows={
       colleges:[{id:'college-1',name:'Test College',is_active:true,description:'',logo_url:null,website_url:null}],
       profiles,events:[],college_email_domains:[],admin_invitations:[],
       admin_audit_log:[{id:1,actor_user_id:'owner-1',action:'colleges.update',target_table:'colleges',target_id:'college-1',before_data:{is_active:false},after_data:{is_active:true},created_at:'2026-11-30T10:00:00Z'}]
@@ -76,7 +77,11 @@ async function run(){
     assert.match(await page.locator('#audit-list').innerText(),/Test|owner-1|colleges.update/);
     await page.locator('[data-view="security"]').click();
     await page.waitForFunction(()=>document.querySelector('#security-mfa-status')?.textContent==='AAL2');
-    assert.equal(await page.locator('#security-account-status').innerText(),'Active');\n    await page.locator('#college-mfa-policy-list').getByText('Test College').waitFor();\n    await page.locator('[data-college-mfa="college-1"]').uncheck();\n    await page.waitForFunction(()=>window.__collegeMfaSaved===false);\n    await page.waitForFunction(()=>document.querySelector('[data-college-mfa="college-1"]')?.checked===false);
+    assert.equal(await page.locator('#security-account-status').innerText(),'Active');
+    await page.locator('#college-mfa-policy-list').getByText('Test College').waitFor();
+    await page.locator('[data-college-mfa="college-1"]').uncheck();
+    await page.waitForFunction(()=>window.__collegeMfaSaved===false);
+    await page.waitForFunction(()=>document.querySelector('[data-college-mfa="college-1"]')?.checked===false);
     await page.locator('[data-view="system"]').click();
     await page.waitForFunction(()=>document.querySelector('#health-api-status')?.textContent==='Healthy');
     assert.equal(await page.locator('#health-db-status').innerText(),'Healthy');
