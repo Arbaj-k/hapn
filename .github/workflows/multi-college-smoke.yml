@@ -36,12 +36,15 @@ jobs:
           node --check js/send-message.js
           node --check js/student-auth.js
           node --check js/student-profile.js
+          node --check js/profile-activities.js
           node --check js/student-header.js
           node --check js/verify-college-email.js
           node --check js/admin-college-verifications.js
           node --check js/anonymous-chat-v3.js
       - name: Run multi-college security smoke checks
         run: node tests/multi-college-smoke.cjs
+      - name: Run Profile activity integration contract checks
+        run: node tests/profile-activities.test.cjs
       - name: Run public events schema compatibility checks
         run: node tests/events-schema-compatibility.test.cjs
       - name: Run link-only image sharing regression checks

@@ -1,0 +1,17 @@
+.profile-activity-panel h2{margin-bottom:6px}
+.profile-activity-list{display:grid;gap:10px;margin-top:14px}
+.profile-activity-item{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding:14px 0;border-top:1px solid var(--account-border,#e8eaf0)}
+.profile-activity-main{min-width:0;flex:1}
+.profile-activity-main h3{font-size:15px;margin:0 0 4px;color:var(--account-text,#172033)}
+.profile-activity-main p{margin:3px 0}
+.profile-activity-status{flex:none;font-size:12px;font-weight:600;border-radius:999px;padding:5px 9px;background:#e8f7ee;color:#176b3a}
+.profile-activity-status.is-muted{background:#f1f2f5;color:#626b7a}
+.profile-post-body{white-space:pre-wrap;overflow-wrap:anywhere}
+.profile-post-image{display:block;max-width:min(100%,280px);max-height:180px;object-fit:cover;border-radius:10px;margin-top:10px}
+.profile-post-actions{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap}
+.profile-post-edit summary{cursor:pointer;font-size:13px;font-weight:600;padding:8px 10px;border:1px solid var(--account-border,#e8eaf0);border-radius:8px;list-style-position:inside}
+.profile-post-edit-form{display:grid;gap:8px;min-width:min(100%,320px);margin-top:8px}
+.profile-post-editor{width:100%;min-height:90px;padding:10px;border:1px solid var(--account-border,#e8eaf0);border-radius:8px;font:inherit;resize:vertical}
+.profile-activity-message.error{color:#b42318}
+.profile-activity-message.success{color:#167044}
+@media(max-width:640px){.profile-activity-item{flex-direction:column}.profile-post-actions{width:100%}.profile-post-edit{width:100%}.profile-post-edit-form{min-width:0}}
