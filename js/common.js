@@ -491,7 +491,7 @@
     const popup = document.createElement('aside');
     popup.className = 'hapn-notice';
     popup.setAttribute('aria-label', 'Hapn notifications');
-    popup.innerHTML = '<span class="hapn-notice-eyebrow">HAPN UPDATES</span><h2>Turn on notifications?</h2><p>Get alerts for important fests, hackathons and workshops. You can choose now.</p><div class="hapn-notice-actions"><button class="btn btn-primary hapn-enable-push" type="button">Turn ON</button><button class="btn btn-outline hapn-notice-off" type="button">Turn OFF</button></div>';
+    popup.innerHTML = '<span class="hapn-notice-eyebrow">HAPN UPDATES</span><h2>Turn on notifications?</h2><p>Get important event and campus updates on this device. No Hapn account or registration is needed.</p><div class="hapn-notice-actions"><button class="btn btn-primary hapn-enable-push" type="button">Allow notifications</button><button class="btn btn-outline hapn-notice-off" type="button">Not now</button></div>';
     document.body.appendChild(popup);
 
     function closePopup() {
@@ -545,14 +545,15 @@
           throw new Error('Browser permission was granted, but Hapn could not register this device. Check that notifications are allowed for hapn.info and try again.');
         }
 
-        // Keep OneSignal active while also registering this signed-in device with FCM.
-        // The Firebase worker has its own /fcm/ scope and does not replace OneSignal's root worker.
+        // OneSignal is the guest-capable push channel: the subscription belongs to this
+        // browser/device and does not require a Supabase account. FCM remains an
+        // additional signed-in channel for account-specific notifications only.
         if (window.sb && window.sb.auth) {
           const current = await window.sb.auth.getSession();
           const currentUser = current && current.data && current.data.session && current.data.session.user;
           if (currentUser && currentUser.id) await registerHapnFcm(currentUser.id);
         }
-        CE.toast('Hapn notifications enabled on this device!', 'success');
+        CE.toast('Notifications enabled on this device. No account needed!', 'success');
         closePopup();
       } catch (error) {
         console.warn('Could not enable Hapn notifications.', error);
