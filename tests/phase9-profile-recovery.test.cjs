@@ -1,0 +1,13 @@
+'use strict';
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const html=fs.readFileSync('profile/index.html','utf8');
+const js=fs.readFileSync('js/student-profile.js','utf8');
+const css=fs.readFileSync('css/student-account.css','utf8');
+assert.match(html,/id="profile-retry"[^>]*hidden/, 'Reload action must start hidden');
+assert.match(js,/\$\('profile-retry'\)\?\.addEventListener\('click',\(\)=>location\.reload\(\)\)/, 'Retry action must reload the profile data');
+assert.match(js,/PROFILE_PROVISIONING_PENDING[\s\S]*?profile-retry[\s\S]*?hidden=false/, 'Provisioning state must offer retry');
+assert.match(js,/Could not load your student profile\.[\s\S]*?profile-retry[\s\S]*?hidden=false/, 'Load failures must offer retry');
+assert.match(js,/avatar-preview'\)\.onerror=\(\)=>\{\$\('avatar-preview'\)\.src='\/assets\/images\/pwa-icon\.svg'/, 'Broken avatar URL must fall back to a local placeholder');
+assert.match(css,/\.profile-retry\[hidden\]/, 'Hidden retry control must not take up layout space');
+console.log('Phase 9 profile recovery checks passed.');
