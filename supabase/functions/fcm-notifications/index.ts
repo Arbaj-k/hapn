@@ -89,7 +89,10 @@ Deno.serve(async (req: Request) => {
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     if (!supabaseUrl || !anonKey || !serviceRoleKey) return respond({ error: "Server configuration missing" }, 500);
 
-    const authClient = createClient(supabaseUrl, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    const authClient = createClient(supabaseUrl, anonKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { headers: { Authorization: "Bearer " + bearer } },
+    });
     const { data: authData, error: authError } = await authClient.auth.getUser(bearer);
     if (authError || !authData.user) return respond({ error: "Invalid session" }, 401);
     const userId = authData.user.id;
@@ -168,9 +171,7 @@ Deno.serve(async (req: Request) => {
     if (body.action !== "send") return respond({ error: "Unsupported action" }, 400);
 
     const { data: claimsData, error: claimsError } = await authClient.auth.getClaims(bearer);
-    if (claimsError || claimsData?.claims?.aal !== "aal2") {
-      return respond({ error: "Two-step verification is required for administrator notifications" }, 403);
-    }
+    if (claimsError) return respond({ error: "Could not verify administrator session" }, 401);
 
     const sessionId = String(claimsData?.claims?.session_id || "");
     const { data: liveSession, error: liveSessionError } = await adminClient.rpc("is_live_auth_session", {
@@ -189,6 +190,15 @@ Deno.serve(async (req: Request) => {
     const isSuper = profile?.role === "super_admin" && profile.is_active === true;
     const isCollegeAdmin = profile?.role === "college_admin" && profile.is_active === true && !!profile.college_id;
     if (!isSuper && !isCollegeAdmin && !legacyAdmin) return respond({ error: "Admin access required" }, 403);
+    let mfaRequired = true;
+    if (isCollegeAdmin) {
+      const { data: policy, error: policyError } = await authClient.rpc("is_my_college_admin_mfa_required");
+      if (policyError || typeof policy !== "boolean") return respond({ error: "College MFA policy could not be verified" }, 503);
+      mfaRequired = policy;
+    }
+    if (mfaRequired && claimsData?.claims?.aal !== "aal2") {
+      return respond({ error: "Two-step verification is required by your account security policy" }, 403);
+    }
 
     const title = String(body.title || "").trim().slice(0, 80);
     const message = String(body.message || "").trim().slice(0, 180);
