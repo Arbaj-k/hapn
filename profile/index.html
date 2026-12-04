@@ -13,12 +13,13 @@
 <nav class="nav" id="site-nav" aria-label="Main">
 <a href="/events/">Explore</a><a href="/chat/">Anonchat</a><a href="/hapnx/">HapnX</a><a href="/connect/">Campus Board</a>
 </nav></div></header>
+<a class="account-skip-link" href="#account-settings">Skip to profile settings</a>
 <main class="account-shell">
 <div class="account-top"><div><div class="account-kicker">HAPN STUDENT ACCOUNT</div><h1 style="font-size:30px;margin:8px 0">My profile</h1><p class="account-small">One profile for your Hapn account and campus membership.</p></div><div class="account-top-actions" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:0 0 auto"><a class="account-btn light" href="/connect/board/" style="text-decoration:none">Campus Board</a><a class="account-btn light" href="/my-registrations/" style="text-decoration:none">My Registrations</a><a class="account-btn light" href="/attendance/" style="text-decoration:none">Event Check-in</a><button id="logout-btn" class="account-btn light" type="button" style="flex:0 0 auto">Log out</button><button id="logout-all-devices-btn" class="account-btn light" type="button" style="flex:0 0 auto">Sign out all devices</button></div></div>
 <div id="account-notice" class="account-notice" role="status" aria-live="polite"></div>
 <div class="account-layout">
 <aside class="account-panel">
-<div class="account-avatar-wrap"><img id="avatar-preview" class="account-avatar" src="/assets/images/pwa-icon.svg" alt="Profile avatar"><div><strong id="profile-display-name">Your profile</strong><p>Public profile photo</p><label class="account-btn light" for="avatar-file" style="display:inline-flex;align-items:center;min-height:34px;padding:7px 11px;font-size:12px;cursor:pointer">Upload photo</label><input id="avatar-file" type="file" accept="image/jpeg,image/png,image/webp" hidden></div></div>
+<div class="account-avatar-wrap"><img id="avatar-preview" class="account-avatar" src="/assets/images/pwa-icon.svg" alt="Profile avatar"><div><strong id="profile-display-name">Your profile</strong><p>Public profile photo</p><label class="account-btn light account-avatar-upload" for="avatar-file">Upload photo</label><input id="avatar-file" class="account-file-input" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Choose a profile photo"></div></div>
 <div id="verification-status" class="account-status pending"><strong>Campus verification</strong>Loading your verification status…</div>
 <p class="account-small">Your email, phone number, roll number and college email remain private. Only your approved public profile fields can be seen by other students.</p>
 </aside>
@@ -33,7 +34,7 @@
 <div class="account-field"><label for="graduation-year">Graduation year</label><input id="graduation-year" type="number" min="2000" max="2100" step="1"></div>
 </div>
 <div class="account-field"><label for="bio">Short bio (public)</label><textarea id="bio" maxlength="500" placeholder="A little about you…"></textarea></div>
-<div class="account-field"><label>Account email</label><input id="account-email" type="email" disabled></div>
+<div class="account-field"><label for="account-email">Account email</label><input id="account-email" type="email" autocomplete="email" disabled></div>
 <button id="save-profile" class="account-btn" type="submit">Save profile</button>
 </form>
 </section>
