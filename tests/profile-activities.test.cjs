@@ -17,6 +17,8 @@ assert.match(html, /\/css\/profile-activities\.css/);
 
 assert.match(js, /rpc\('my_event_registrations'\)/);
 assert.match(js, /from\('campus_posts'\)/);
+assert.match(js, /\.select\('id,post_type,body,created_at,status,image_url'\)/, 'Profile activity must select only fields rendered by the profile UI');
+assert.doesNotMatch(js, /\.select\('\*'\)/, 'Profile activity must not fetch unneeded campus post columns');
 assert.match(js, /\.eq\('user_id', user\.id\)/);
 assert.match(js, /\.update\(\{ body \}\)/);
 assert.match(js, /\.delete\(\)/);
