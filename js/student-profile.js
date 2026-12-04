@@ -250,6 +250,7 @@ async function uploadAvatar(event){
   // A subsequent profile reload must not turn a successful upload into a false error.
   profile.avatar_path=path;
   $('avatar-preview').src=avatarUrl(path);
+  updateProfileCompletion();
   uploadedPath=null;
   if(previous&&previous!==path){
    const {error:removeError}=await sb.storage.from('profile-avatars').remove([previous]);
