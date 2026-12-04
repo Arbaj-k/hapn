@@ -1,0 +1,18 @@
+'use strict';
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const read=p=>fs.readFileSync(p,'utf8');
+const studentAuth=read('js/student-auth.js');
+const adminAuth=read('js/auth.js');
+const profile=read('js/student-profile.js');
+const activities=read('js/profile-activities.js');
+assert.match(studentAuth,/profile\.role==='super_admin'[\s\S]*?\/admin\/super-admin\.html/);
+assert.match(studentAuth,/profile\.role==='college_admin'[\s\S]*?\/admin\/dashboard\.html/);
+assert.match(studentAuth,/profile\.role!=='student'/);
+assert.match(studentAuth,/profileError\|\|!profile/);
+assert.match(adminAuth,/profile\?\.is_active === true && profile\.role === 'super_admin'/);
+assert.match(adminAuth,/superAssurance\.currentLevel !== 'aal2'/);
+assert.match(profile,/core\.data\.role!=='student'\|\|!core\.data\.is_active/);
+assert.match(profile,/student-profile-access/);
+assert.match(activities,/HapnStudentProfileAuthorized/);
+console.log('Role-separated login and student profile access checks passed.');
