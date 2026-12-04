@@ -16,6 +16,29 @@ function avatarUrl(path){
  if(!path)return '/assets/images/pwa-icon.svg';
  return sb.storage.from('profile-avatars').getPublicUrl(path).data.publicUrl;
 }
+
+function updateProfileCompletion(){
+ const progress=$('profile-completion-progress');
+ const value=$('profile-completion-value');
+ const message=$('profile-completion-message');
+ if(!progress||!value||!message)return;
+ const checks=[
+  {done:Boolean(($('full-name')?.value||'').trim()),label:'Add your name'},
+  {done:Boolean(profile?.avatar_path),label:'Upload a profile photo'},
+  {done:Boolean($('college-select')?.value||profile?.college_id),label:'Choose your college'},
+  {done:Boolean(($('department')?.value||'').trim()),label:'Add your department'},
+  {done:Boolean(($('bio')?.value||'').trim()),label:'Write a short bio'}
+ ];
+ const completed=checks.filter(item=>item.done).length;
+ const percent=Math.round(completed/checks.length*100);
+ progress.value=percent;
+ progress.textContent=percent+'%';
+ progress.setAttribute('aria-valuetext',percent+'% complete');
+ value.textContent=percent+'%';
+ const remaining=checks.filter(item=>!item.done).map(item=>item.label);
+ message.textContent=remaining.length?remaining.join(' · '):'Your profile is complete. Campus verification is managed separately.';
+}
+
 function paintStatus(){
  const box=$('verification-status');
  if(!box||!profile)return;
@@ -69,6 +92,7 @@ async function refreshProfile(){
  $('college-email').value=profile.college_email||'';
  $('manual-email').value=profile.college_email||'';
  paintStatus();
+ updateProfileCompletion();
  if(legacyProfileSchema){['phone','department','graduation-year','bio','avatar-file','college-select','college-email','manual-email','send-verification','manual-submit'].forEach(id=>{const el=$(id);if(el)el.disabled=true;});}
 }
 async function loadColleges(){
@@ -326,7 +350,8 @@ async function init(){
  }
 
  $('profile-form').addEventListener('submit',saveProfile);
- $('college-select').addEventListener('change',changeCollege);
+ ['full-name','department','bio'].forEach(id=>$(id).addEventListener('input',updateProfileCompletion));
+ $('college-select').addEventListener('change',()=>{updateProfileCompletion();changeCollege();});
  $('college-email-form').addEventListener('submit',sendVerification);
  $('manual-verification-form').addEventListener('submit',requestManual);
  $('avatar-file').addEventListener('change',uploadAvatar);
