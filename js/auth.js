@@ -245,7 +245,13 @@
     // Already signed in as an admin? Go straight to the dashboard.
     try {
       const { data } = await sb.auth.getSession();
-      if (data.session && (await isAdmin(data.session.user.id))) { location.replace('dashboard.html'); return; }
+      if (data.session) {
+        const profile = await getProfile(data.session.user.id);
+        if (profile?.is_active === true && profile.role === 'super_admin') {
+          location.replace('/admin/super-admin.html'); return;
+        }
+        if (await isAdmin(data.session.user.id)) { location.replace('dashboard.html'); return; }
+      }
     } catch (e) { /* show the normal form */ }
 
     form.addEventListener('submit', async (e) => {
@@ -265,24 +271,37 @@
           return;
         }
 
-        // 2 + 3 + 4. Check the authenticated user's ID in the admins table
+        // Resolve the database role before choosing any administrator destination.
+        let loginProfile = null;
         let admin = false;
-        try { admin = await isAdmin(data.user.id); }
-        catch (checkError) {
+        try {
+          loginProfile = await getProfile(data.user.id);
+          if (loginProfile?.is_active === true && loginProfile.role === 'super_admin') {
+            const { data: superAssurance, error: superAssuranceError } =
+              await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+            if (superAssuranceError) throw superAssuranceError;
+            if (superAssurance.currentLevel !== 'aal2') {
+              location.replace('/admin/mfa.html?next=' + encodeURIComponent('/admin/super-admin.html'));
+              return;
+            }
+            location.replace('/admin/super-admin.html');
+            return;
+          }
+          admin = await isAdmin(data.user.id);
+        } catch (checkError) {
           console.warn('[auth] admin verification failed:', checkError && checkError.code ? checkError.code : 'unknown');
           await signOut();
           CE.showNotice(msg, 'We could not verify your permissions. Please try again.');
           return;
         }
 
-        // 5. Signed in but not an admin
+        // Student and inactive identities cannot enter the administrator area.
         if (!admin) {
           await signOut();
           CE.showNotice(msg, DENIED_MESSAGE);
           return;
         }
 
-        const loginProfile = await getProfile(data.user.id);
         if (await collegeAdminMfaRequired(loginProfile)) {
           const { data: assurance, error: assuranceError } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
           if (assuranceError) {
