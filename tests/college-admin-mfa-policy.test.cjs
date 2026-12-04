@@ -17,4 +17,7 @@ assert.match(migration,/v_role='college_admin'/);
 assert.match(migration,/v_mfa_required := true/);
 assert.match(migration,/college_admin\.mfa_policy\.updated/);
 assert.match(migration,/Inactive administrator accounts cannot perform privileged writes/);
+assert.match(migration,/create or replace function public\\.require_live_college_admin_aal2\\(\\)/i);
+assert.match(migration,/AAL2 session required by this college security policy/);
+assert.match(migration,/Live session required/);
 console.log('College-wise MFA policy contracts passed.');
