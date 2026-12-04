@@ -60,7 +60,7 @@ returns uuid
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   v_uid uuid := auth.uid();
   v_session uuid;
@@ -88,7 +88,7 @@ begin
   end if;
   return v_college;
 end; 
-$;
+$$;
 revoke all on function public.require_live_college_admin_aal2() from public, anon, authenticated;
 
 create or replace function public.get_college_admin_mfa_policies()
@@ -203,7 +203,7 @@ returns table(
   registration_status text,cancelled_at timestamptz
 )
 language plpgsql stable security definer set search_path=''
-as $
+as $$
 declare
   v_user uuid:=auth.uid();
   v_session uuid;
@@ -234,7 +234,7 @@ begin
     from public.event_registrations r join public.profiles p on p.user_id=r.user_id
     where r.event_id=p_event_id order by r.registered_at desc;
 end
-$;
+$$;
 revoke all on function public.college_event_registration_roster(uuid) from public,anon;
 grant execute on function public.college_event_registration_roster(uuid) to authenticated;
 
