@@ -45,7 +45,7 @@ const mockSupabase = `(() => {
       select(){return q;},
       eq(){return q;},
       maybeSingle: async () => ok(table==='profiles' ? {
-        user_id:user.id,email:user.email,full_name:'Browser Student',role:'student',is_active:true,
+        user_id:user.id,email:user.email,full_name:'Browser Student',role:(localStorage.getItem('phase4-browser-role')||'student'),is_active:true,
         college_id:'college-test',phone:null,department:null,graduation_year:null,bio:null,avatar_path:null,
         college_email:null,college_email_verified:false,verified_campus_badge:false
       } : null),
@@ -184,6 +184,38 @@ async function run() {
     await page.goto(base+'/profile/');
     await page.waitForURL('**/login/?next=*');
     assert.match(page.url(),/login\/\?next=/);
+
+    // Role isolation: the same shared Supabase Auth identity system must
+    // route each database role to its own entry point after password login.
+    for (const scenario of [
+      {role:'college_admin', expected:'/admin/login.html'},
+      {role:'super_admin', expected:'/admin/super-admin-login.html'}
+    ]) {
+      const rolePage=await browser.newPage();
+      await rolePage.addInitScript(role=>localStorage.setItem('phase4-browser-role',role),scenario.role);
+      await rolePage.goto(base+'/login/');
+      await rolePage.locator('#email').fill(scenario.role+'@example.test');
+      await rolePage.locator('#password').fill('test-password-123');
+      await rolePage.locator('#login-submit').click();
+      await rolePage.waitForURL('**'+scenario.expected);
+      assert.equal(new URL(rolePage.url()).pathname,scenario.expected,
+        scenario.role+' must not enter the Student Profile');
+      await rolePage.close();
+    }
+
+    // Even a manually opened Student Profile must redirect active admins
+    // before the profile shell becomes visible.
+    for (const scenario of [
+      {role:'college_admin', expected:'/admin/dashboard.html'},
+      {role:'super_admin', expected:'/admin/super-admin.html'}
+    ]) {
+      const rolePage=await browser.newPage();
+      await rolePage.addInitScript(role=>localStorage.setItem('phase4-browser-role',role),scenario.role);
+      await rolePage.goto(base+'/profile/');
+      await rolePage.waitForURL('**'+scenario.expected);
+      assert.equal(new URL(rolePage.url()).pathname,scenario.expected);
+      await rolePage.close();
+    }
 
     console.log('Phase 34 student browser integration passed: profile email request payload, manual fallback, signup/login/recovery/callback, signed-out email confirmation continuity, success/error token handling, and token-safe redirects.');
   } finally {
