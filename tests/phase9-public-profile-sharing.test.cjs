@@ -1,0 +1,21 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const html = fs.readFileSync('profile/index.html', 'utf8');
+const js = fs.readFileSync('js/student-profile.js', 'utf8');
+const publicPage = fs.readFileSync('student/index.html', 'utf8');
+const publicScript = fs.readFileSync('js/public-student-profile.js', 'utf8');
+
+assert.match(html, /id="public-profile-share"[^>]*hidden/, 'Share controls must start hidden until a public ID is confirmed');
+assert.match(html, /id="share-public-profile"/, 'Profile owner must have a share action');
+assert.match(html, /id="public-profile-share-status"[^>]*aria-live="polite"/, 'Copy result must be announced accessibly');
+assert.match(js, /select\('user_id,email,full_name,role,is_active,college_id,public_id'\)/, 'Only opaque public ID should be loaded for share links');
+assert.match(js, /sharePanel\.hidden=!profile\.public_id/, 'Share controls must remain hidden without a public ID');
+assert.match(js, /new URL\('\/student\/',location\.origin\)/, 'Share URL must use the same-origin public profile route');
+assert.match(js, /url\.searchParams\.set\('id',profile\.public_id\)/, 'Share URL must use the opaque public profile ID');
+assert.match(js, /navigator\.clipboard\?\.writeText/, 'Copy action must use the browser clipboard when available');
+assert.doesNotMatch(js, /user\.id.*student\//, 'Share link must not expose the Auth user ID');
+assert.match(publicPage, /<meta name="robots" content="index,follow">/, 'Public profile page may be indexed');
+assert.match(publicScript, /from\('public_profiles'\)/, 'Public profile page must use the restricted public view');
+assert.doesNotMatch(publicScript, /from\('profiles'\)|college_email|roll_number|phone|email/, 'Public profile client must not query private account fields');
+console.log('Phase 9 public profile sharing and privacy checks passed.');
