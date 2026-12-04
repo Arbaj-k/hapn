@@ -3,6 +3,19 @@
 const $=id=>document.getElementById(id);
 const sb=window.sb;
 let user=null,profile=null,colleges=[],legacyProfileSchema=false;
+function showAccess(message, destination){
+ const gate=$('student-profile-access');
+ if(!gate)return;
+ gate.replaceChildren();
+ const panel=document.createElement('section');panel.className='account-panel';
+ const heading=document.createElement('h1');heading.textContent='Student profile access';
+ const copy=document.createElement('p');copy.textContent=message;
+ panel.append(heading,copy);
+ if(destination){
+  const link=document.createElement('a');link.className='account-btn';link.href=destination.href;link.textContent=destination.label;panel.append(link);
+ }
+ gate.replaceChildren(panel);gate.hidden=false;
+}
 function notice(message,kind){
  const el=$('account-notice');if(!el)return;
  el.textContent=message;el.className='account-notice show'+(kind?' '+kind:'');
@@ -332,6 +345,24 @@ async function init(){
  }
  user=verified.user;
 
+ // Student routes must reject administrator identities before rendering any
+ // profile content or starting student-only activity queries.
+ const accessCheck=await sb.from('profiles').select('role,is_active').eq('user_id',user.id).maybeSingle();
+ if(accessCheck.error){
+  showAccess('We could not verify your account role. No student profile data has been loaded. Please try again later.',{href:'/login/',label:'Return to login'});
+  return;
+ }
+ if(accessCheck.data?.role==='super_admin'&&accessCheck.data.is_active===true){
+  location.replace('/admin/super-admin.html');return;
+ }
+ if(accessCheck.data?.role==='college_admin'&&accessCheck.data.is_active===true){
+  location.replace('/admin/dashboard.html');return;
+ }
+ if(!accessCheck.data||accessCheck.data.role!=='student'||accessCheck.data.is_active!==true){
+  showAccess('This page is only available to active student accounts. Your administrator account has not been changed.',{href:'/',label:'Back to Hapn'});
+  return;
+ }
+
  // Keep logout available even when a profile migration or college query is pending.
  // Local logout clears this browser only; the all-device action revokes every session.
  $('logout-btn').addEventListener('click',async()=>{
@@ -373,14 +404,15 @@ async function init(){
  try{
   await refreshProfile();
   if(!collegeLoadError)await loadManualStatus();
+  $('student-profile-access').hidden=true;
+  document.querySelector('main.account-shell').hidden=false;
+  document.querySelector('.account-skip-link').hidden=false;
+  window.HapnStudentProfileAuthorized=true;
  }catch(error){
   if(error?.code==='PROFILE_PROVISIONING_PENDING'){
-   showProvisioningPending(error);
-   if($('profile-retry'))$('profile-retry').hidden=false;
+   showAccess(error.message||'Your student profile is still being set up. Please try again later.',{href:'/login/',label:'Return to login'});
   }else{
-   disableProfileControls();
-   notice(error.message||'Could not load your student profile.','error');
-   if($('profile-retry'))$('profile-retry').hidden=false;
+   showAccess(error.message||'Could not load your student profile. No profile data was displayed.',{href:'/',label:'Back to Hapn'});
   }
   if(collegeLoadError)notice('College list could not be loaded. '+(collegeLoadError.message||'Please refresh and try again.'),'error');
   return;
