@@ -8,6 +8,8 @@ const publish = read('supabase/migrations/20261205070000_club_event_publishing_p
 const poster = read('supabase/migrations/20261205080000_club_event_poster_access.sql');
 const harden = read('supabase/migrations/20261205090000_harden_club_event_authorization.sql');
 const helper = read('supabase/migrations/20261205100000_club_event_live_session_helpers.sql');
+const integrity = read('supabase/migrations/20261205120000_club_event_integrity_and_audit.sql');
+const docs = read('docs/CLUB_EVENT_PUBLISHING.md');
 const auth = read('js/auth.js');
 const admin = read('js/admin.js');
 const clubs = read('js/admin-clubs.js');
@@ -32,6 +34,7 @@ assert.match(admin, /my_managed_clubs/);
 assert.match(admin, /club_review_status = club\.direct_publish === true \? 'approved' : 'pending'/);
 assert.match(admin, /You can only edit events belonging to your own club/);
 assert.match(admin, /registration_mode/);
+assert.match(admin, /role !== 'student'/);
 assert.match(clubs, /list_college_club_event_policies/);
 assert.match(clubs, /set_club_event_publish_policy/);
 assert.match(clubs, /review_club_event/);
