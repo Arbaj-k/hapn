@@ -4,6 +4,7 @@ on:
     branches: ["main"]
     paths:
       - "profile/**"
+      - "css/student-account.css"
       - "verify-college-email/**"
       - "js/student-profile.js"
       - "js/verify-college-email.js"
