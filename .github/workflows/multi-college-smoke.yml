@@ -70,6 +70,8 @@ jobs:
         run: node tests/public-inbox-turnstile.test.cjs
       - name: Run admin MFA enforcement checks
         run: node tests/admin-mfa-enforcement.test.cjs
+      - name: Run college-specific admin MFA policy checks
+        run: node tests/college-admin-mfa-policy.test.cjs
       - name: Run event-submission moderator role-scope checks
         run: node tests/event-submission-moderator-role-scope.test.cjs
       - name: Run event-submission rate-limit checks
