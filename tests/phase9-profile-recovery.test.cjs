@@ -6,7 +6,7 @@ const js=fs.readFileSync('js/student-profile.js','utf8');
 const css=fs.readFileSync('css/student-account.css','utf8');
 assert.match(html,/id="profile-retry"[^>]*hidden/, 'Reload action must start hidden');
 assert.match(js,/\$\('profile-retry'\)\?\.addEventListener\('click',\(\)=>location\.reload\(\)\)/, 'Retry action must reload the profile data');
-assert.match(js,/PROFILE_PROVISIONING_PENDING[\s\S]*?profile-retry[\s\S]*?hidden=false/, 'Provisioning state must offer retry');
+assert.match(js,/PROFILE_PROVISIONING_PENDING[\s\S]*?showAccess[\s\S]*?true\)/, 'Provisioning state must offer a safe retry');
 assert.match(js,/showAccess\(error\.message\|\|'Could not load your student profile\. No profile data was displayed\.'/, 'Load failures must fail closed without rendering profile data');
 assert.match(js,/avatar-preview'\)\.onerror=\(\)=>\{\$\('avatar-preview'\)\.src='\/assets\/images\/pwa-icon\.svg'/, 'Broken avatar URL must fall back to a local placeholder');
 assert.match(css,/\.profile-retry\[hidden\]/, 'Hidden retry control must not take up layout space');
