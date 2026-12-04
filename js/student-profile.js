@@ -122,24 +122,54 @@ async function saveProfile(event){
  finally{setBusy('save-profile',false);}
 }
 async function changeCollege(){
+ const previous=profile.college_id||null;
  const next=$('college-select').value||null;
- if(next===profile.college_id)return;
+ if(next===previous)return;
  $('college-select').disabled=true;
+ let persisted=false,refreshError=null,syncError=null;
  try{
   const {data:updated,error}=await sb.from('profiles').update({college_id:next}).eq('user_id',user.id).select('user_id').maybeSingle();
   if(error)throw error;
   if(!updated)throw new Error('Your college selection was not saved. Refresh the page and try again.');
-  await refreshProfile();
-  if(window.HapnCollegeSelection){
-   await window.HapnCollegeSelection.ready;
-   window.HapnCollegeSelection.set(next||'');
-  }else{
+  persisted=true;
+  // The database trigger resets college verification on a college change.
+  // Reflect the committed selection locally before any optional refresh/sync.
+  profile.college_id=next;
+  profile.college_email_verified=false;
+  profile.verified_campus_badge=false;
+  profile.campus_verified_at=null;
+  profile.verification_method=null;
+  $('college-select').value=next||'';
+  $('college-email').disabled=false;
+  $('send-verification').disabled=!next;
+  $('manual-submit').disabled=!next;
+  try{await refreshProfile();}catch(error){refreshError=error;}
+  try{
+   if(window.HapnCollegeSelection){
+    await window.HapnCollegeSelection.ready;
+    window.HapnCollegeSelection.set(next||'');
+   }else{
+    try{if(next)localStorage.setItem('hapn_selected_college_id',next);else localStorage.removeItem('hapn_selected_college_id');}catch(error){syncError=error;}
+    try{document.cookie='hapn_college_id='+(next?encodeURIComponent(next):'')+'; Path=/; Max-Age='+(next?31536000:0)+'; SameSite=Lax; Secure';}catch(error){syncError=syncError||error;}
+   }
+  }catch(error){
+   syncError=error;
+   // Keep the database as the source of truth; never roll back the visible
+   // college selection after the database has already confirmed the update.
    try{if(next)localStorage.setItem('hapn_selected_college_id',next);else localStorage.removeItem('hapn_selected_college_id');}catch(_){}
-   try{document.cookie='hapn_college_id='+(next?encodeURIComponent(next):'')+'; Path=/; Max-Age='+(next?31536000:0)+'; SameSite=Lax; Secure';}catch(_){}
   }
-  notice('College updated. Any previous campus verification has been reset. Verify your new college to restore your badge.','success');
- }catch(error){$('college-select').value=profile.college_id||'';notice(error.message||'Could not update your college.','error');}
- finally{$('college-select').disabled=false;paintStatus();}
+  if(refreshError||syncError){
+   notice('College saved. Some profile or campus selection details could not refresh; reload this page to sync them.','info');
+  }else{
+   notice('College updated. Any previous campus verification has been reset. Verify your new college to restore your badge.','success');
+  }
+ }catch(error){
+  if(!persisted)$('college-select').value=previous||'';
+  notice(error.message||'Could not update your college.','error');
+ }finally{
+  $('college-select').disabled=false;
+  paintStatus();
+ }
 }
 async function sendVerification(event){
  event.preventDefault();
