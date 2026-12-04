@@ -327,7 +327,8 @@ async function init(){
  $('feature-college-select').onchange=renderCollegeFeatures;
  $('feature-controls').addEventListener('change',e=>{const input=e.target.closest('[data-feature-key]');if(input)saveCollegeFeature(input.dataset.featureKey,input.checked);});
  $('refresh-features').onclick=loadCollegeFeatures;
- $('refresh-audit').onclick=loadAudit;$('audit-search').oninput=renderAudit;$('audit-action-filter').onchange=loadAudit;$('audit-target-filter').onchange=loadAudit;$('refresh-security').onclick=()=>{loadSecurity();loadCollegeMfaPolicies();};\n $('college-mfa-policy-list').addEventListener('change',e=>{const input=e.target.closest('[data-college-mfa]');if(input)saveCollegeMfaPolicy(input.dataset.collegeMfa,input.checked);});$('refresh-system-health').onclick=loadSystemHealth;
+ $('refresh-audit').onclick=loadAudit;$('audit-search').oninput=renderAudit;$('audit-action-filter').onchange=loadAudit;$('audit-target-filter').onchange=loadAudit;$('refresh-security').onclick=()=>{loadSecurity();loadCollegeMfaPolicies();};
+ $('college-mfa-policy-list').addEventListener('change',e=>{const input=e.target.closest('[data-college-mfa]');if(input)saveCollegeMfaPolicy(input.dataset.collegeMfa,input.checked);});$('refresh-system-health').onclick=loadSystemHealth;
  if(!await checkAccess())return;
  try{await refresh();go('overview');}catch(err){note(err.message||'Could not load platform data.');}
 }
