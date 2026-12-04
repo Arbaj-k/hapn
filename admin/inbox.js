@@ -9,9 +9,17 @@ async function init(){
  const {data:u,error:ue}=await sb.auth.getUser();if(ue||!u.user){location.replace('login.html');return;}
  const {data:p,error}=await sb.from('profiles').select('role,college_id,is_active').eq('user_id',u.user.id).maybeSingle();
  if(error||!p||!p.is_active||!['college_admin','super_admin'].includes(p.role)){$('gate').textContent='Access denied. Admin permission required.';return;}
- const {data:assurance,error:assuranceError}=await sb.auth.mfa.getAuthenticatorAssuranceLevel();
- if(assuranceError){$('gate').textContent='Could not verify your security level. Please reload.';return;}
- if(assurance.currentLevel!=='aal2'){location.replace('/admin/mfa.html?next='+encodeURIComponent(location.pathname+location.search));return;}
+ let mfaRequired=true;
+ if(p.role==='college_admin'){
+  const policy=await sb.rpc('is_my_college_admin_mfa_required');
+  if(policy.error||typeof policy.data!=='boolean'){$('gate').textContent='Could not verify your college MFA policy. Please reload.';return;}
+  mfaRequired=policy.data;
+ }
+ if(mfaRequired){
+  const {data:assurance,error:assuranceError}=await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+  if(assuranceError){$('gate').textContent='Could not verify your security level. Please reload.';return;}
+  if(assurance.currentLevel!=='aal2'){location.replace('/admin/mfa.html?next='+encodeURIComponent(location.pathname+location.search));return;}
+ }
  profile=p;const {data:collegeRows}=await sb.from('colleges').select('id,name');(collegeRows||[]).forEach(c=>collegeNames[c.id]=c.name);
  $('gate').hidden=true;$('admin-content').hidden=false;
  $('inbox-scope').textContent=p.role==='super_admin'?'Platform-wide inbox · all colleges':'College inbox · only your assigned college';
