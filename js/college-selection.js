@@ -1,7 +1,7 @@
 (function(){
 'use strict';
 const KEY='hapn_selected_college_id',COOKIE='hapn_college_id';
-let colleges=[],selected='',loading=false,failed=false;
+let colleges=[],selected='',loading=false,failed=false,attempt=0;
 const nodes=()=>[...document.querySelectorAll('[data-college-selector]')];
 const status=()=>document.getElementById('college-preference-status');
 function read(){
@@ -38,26 +38,56 @@ function showFailure(message){
   nodes().forEach(n=>{n.innerHTML='<option value="">'+esc(message)+'</option>';n.value='';n.disabled=false});
   paint();
 }
+function getClient(){
+  if(window.sbPublic)return window.sbPublic;
+  const cfg=window.CE_CONFIG||{};
+  if(window.supabase?.createClient&&cfg.SUPABASE_URL&&cfg.SUPABASE_ANON_KEY){
+    // Isolated anonymous client: college discovery must not inherit a signed-in admin's tenant context.
+    window.sbPublic=window.supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY,{
+      auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:'hapn-public-college-list'}
+    });
+    return window.sbPublic;
+  }
+  return null;
+}
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+async function fetchColleges(){
+  let lastError;
+  for(let n=0;n<3;n++){
+    const client=getClient();
+    if(!client){
+      const detail=window.CE?.setupProblem?.()||'The public college service is not ready yet.';
+      lastError=new Error(detail);
+    }else{
+      try{
+        let timer;
+        const query=client.from('colleges').select('id,name').eq('is_active',true).order('name');
+        const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('College list request timed out')),15000)});
+        let result;
+        try{result=await Promise.race([query,timeout])}finally{clearTimeout(timer)}
+        if(result?.error)throw result.error;
+        if(!Array.isArray(result?.data)||!result.data.length)throw new Error('No active colleges were returned by Supabase.');
+        return result.data;
+      }catch(error){lastError=error;console.warn('College list request attempt '+(n+1)+' failed.',error)}
+    }
+    if(n<2)await wait(700*(n+1));
+  }
+  throw lastError||new Error('College list could not be loaded.');
+}
 async function load(force){
   if(loading||(!force&&colleges.length))return;
-  loading=true;failed=false;selected=read();
+  loading=true;failed=false;attempt++;
+  selected=read();
   nodes().forEach(n=>{n.disabled=true;n.innerHTML='<option value="">Loading colleges…</option>'});
   const s=status();if(s)s.textContent='Loading available colleges…';
   try{
-    const client=window.sbPublic;
-    if(!client){
-      const detail=window.CE?.setupProblem?.()||'The public college service is not available.';
-      throw new Error(detail);
-    }
-    const request=client.from('colleges').select('id,name').eq('is_active',true).order('name');
-    let timer;
-    const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('College list request timed out after 12 seconds')),12000)});
-    let result;
-    try{result=await Promise.race([request,timeout])}finally{clearTimeout(timer)}
-    const {data,error}=result||{};
-    if(error)throw error;
-    if(!Array.isArray(data)||!data.length)throw new Error('No active colleges were returned. Check the public colleges read policy and active records.');
-    colleges=data;const exists=colleges.some(c=>c.id===selected);if(!exists)selected='';
+    colleges=await fetchColleges();
+    // VGU is the initial default only. A saved college or a later user choice always wins.
+    const saved=read();
+    const savedExists=colleges.some(c=>c.id===saved);
+    const defaultVgu=colleges.find(c=>/\bVGU\b|Vivekananda Global University/i.test(c.name));
+    selected=savedExists?saved:(saved?'':(defaultVgu?.id||''));
+    if(selected&&!savedExists)persist(selected);
     nodes().forEach(n=>{
       n.innerHTML='<option value="">Choose your college</option>'+colleges.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join('');
       n.disabled=false;n.value=selected;
@@ -65,8 +95,8 @@ async function load(force){
     });
     failed=false;paint();
   }catch(error){
-    console.warn('College list load failed.',error);
-    showFailure(error?.message?.includes('timed out')?'College list timed out — tap Retry':'Could not load colleges — tap Retry');
+    console.error('College list load failed after retries.',error);
+    showFailure(error?.message?.includes('timed out')?'College list timed out — tap Retry':'College list unavailable. Check your connection and retry.');
   }finally{loading=false;retryControl()}
 }
 const api={
