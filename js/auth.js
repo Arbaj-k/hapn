@@ -97,6 +97,17 @@
     return Boolean(activeCollegeId && activeCollegeId === profile.college_id);
   }
 
+  async function collegeAdminMfaRequired(profile) {
+    // Missing policy/schema must fail closed: existing admins remain MFA-required.
+    if (!profile || profile.role !== 'college_admin' || !profile.college_id) return true;
+    const { data, error } = await sb.rpc('is_my_college_admin_mfa_required');
+    if (error || typeof data !== 'boolean') {
+      console.warn('[auth] college MFA policy unavailable; keeping MFA required.');
+      return true;
+    }
+    return data;
+  }
+
   async function signOut() {
     stopIdleTimeout();
     try { await sb.auth.signOut(); } catch (_) { /* Never log auth/session objects. */ }
@@ -169,15 +180,17 @@
       return null;
     }
 
-    const { data: assurance, error: assuranceError } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
-    if (assuranceError) {
-      gateMessage('<div class="card" role="alert"><h1>Security verification unavailable</h1><p>Please reload and try again.</p></div>');
-      return null;
-    }
-    if (assurance.currentLevel !== 'aal2') {
-      const next = location.pathname + location.search + location.hash;
-      location.replace('/admin/mfa.html?next=' + encodeURIComponent(next));
-      return null;
+    if (await collegeAdminMfaRequired(CE.currentProfile)) {
+      const { data: assurance, error: assuranceError } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (assuranceError) {
+        gateMessage('<div class="card" role="alert"><h1>Security verification unavailable</h1><p>Please reload and try again.</p></div>');
+        return null;
+      }
+      if (assurance.currentLevel !== 'aal2') {
+        const next = location.pathname + location.search + location.hash;
+        location.replace('/admin/mfa.html?next=' + encodeURIComponent(next));
+        return null;
+      }
     }
 
     const gate = document.getElementById('gate');
@@ -256,15 +269,18 @@
           return;
         }
 
-        const { data: assurance, error: assuranceError } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
-        if (assuranceError) {
-          await signOut();
-          CE.showNotice(msg, 'We could not verify your two-step security status. Please try again.');
-          return;
-        }
-        if (assurance.currentLevel !== 'aal2') {
-          location.replace('/admin/mfa.html?next=' + encodeURIComponent('/admin/dashboard.html'));
-          return;
+        const loginProfile = await getProfile(data.user.id);
+        if (await collegeAdminMfaRequired(loginProfile)) {
+          const { data: assurance, error: assuranceError } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+          if (assuranceError) {
+            await signOut();
+            CE.showNotice(msg, 'We could not verify your two-step security status. Please try again.');
+            return;
+          }
+          if (assurance.currentLevel !== 'aal2') {
+            location.replace('/admin/mfa.html?next=' + encodeURIComponent('/admin/dashboard.html'));
+            return;
+          }
         }
         location.href = 'dashboard.html';
       } finally {
