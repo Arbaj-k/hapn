@@ -168,6 +168,14 @@ assert.match(profile, /Colleges could not be loaded\. Please refresh\./, 'Colleg
 
 assert.match(profile, /update\(changes\)\.eq\('user_id',user\.id\)\.select\('user_id'\)\.maybeSingle\(\)/, 'Profile save must detect an RLS-filtered zero-row update');
 assert.match(profile, /update\(\{college_id:next\}\)\.eq\('user_id',user\.id\)\.select\('user_id'\)\.maybeSingle\(\)/, 'College changes must detect an RLS-filtered zero-row update');
+const collegeChangeStart = profile.indexOf('async function changeCollege(){');
+const collegeChangeEnd = profile.indexOf('\\nasync function sendVerification', collegeChangeStart);
+const collegeChange = profile.slice(collegeChangeStart, collegeChangeEnd);
+assert.match(collegeChange, /persisted=true/,'College update must track when the database commit succeeds');
+assert.match(collegeChange, /profile\.college_id=next/,'Committed college selection must update the local canonical profile');
+assert.match(collegeChange, /if\(!persisted\)\$\('college-select'\)\.value=previous\|\|''/,'Only an uncommitted college update may revert the selection');
+assert.doesNotMatch(collegeChange, /catch\(error\)\{\$\('college-select'\)\.value=profile\.college_id/,'A failed post-commit refresh must not revert a committed college change');
+assert.match(collegeChange, /Some profile or campus selection details could not refresh/,'Post-commit sync failures must be reported as recoverable, not as a failed save');
 assert.match(profile, /if\(uploadedPath\)[\s\S]*remove\(\[uploadedPath\]\)/, 'Failed avatar profile updates must clean up the uploaded object');
 assert.match(profile, /No active colleges are available right now\./, 'An empty college catalogue must not appear as an endless loading state');
 
