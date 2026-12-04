@@ -5,7 +5,7 @@ const pages = ['index.html', 'events/index.html', 'events.html'];
 const commonPages = ['index.html', 'events/index.html', 'events.html', 'profile/index.html'];
 for (const page of commonPages) {
   const html = fs.readFileSync(page, 'utf8');
-  assert.ok(html.includes('common.js?v=20261201globalheadercompat1'), page + ' must load the current global header script');
+  assert.ok(html.includes('common.js?v=20261205guestpush1'), page + ' must load the current global header script');
 }
 for (const page of pages) {
   const html = fs.readFileSync(page, 'utf8');
