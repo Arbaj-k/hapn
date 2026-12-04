@@ -53,6 +53,36 @@ $$;
 revoke all on function public.is_my_college_admin_mfa_required() from public, anon;
 grant execute on function public.is_my_college_admin_mfa_required() to authenticated;
 
+-- Existing Phase 4 verification RPCs call this helper. Keep live-session
+-- validation but make AAL2 conditional only for active College Admins whose
+-- Super Admin-configured college policy is Off. Super Admin remains AAL2-only.
+create or replace function public.is_live_aal2_admin()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $
+  select (select auth.uid()) is not null
+    and exists (
+      select 1 from auth.sessions s
+      where s.id::text=(select auth.jwt())->>'session_id'
+        and s.user_id=(select auth.uid())
+        and (s.not_after is null or s.not_after>pg_catalog.now())
+        and (
+          (s.aal::text='aal2' and (select auth.jwt())->>'aal'='aal2')
+          or exists (
+            select 1 from public.profiles p
+            where p.user_id=(select auth.uid())
+              and p.role='college_admin' and p.is_active is true
+              and not public.is_college_admin_mfa_required(p.college_id)
+          )
+        )
+    );
+$;
+revoke all on function public.is_live_aal2_admin() from public, anon;
+grant execute on function public.is_live_aal2_admin() to authenticated;
+
 -- Preserve the current Auth session and college-active checks while making the
 -- MFA requirement configurable per College Admin's assigned college.
 create or replace function public.require_live_college_admin_aal2()
