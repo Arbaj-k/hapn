@@ -285,7 +285,10 @@
 
   async function uploadPoster(file) {
     const id = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2);
-    const folder = CE.currentProfile && CE.currentProfile.college_id ? CE.currentProfile.college_id + '/' : '';
+    const selectedClub = CE.currentProfile && CE.currentProfile.role === 'student'
+      ? managedClubs.find((club) => club.club_id === $('club-event-id').value) : null;
+    const collegeId = selectedClub ? selectedClub.college_id : (CE.currentProfile && CE.currentProfile.college_id);
+    const folder = collegeId ? collegeId + '/' : '';
     const path = folder + id + '.' + POSTER_TYPES[file.type];   // extension comes from the verified type, not the file name
     const { error } = await sb.storage.from(CE.BUCKET).upload(path, file, { contentType: file.type, cacheControl: '31536000', upsert: false });
     if (error) throw error;
