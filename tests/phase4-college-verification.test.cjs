@@ -168,7 +168,23 @@ assert.match(profile, /Colleges could not be loaded\. Please refresh\./, 'Colleg
 
 assert.match(profile, /update\(changes\)\.eq\('user_id',user\.id\)\.select\('user_id'\)\.maybeSingle\(\)/, 'Profile save must detect an RLS-filtered zero-row update');
 assert.match(profile, /update\(\{college_id:next\}\)\.eq\('user_id',user\.id\)\.select\('user_id'\)\.maybeSingle\(\)/, 'College changes must detect an RLS-filtered zero-row update');
-assert.match(profile, /if\(updateError\|\|!updated\)\{await sb\.storage\.from\('profile-avatars'\)\.remove\(\[path\]\)/, 'Failed avatar profile updates must clean up the uploaded object');
+assert.match(profile, /if\(uploadedPath\)[\s\S]*remove\(\[uploadedPath\]\)/, 'Failed avatar profile updates must clean up the uploaded object');
 assert.match(profile, /No active colleges are available right now\./, 'An empty college catalogue must not appear as an endless loading state');
+
+
+for (const privateField of ['email','phone','roll_number','college_email','campus_verified_at','verification_method','account_settings','user_id']) {
+  assert.ok(!publicView.includes('p.' + privateField), 'Public student profile view must not expose private field: ' + privateField);
+}
+assert.match(publicIdsMigration, /create or replace function public\.get_public_campus_board_posts\(p_college_id uuid\)/);
+const publicPostsStart = publicIdsMigration.indexOf('create or replace function public.get_public_campus_board_posts');
+const publicPostsEnd = publicIdsMigration.indexOf('revoke all on function public.get_public_campus_board_posts', publicPostsStart);
+const publicPostsFunction = publicIdsMigration.slice(publicPostsStart, publicPostsEnd);
+for (const privateField of ['p.user_id','p.contact_pref','p.email','p.phone','p.college_email','p.roll_number']) {
+  assert.ok(!publicPostsFunction.includes(privateField), 'Anonymous Campus Board feed must not expose private field: ' + privateField);
+}
+assert.match(publicPostsFunction, /p.public_profile_id,p.public_avatar_path/);
+assert.match(publicPostsFunction, /p.visibility='all'/);
+assert.match(publicPostsFunction, /p.status='active'/);
+assert.match(profile, /Your email, phone number, roll number and college email remain private/);
 
 console.log('Phase 4 college verification and student profile smoke checks passed.');
