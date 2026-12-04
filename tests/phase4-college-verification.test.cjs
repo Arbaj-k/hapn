@@ -176,7 +176,9 @@ for (const privateField of ['email','phone','roll_number','college_email','campu
   assert.ok(!publicView.includes('p.' + privateField), 'Public student profile view must not expose private field: ' + privateField);
 }
 assert.match(publicIdsMigration, /create function public\.get_public_campus_board_posts\(p_college_id uuid\)/);
-const publicPostsFunction = publicIdsMigration.match(/create function public\\.get_public_campus_board_posts[\\s\\S]*?\\$function\\$;/)?.[0] || '';\nassert.ok(publicPostsFunction.length > 0, 'Public Campus Board feed function must be present');\nassert.match(publicPostsFunction, /p.public_profile_id,p.public_avatar_path/);
+const publicPostsFunction = publicIdsMigration.match(/create function public\.get_public_campus_board_posts[\s\S]*?\$function\$;/)?.[0] || '';
+assert.ok(publicPostsFunction.length > 0, 'Public Campus Board feed function must be present');
+assert.match(publicPostsFunction, /p.public_profile_id,p.public_avatar_path/);
 assert.match(publicPostsFunction, /p.visibility='all'/);
 assert.match(publicPostsFunction, /p.status='active'/);
 assert.match(profile, /Your email, phone number, roll number and college email remain private/);
