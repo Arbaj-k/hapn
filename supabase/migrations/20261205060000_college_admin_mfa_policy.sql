@@ -44,7 +44,8 @@ begin
   select p.role,p.is_active,p.college_id
     into v_role,v_active,v_college_id
   from public.profiles p where p.user_id = auth.uid();
-  if v_role <> 'college_admin' or v_active is not true or v_college_id is null then
+  if v_role <> 'college_admin' or v_active is not true or v_college_id is null
+     or not exists(select 1 from public.colleges c where c.id=v_college_id and c.is_active is true) then
     raise exception 'Active College Admin profile required' using errcode = '42501';
   end if;
   return public.is_college_admin_mfa_required(v_college_id);
@@ -75,6 +76,7 @@ as $
             select 1 from public.profiles p
             where p.user_id=(select auth.uid())
               and p.role='college_admin' and p.is_active is true
+              and exists(select 1 from public.colleges c where c.id=p.college_id and c.is_active is true)
               and not public.is_college_admin_mfa_required(p.college_id)
           )
         )
