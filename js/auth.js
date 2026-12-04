@@ -248,7 +248,7 @@
       if (data.session) {
         const profile = await getProfile(data.session.user.id);
         if (profile?.is_active === true && profile.role === 'super_admin') {
-          location.replace('/admin/super-admin.html'); return;
+          location.replace('/admin/super-admin-login.html'); return;
         }
         if (await isAdmin(data.session.user.id)) { location.replace('dashboard.html'); return; }
       }
