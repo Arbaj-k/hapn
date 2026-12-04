@@ -408,6 +408,7 @@ async function init(){
   document.querySelector('main.account-shell').hidden=false;
   document.querySelector('.account-skip-link').hidden=false;
   window.HapnStudentProfileAuthorized=true;
+  window.dispatchEvent(new Event('hapn:student-profile-authorized'));
  }catch(error){
   if(error?.code==='PROFILE_PROVISIONING_PENDING'){
    showAccess(error.message||'Your student profile is still being set up. Please try again later.',{href:'/login/',label:'Return to login'});
