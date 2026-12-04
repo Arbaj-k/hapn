@@ -126,7 +126,7 @@ async function run() {
       assert.ok(layout.logoutVisible && layout.globalLogoutVisible,viewport.name+' logout actions must remain available');
       assert.ok(layout.avatarVisible,viewport.name+' avatar must remain visible');
       const columnCount=layout.gridColumns.trim().split(/\\s+/).length;
-      if(viewport.width<=720) assert.equal(columnCount,1,viewport.name+' profile panels should stack');
+      if(viewport.width<=820) assert.equal(columnCount,1,viewport.name+' profile panels should stack');
       else assert.equal(columnCount,2,viewport.name+' profile panels should use two columns');
     }
     await page.setViewportSize({width:1366,height:900});
