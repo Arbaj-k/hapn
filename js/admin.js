@@ -41,6 +41,8 @@
   }
 
   function statusOf(ev) {
+    if (ev.club_review_status === 'pending') return { key: 'draft', label: 'Awaiting approval' };
+    if (ev.club_review_status === 'rejected') return { key: 'draft', label: 'Rejected' };
     if (!ev.is_published) return { key: 'draft', label: 'Draft' };
     return CE.eventStatus(ev) === 'past' ? { key: 'past', label: 'Past' } : (CE.eventStatus(ev) === 'ended' ? { key: 'past', label: 'Ended' } : { key: 'upcoming', label: 'Upcoming' });
   }
@@ -124,7 +126,7 @@
 
   async function loadEvents() {
     const { data, error } = await sb.from('events')
-      .select('id,title,poster_url,date,time,end_date,end_time,category,is_published')
+      .select('id,title,poster_url,date,time,end_date,end_time,category,is_published,club_id,club_review_status')
       .order('date', { ascending: false });
     if (error) {
       CE.showNotice($('dash-error'), friendlyError(error));
