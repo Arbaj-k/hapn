@@ -231,7 +231,12 @@ async function init(){
  if(error||!data.session){location.replace('/login/?next='+encodeURIComponent(location.pathname+location.search+location.hash));return;}
  user=data.session.user;
  const {data:verified,error:authError}=await sb.auth.getUser();
- if(authError||!verified.user){await sb.auth.signOut();location.replace('/login/');return;}
+ if(authError||!verified.user){
+  // A stale session on this browser must not revoke sessions on the user's other devices.
+  await sb.auth.signOut({scope:'local'});
+  location.replace('/login/?next='+encodeURIComponent(location.pathname+location.search+location.hash));
+  return;
+ }
  user=verified.user;
 
  // Keep logout available even when a profile migration or college query is pending.
