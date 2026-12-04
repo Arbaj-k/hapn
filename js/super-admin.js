@@ -117,8 +117,8 @@ function renderCollegeFeatures(){
  const rows=FEATURE_CATALOG.map(([key,label])=>{
   const specific=featureRows.find(r=>r.feature_key===key&&r.college_id===collegeId);
   const global=featureRows.find(r=>r.feature_key===key&&r.college_id===null);
-  const enabled=specific?specific.enabled:(global?global.enabled:false);
-  return '<div class="feature-row"><div><b>'+esc(label)+'</b><small>'+esc(key)+' · '+(specific?'College override':global?'Global default':'Not configured')+'</small></div><label class="feature-switch"><input type="checkbox" data-feature-key="'+esc(key)+'" '+(enabled?'checked':'')+'><span>'+ (enabled?'Enabled':'Disabled')+'</span></label></div>';
+  const enabled=specific?specific.enabled:(global?global.enabled:true);
+  return '<div class="feature-row"><div><b>'+esc(label)+'</b><small>'+esc(key)+' · '+(specific?'College override':global?'Global default':'Default ON')+'</small></div><label class="feature-switch"><input type="checkbox" data-feature-key="'+esc(key)+'" '+(enabled?'checked':'')+'><span>'+ (enabled?'Enabled':'Disabled')+'</span></label></div>';
  }).join('');
  holder.innerHTML=rows||'<div class="empty">No feature controls configured.</div>';
 }
