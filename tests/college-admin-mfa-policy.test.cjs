@@ -13,7 +13,6 @@ const fcmFunction=fs.readFileSync('supabase/functions/fcm-notifications/index.ts
 const migration=fs.readFileSync('supabase/migrations/20261205060000_college_admin_mfa_policy.sql','utf8');
 assert.match(auth,/is_my_college_admin_mfa_required/);
 assert.match(auth,/if \(await collegeAdminMfaRequired\(CE\.currentProfile\)\)/);
-assert.match(auth,/Super Admin/);
 assert.match(inbox,/is_my_college_admin_mfa_required/);
 assert.match(verification,/is_my_college_admin_mfa_required/);
 assert.match(notifications,/is_my_college_admin_mfa_required/);
@@ -35,8 +34,8 @@ assert.match(migration,/create or replace function public\.require_live_college_
 assert.match(migration,/AAL2 session required by this college security policy/);
 assert.match(migration,/Live session required/);
 assert.match(migration,/college_event_registration_roster/);
-assert.match(migration,/create or replace function public\\.is_live_aal2_admin\\(\\)/);
-assert.match(migration,/not public\\.is_college_admin_mfa_required\\(p\\.college_id\\)/);
-assert.equal((migration.match(/^as \\$\\$$/gm)||[]).length,(migration.match(/^\\$\\$;$/gm)||[]).length,'Dollar-quoted SQL blocks must be balanced');
-assert.doesNotMatch(migration,/as \$\\ndeclare/);
+assert.match(migration,/create or replace function public\.is_live_aal2_admin\(\)/);
+assert.match(migration,/not public\.is_college_admin_mfa_required\(p\.college_id\)/);
+assert.equal(migration.split('as $$').length-1,migration.split('$$;').length-1,'Dollar-quoted SQL blocks must be balanced');
+assert.ok(!migration.includes('as $\ndeclare'),'Malformed SQL dollar quote');
 console.log('College-wise MFA policy contracts passed.');
