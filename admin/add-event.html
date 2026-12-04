@@ -36,6 +36,11 @@
     <div id="form-error" role="alert" hidden></div>
 
     <form id="event-form" class="card">
+      <div class="field full" id="club-event-scope" hidden>
+        <label for="club-event-id">Publish as club</label>
+        <select id="club-event-id" required></select>
+        <span class="hint" id="club-event-publish-hint">Your College Admin controls whether this club can publish directly or needs approval.</span>
+      </div>
       <div class="form-grid">
         <div class="field full">
           <label for="title">Event Name</label>
@@ -189,7 +194,7 @@
   <script src="../js/config.js"></script>
   <script src="../js/supabase.js"></script>
   <script src="../js/common.js?v=20261203internshipapply1"></script>
-  <script src="../js/auth.js?v=20261205collegeMfa1"></script>
-  <script src="../js/admin.js?v=20261203internshipapply1"></script>
+  <script src="../js/auth.js?v=20261205clubEvent1"></script>
+  <script src="../js/admin.js?v=20261205clubEvent1"></script>
 </body>
 </html>
