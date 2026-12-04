@@ -186,7 +186,10 @@
       const { data, error } = await sb.auth.getUser();
       if (error) throw error;
       user = data && data.user;
-      if (!user) return;
+      if (!user || window.HapnStudentProfileAuthorized !== true) return;
+      const { data: profile, error: profileError } = await sb.from('profiles')
+        .select('role,is_active').eq('user_id', user.id).maybeSingle();
+      if (profileError || !profile || profile.role !== 'student' || profile.is_active !== true) return;
       await Promise.all([loadRegistrations(), loadPosts()]);
     } catch (error) {
       setMessage('profile-registrations-message', error.message || 'Could not verify your Hapn session.', 'error');
