@@ -49,7 +49,7 @@ async function run(){
     await page.route('**/js/config.js',route=>route.fulfill({status:200,contentType:'application/javascript',body:'window.CE_CONFIG={};'}));
     await page.route('**/js/supabase.js*',route=>route.fulfill({status:200,contentType:'application/javascript',body:supabaseMock}));
     await page.route('**/js/common.js',route=>route.fulfill({status:200,contentType:'application/javascript',body:commonStub}));
-    await page.route('**/js/auth.js',route=>route.fulfill({status:200,contentType:'application/javascript',body:authStub}));
+    await page.route('**/js/auth.js*',route=>route.fulfill({status:200,contentType:'application/javascript',body:authStub}));
     await page.goto(base+'/admin/clubs.html');
     await page.waitForFunction(()=>document.querySelector('#admin-content')?.hidden===false);
     await page.getByRole('heading',{name:'College staff access'}).waitFor();
@@ -74,7 +74,7 @@ async function run(){
     await staffPage.route('**/js/config.js',route=>route.fulfill({status:200,contentType:'application/javascript',body:'window.CE_CONFIG={};'}));
     await staffPage.route('**/js/supabase.js*',route=>route.fulfill({status:200,contentType:'application/javascript',body:supabaseMock}));
     await staffPage.route('**/js/common.js',route=>route.fulfill({status:200,contentType:'application/javascript',body:commonStub}));
-    await staffPage.route('**/js/auth.js',route=>route.fulfill({status:200,contentType:'application/javascript',body:staffAuthStub}));
+    await staffPage.route('**/js/auth.js*',route=>route.fulfill({status:200,contentType:'application/javascript',body:staffAuthStub}));
     await staffPage.goto(base+'/admin/clubs.html');
     await staffPage.waitForFunction(()=>document.querySelector('#admin-content')?.hidden===false);
     assert.equal(await staffPage.locator('#staff-management').isHidden(),true);
