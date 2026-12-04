@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 
 const migration = fs.readFileSync('supabase/migrations/20261201190000_phase19_profile_avatar_storage.sql','utf8');
+const hardened = fs.readFileSync('supabase/migrations/20261204223000_phase7_profile_avatar_storage_policy_hardening.sql','utf8');
 const profile = fs.readFileSync('js/student-profile.js','utf8');
 
 assert.match(migration,/insert into storage\.buckets/i);
@@ -15,6 +16,11 @@ assert.equal((migration.match(/p\.role = 'student'/g)||[]).length,4,'All avatar 
 assert.equal((migration.match(/p\.is_active = true/g)||[]).length,4,'All avatar write policy clauses must require active profiles');
 assert.match(migration,/storage\.filename\(name\) ~\* '\^\[0-9a-f\]/i);
 
+assert.match(hardened,/for insert to authenticated[\s\S]*storage\.foldername\(name\)[\s\S]*storage\.filename\(name\)/i);
+assert.match(hardened,/for update to authenticated[\s\S]*owner_id = \(select auth\.uid\(\)\)::text[\s\S]*with check/i);
+assert.match(hardened,/for delete to authenticated[\s\S]*owner_id = \(select auth\.uid\(\)\)::text/i);
+assert.equal((hardened.match(/p\.role = 'student'/g)||[]).length,3,'Each hardened write policy must require student role');
+assert.equal((hardened.match(/p\.is_active is true/g)||[]).length,3,'Each hardened write policy must require active profiles');
 assert.match(profile,/from\('profile-avatars'\)\.upload\(path,file/);
 assert.match(profile,/file\.size>2\*1024\*1024/);
 assert.match(profile,/image\/jpeg','image\/png','image\/webp/);
