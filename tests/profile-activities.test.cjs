@@ -7,7 +7,8 @@ const html = fs.readFileSync(path.join(root, 'profile/index.html'), 'utf8');
 const js = fs.readFileSync(path.join(root, 'js/profile-activities.js'), 'utf8');
 const css = fs.readFileSync(path.join(root, 'css/profile-activities.css'), 'utf8');
 
-assert.match(html, /id="profile-registrations"/);
+assert.equal((html.match(/id="profile-registrations"/g) || []).length, 1, 'Profile registration section ID must be unique');
+assert.equal((html.match(/id="profile-activity-panel"/g) || []).length, 0, 'Legacy duplicate activity section must be removed');
 assert.match(html, /id="profile-campus-posts"/);
 assert.match(html, /id="profile-registrations-list"/);
 assert.match(html, /id="profile-campus-posts-list"/);
