@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#2f45ff">
 <title>My Student Profile | Hapn</title><link rel="icon" href="/assets/images/logo.svg">
-<link rel="stylesheet" href="/css/style.css"><link rel="stylesheet" href="/css/student-account.css">
+<link rel="stylesheet" href="/css/style.css"><link rel="stylesheet" href="/css/student-account.css"><link rel="stylesheet" href="/css/profile-activities.css">
 </head>
 <body data-root="" data-page="student-profile">
 <header class="site-header"><div class="container header-inner">
@@ -53,9 +53,23 @@
 </form>
 <p class="account-small">Manual requests are visible only to the assigned College Admin and Hapn Super Admin. Verification is not granted until an admin approves it.</p>
 </section>
+<section class="account-panel profile-activity-panel" id="profile-registrations">
+<h2>My Registrations</h2>
+<p class="account-small">Your recent event registrations and their current status.</p>
+<div id="profile-registrations-message" class="account-small" role="status" aria-live="polite"></div>
+<div id="profile-registrations-list" class="profile-activity-list"><p class="account-small">Loading your registrations…</p></div>
+<a class="account-btn light" href="/my-registrations/" style="display:inline-flex;text-decoration:none;margin-top:12px">View all registrations</a>
+</section>
+<section class="account-panel profile-activity-panel" id="profile-campus-posts">
+<h2>My Campus Board Posts</h2>
+<p class="account-small">Manage the posts you have published on Campus Board.</p>
+<div id="profile-posts-message" class="account-small" role="status" aria-live="polite"></div>
+<div id="profile-campus-posts-list" class="profile-activity-list"><p class="account-small">Loading your posts…</p></div>
+<a class="account-btn light" href="/connect/board/" style="display:inline-flex;text-decoration:none;margin-top:12px">Open Campus Board</a>
+</section>
 </div></div>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script>
 <script src="/js/config.js"></script><script src="/js/supabase.js"></script><script src="/js/common.js?v=20261201globalheadercompat1&posterfileshare=2"></script>
-<script src="/js/student-profile.js"></script>
+<script src="/js/student-profile.js"></script><script src="/js/profile-activities.js"></script>
 </body></html>
