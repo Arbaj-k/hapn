@@ -190,5 +190,9 @@ assert.match(publicPostsFunction, /p.public_profile_id,p.public_avatar_path/);
 assert.match(publicPostsFunction, /p.visibility='all'/);
 assert.match(publicPostsFunction, /p.status='active'/);
 assert.match(profilePage, /Your email, phone number, roll number and college email remain private/, 'Privacy notice belongs to the rendered profile page');
+assert.match(profilePage, /class="account-skip-link" href="#account-settings"/, 'Profile must provide a keyboard skip link');
+assert.match(profilePage, /id="avatar-file" class="account-file-input"[^>]*aria-label="Choose a profile photo"/, 'Avatar picker must have an accessible name and remain keyboard focusable');
+assert.doesNotMatch(profilePage.match(/<input id="avatar-file"[^>]*>/)?.[0]||'', /\\shidden(?:\\s|>)/, 'Avatar picker must not be removed from keyboard navigation');
+
 
 console.log('Phase 4 college verification and student profile smoke checks passed.');
