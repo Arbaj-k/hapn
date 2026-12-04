@@ -91,10 +91,23 @@
     const profile = await getProfile(userId);
     // Legacy College Admins remain supported only while profiles is absent.
     if (profile && profile._legacyAdmin === true) return true;
-    if (!profile || profile.role !== 'college_admin' || profile.is_active !== true || !profile.college_id) return false;
-    const { data: activeCollegeId, error } = await sb.rpc('current_college_id');
-    if (error) throw error;
-    return Boolean(activeCollegeId && activeCollegeId === profile.college_id);
+    if (!profile || profile.is_active !== true) return false;
+    if (profile.role === 'college_admin' && profile.college_id) {
+      const { data: activeCollegeId, error } = await sb.rpc('current_college_id');
+      if (error) throw error;
+      return Boolean(activeCollegeId && activeCollegeId === profile.college_id);
+    }
+    // Club leads can use the shared event dashboard only when the database
+    // confirms an active lead membership in an approved club.
+    if (profile.role === 'student') {
+      const { data, error } = await sb.rpc('is_my_club_event_admin');
+      if (error) {
+        console.warn('[auth] club event permission check unavailable:', error.code || 'unknown');
+        return false;
+      }
+      return data === true;
+    }
+    return false;
   }
 
   async function collegeAdminMfaRequired(profile) {
