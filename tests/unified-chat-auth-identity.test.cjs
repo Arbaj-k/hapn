@@ -9,6 +9,8 @@ const featureGate = read('supabase/migrations/20261205010000_college_feature_acc
 const chat = read('js/anonymous-chat-v3.js');
 const home = read('chat/index.html');
 const room = read('chat/room/index.html');
+const board = read('connect/board/index.html');
+const superAdmin = read('js/super-admin.js');
 
 assert.match(migration, /create table if not exists public\.chat_user_identities/);
 assert.match(migration, /references auth\.users\(id\) on delete cascade/);
@@ -54,6 +56,14 @@ assert.match(featureGate, /as restrictive for all to authenticated/);
 assert.match(featureGate, /is_my_college_feature_enabled\('anonchat'\)/);
 assert.match(featureGate, /is_my_college_feature_enabled\('hapnx'\)/);
 assert.match(featureGate, /is_my_college_feature_enabled\('explore'\)/);
+assert.match(board, /MARKET_MODE \? 'hapnx' : 'explore'/);
+assert.match(board, /is_my_college_feature_enabled/);
+assert.match(board, /is_college_feature_enabled/);
+assert.match(board, /This Hapn feature has been disabled for your college/);
+assert.match(superAdmin, /\['anonchat','Anonymous Chat'\]/);
+assert.match(superAdmin, /\['hapnx','HapnX Marketplace'\]/);
+assert.match(superAdmin, /\['explore','Hapn Connect \/ Share N Care'\]/);
+assert.match(superAdmin, /global\?global\.enabled:true/);
 assert.doesNotMatch(chat, /signInAnonymously\(\)/);
 assert.match(chat, /location\.replace\('\/login\//);
 assert.match(chat, /drawMessage\(\{id:'echo-'/, 'AI Echo responses must not be inserted as a user-authored message');
