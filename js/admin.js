@@ -175,6 +175,7 @@
      ===================================================== */
   let editing = null;   // the event being edited (null when adding)
   let attendanceRefreshTimer = null;
+  let managedClubs = [];
 
 
   function selectedInternship() { return Array.from(document.querySelectorAll('input[name="event-category"]:checked')).some((el) => el.value.toLowerCase() === 'internship'); }
@@ -345,16 +346,30 @@
     try {
       const payload = Object.assign({}, values);
       const currentProfile = CE.currentProfile;
-      if (!currentProfile || !['super_admin', 'college_admin'].includes(currentProfile.role)) {
-        throw new Error('Your active Hapn admin profile could not be verified. Please sign in again.');
+      if (!currentProfile || !['super_admin', 'college_admin', 'student'].includes(currentProfile.role)) {
+        throw new Error('Your active Hapn profile could not be verified. Please sign in again.');
       }
       const isSuperAdmin = currentProfile.role === 'super_admin';
-      if (!isSuperAdmin && !currentProfile.college_id) {
-        throw new Error('Your College Admin account must be assigned to an active college before uploading events.');
-      }
-      if (!editing) payload.college_id = currentProfile.college_id;
-      if (editing && !isSuperAdmin && editing.college_id !== currentProfile.college_id) {
-        throw new Error('You can only edit events assigned to your college.');
+      const isClubLead = currentProfile.role === 'student';
+      if (isClubLead) {
+        const club = managedClubs.find((item) => item.club_id === $('club-event-id').value);
+        if (!club) throw new Error('Choose a club you are an active lead of.');
+        if (editing && editing.club_id !== club.club_id) throw new Error('You can only edit events belonging to your own club.');
+        payload.club_id = club.club_id;
+        payload.college_id = club.college_id;
+        payload.is_published = club.direct_publish === true;
+        payload.club_review_status = club.direct_publish === true ? 'approved' : 'pending';
+        payload.is_featured = false;
+        payload.is_pinned = false;
+        payload.visibility_scope = 'college';
+      } else {
+        if (!isSuperAdmin && !currentProfile.college_id) {
+          throw new Error('Your College Admin account must be assigned to an active college before uploading events.');
+        }
+        if (!editing) payload.college_id = currentProfile.college_id;
+        if (editing && !isSuperAdmin && editing.college_id !== currentProfile.college_id) {
+          throw new Error('You can only edit events assigned to your college.');
+        }
       }
       if (file) {
         uploaded = await uploadPoster(file);
@@ -370,11 +385,11 @@
       } else {
         const { data: insertedEvent, error } = await persistEvent(payload, false, null, values.registration_mode);
         if (error) throw error;
-        CE.toast('Event published successfully!');
+        CE.toast(payload.club_id && !payload.is_published ? 'Event submitted for College Admin approval.' : 'Event published successfully!');
 
         // Notify subscribers for important published categories. Push failure must
         // never undo a successful event publication.
-        if (values.is_published && insertedEvent && insertedEvent.id) {
+        if (payload.is_published && insertedEvent && insertedEvent.id) {
           try {
             const { data: sessionData } = await sb.auth.getSession();
             const accessToken = sessionData && sessionData.session && sessionData.session.access_token;
@@ -553,8 +568,50 @@
     } finally { button.disabled = false; }
   }
 
+  async function loadManagedClubOptions() {
+    const scope = $('club-event-scope');
+    const select = $('club-event-id');
+    if (!scope || !select || !CE.currentProfile || CE.currentProfile.role !== 'student') return;
+    const { data, error } = await sb.rpc('my_managed_clubs');
+    if (error || !Array.isArray(data) || !data.length) {
+      throw new Error('Club event access is unavailable. An approved club and active Club Lead membership are required.');
+    }
+    managedClubs = data;
+    scope.hidden = false;
+    select.replaceChildren();
+    data.forEach((club) => {
+      const option = document.createElement('option');
+      option.value = club.club_id;
+      option.textContent = club.club_name;
+      select.append(option);
+    });
+    select.addEventListener('change', updateClubPublishHint);
+    updateClubPublishHint();
+  }
+
+  function updateClubPublishHint() {
+    const club = managedClubs.find((item) => item.club_id === $('club-event-id').value);
+    $('club-event-publish-hint').textContent = club && club.direct_publish
+      ? 'College Admin has enabled direct publishing for this club.'
+      : 'This club must submit events for College Admin approval before they appear publicly.';
+    $('is_published').disabled = true;
+    $('is_published').checked = Boolean(club && club.direct_publish);
+  }
+
   async function initForm() {
     const id = new URLSearchParams(location.search).get('id');
+    if (CE.currentProfile && CE.currentProfile.role === 'student') {
+      try { await loadManagedClubOptions(); }
+      catch (error) {
+        CE.showNotice($('form-error'), error.message);
+        $('event-form').hidden = true;
+        return;
+      }
+      $('is_published').disabled = true;
+      $('is_featured').disabled = true;
+      $('is_pinned').disabled = true;
+      $('visibility_scope').disabled = true;
+    }
 
     $('poster').addEventListener('change', (e) => {
       const file = e.target.files[0];
@@ -573,6 +630,16 @@
         return;
       }
       editing = data;
+      if (CE.currentProfile && CE.currentProfile.role === 'student' &&
+          !managedClubs.some((club) => club.club_id === data.club_id)) {
+        CE.showNotice($('form-error'), 'You can only edit events belonging to a club where you are an active lead.');
+        $('event-form').hidden = true;
+        return;
+      }
+      if (CE.currentProfile && CE.currentProfile.role === 'student') {
+        $('club-event-id').value = data.club_id;
+        updateClubPublishHint();
+      }
       $('form-heading').textContent = 'Edit event';
       $('submit-btn').textContent = 'Save Changes';
       $('poster-hint').textContent = 'Leave empty to keep the current poster. JPG, PNG or WebP, up to 5 MB.';
