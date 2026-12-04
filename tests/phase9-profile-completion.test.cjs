@@ -9,9 +9,8 @@ assert.match(html, /id="profile-completion-progress"[^>]*max="100"/, 'Profile co
 assert.match(html, /id="profile-completion-value"/, 'Completion percentage must be visible');
 assert.match(html, /id="profile-completion-message"[^>]*aria-live="polite"/, 'Completion guidance must announce updates');
 assert.match(js, /function updateProfileCompletion\(\)/, 'Profile completion must be calculated by the profile controller');
-for (const field of ['full-name', 'department', 'bio', 'college-select']) {
-  assert.match(js, new RegExp("\\$\\('" + field + "'\\).*updateProfileCompletion|updateProfileCompletion\\(\\).*" + field), 'Completion should react to ' + field);
-}
+assert.match(js, /\['full-name','department','bio'\]\.forEach\(id=>\$\(id\)\.addEventListener\('input',updateProfileCompletion\)\)/, 'Text fields must update completion while typing');
+assert.match(js, /college-select'\)\.addEventListener\('change',\(\)=>\{updateProfileCompletion\(\);changeCollege\(\);\}\)/, 'College changes must update completion');
 for (const key of ['profile?.avatar_path', 'profile?.college_id']) {
   assert.ok(js.includes(key), 'Completion must account for ' + key);
 }
