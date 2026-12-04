@@ -81,7 +81,7 @@ assert.match(studentClubsJs, /profile\.college_id!==club\.college_id/);
 assert.match(studentClubsJs, /\['42P01','PGRST205'\]/);
 assert.match(studentClubsJs, /Clubs database setup is not active yet/);
 assert.match(studentClubsJs, /textContent='Retry'/);
-assert.match(studentClubsJs, /Could not reach the Clubs service/);
+assert.match(studentClubsJs, /could not reach the Clubs service/i);
 assert.match(clubRejectionMigration, /'rejected'/);
 assert.match(fs.readFileSync(path.join(root, 'js/admin-clubs.js'), 'utf8'), /status: 'rejected'/);
 assert.match(studentClubsJs, /Request declined/);
