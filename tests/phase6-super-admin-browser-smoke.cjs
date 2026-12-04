@@ -46,6 +46,8 @@ function mockClient(){
       },
       functions:{invoke:async(name,args)=>({data:{ok:true,checks:{api:'ok',database:'ok',session:'ok',events:'ok',audit:'ok'}},error:null})},
       rpc:async(name,args)=>{
+        if(name==='get_college_admin_mfa_policies')return {data:[{college_id:'college-1',college_name:'Test College',mfa_required:collegeMfaRequired,has_override:false}],error:null};
+        if(name==='set_college_admin_mfa_policy'){collegeMfaRequired=args.p_mfa_required;window.__collegeMfaSaved=collegeMfaRequired;return {data:collegeMfaRequired,error:null};}
         if(name==='super_admin_attendance_analytics')return {data:[{registered_count:3,checked_in_count:2,pending_count:1,attendance_rate:66.7,events_with_attendance:2}],error:null};
         if(name==='super_admin_attendance_by_college')return {data:[{college_id:'college-1',college_name:'Test College',events_with_registrations:2,registered_count:3,checked_in_count:2,pending_count:1,attendance_rate:66.7}],error:null};
         return {data:name==='get_platform_maintenance_mode'?false:args?.p_enabled,error:null};
