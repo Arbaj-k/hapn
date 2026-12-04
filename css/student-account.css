@@ -52,5 +52,5 @@
 .account-btn:focus-visible,.account-avatar-upload:focus-visible,.account-field input:focus-visible,.account-field select:focus-visible,.account-field textarea:focus-visible,.nav-toggle:focus-visible{outline:3px solid #2440ff;outline-offset:3px}
 .account-avatar-upload{display:inline-flex;align-items:center;min-height:34px;padding:7px 11px;font-size:12px;cursor:pointer}
 .account-file-input{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-.account-file-input:focus-visible+.account-avatar-upload,.account-avatar-upload:focus-visible{outline:3px solid #2440ff;outline-offset:3px}
+.account-avatar-wrap:has(.account-file-input:focus-visible) .account-avatar-upload,.account-avatar-upload:focus-visible{outline:3px solid #2440ff;outline-offset:3px}
 @media(prefers-reduced-motion:reduce){.account-shell *{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}}
