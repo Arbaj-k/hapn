@@ -10,6 +10,7 @@
   let mode = 'challenge';
   let verifiedFactors = [];
   let isStaffAccount = false;
+  let isClubLeadAccount = false;
   let accountRole = null;
 
   async function selectFactor(id) {
@@ -99,6 +100,15 @@
       isAdminAccount = !!legacyAdmin;
       if (isAdminAccount) accountRole = 'legacy_admin';
     }
+    if (!isAdminAccount && profile && profile.role === 'student' && profile.is_active === true) {
+      const { data: clubLead, error: clubLeadError } = await sb.rpc('is_my_club_event_admin');
+      isClubLeadAccount = !clubLeadError && clubLead === true;
+      if (isClubLeadAccount) {
+        isAdminAccount = true;
+        accountRole = 'club_lead';
+      }
+    }
+
     if (!isAdminAccount) {
       const { data: staffContext, error: staffError } = await sb.rpc('current_college_staff_clubs_context');
       isStaffAccount = !staffError && !!staffContext && !!staffContext.college_id;
