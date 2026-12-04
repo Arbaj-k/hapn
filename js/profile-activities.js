@@ -164,7 +164,7 @@
     const root = $('profile-campus-posts-list');
     try {
       const { data, error } = await sb.from('campus_posts')
-        .select('*')
+        .select('id,post_type,body,created_at,status,image_url')
         .eq('user_id', user.id)
         .order('created_at', { ascending: false })
         .limit(30);
