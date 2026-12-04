@@ -111,7 +111,12 @@ async function saveProfile(event){
   const {data:updated,error}=await sb.from('profiles').update(changes).eq('user_id',user.id).select('user_id').maybeSingle();
   if(error)throw error;
   if(!updated)throw new Error('Your profile was not updated. Refresh the page and try again.');
-  await refreshProfile();
+  profile.full_name=fullName;
+  profile.phone=legacyProfileSchema?profile.phone:(phone||null);
+  profile.department=legacyProfileSchema?profile.department:(department||null);
+  profile.graduation_year=legacyProfileSchema?profile.graduation_year:year;
+  profile.bio=legacyProfileSchema?profile.bio:(bio||null);
+  $('profile-display-name').textContent=fullName;
   notice(legacyProfileSchema?'Your name was saved. Other profile fields will unlock after the Hapn profile database update.':'Your profile has been saved.','success');
  }catch(error){notice(error.message||'Could not save your profile.','error');}
  finally{setBusy('save-profile',false);}
@@ -170,22 +175,43 @@ async function requestManual(event){
  finally{setBusy('manual-submit',false);await loadManualStatus();}
 }
 async function uploadAvatar(event){
- if(legacyProfileSchema){notice('Photo uploads are temporarily unavailable until the Hapn profile database update is activated.','error');event.target.value='';return;}
- const file=event.target.files?.[0];if(!file)return;
+ const input=event.target;
+ if(legacyProfileSchema){notice('Photo uploads are temporarily unavailable until the Hapn profile database update is activated.','error');input.value='';return;}
+ const file=input.files?.[0];if(!file)return;
+ input.disabled=true;
+ let uploadedPath=null;
  try{
   if(!['image/jpeg','image/png','image/webp'].includes(file.type))throw new Error('Upload a JPG, PNG or WebP image.');
   if(file.size>2*1024*1024)throw new Error('Your avatar must be 2 MB or smaller.');
+  if(!window.crypto?.randomUUID)throw new Error('Secure photo upload is unavailable in this browser. Please update your browser and try again.');
   const ext=file.type==='image/jpeg'?'jpg':file.type==='image/png'?'png':'webp';
   const path=user.id+'/'+crypto.randomUUID()+'.'+ext;
+  uploadedPath=path;
   const {error:uploadError}=await sb.storage.from('profile-avatars').upload(path,file,{cacheControl:'3600',upsert:false,contentType:file.type});
   if(uploadError)throw uploadError;
   const previous=profile.avatar_path;
   const {data:updated,error:updateError}=await sb.from('profiles').update({avatar_path:path}).eq('user_id',user.id).select('user_id').maybeSingle();
-  if(updateError||!updated){await sb.storage.from('profile-avatars').remove([path]);throw updateError||new Error('Your profile photo was not saved. Refresh the page and try again.');}
-  if(previous&&previous!==path)await sb.storage.from('profile-avatars').remove([previous]).catch(()=>{});
-  await refreshProfile();notice('Profile photo updated.','success');
- }catch(error){notice(error.message||'Could not upload your profile photo.','error');}
- finally{event.target.value='';}
+  if(updateError||!updated)throw updateError||new Error('Your profile photo was not saved. Refresh the page and try again.');
+  // Update the local profile immediately after the database confirms the new path.
+  // A subsequent profile reload must not turn a successful upload into a false error.
+  profile.avatar_path=path;
+  $('avatar-preview').src=avatarUrl(path);
+  uploadedPath=null;
+  if(previous&&previous!==path){
+   const {error:removeError}=await sb.storage.from('profile-avatars').remove([previous]);
+   if(removeError)console.warn('Previous profile avatar could not be removed:',removeError);
+  }
+  notice('Profile photo updated.','success');
+ }catch(error){
+  if(uploadedPath){
+   const {error:cleanupError}=await sb.storage.from('profile-avatars').remove([uploadedPath]);
+   if(cleanupError)console.warn('Unlinked avatar cleanup failed:',cleanupError);
+  }
+  notice(error.message||'Could not upload your profile photo.','error');
+ }finally{
+  input.value='';
+  input.disabled=legacyProfileSchema;
+ }
 }
 function disableProfileControls(){
  ['save-profile','full-name','phone','department','graduation-year','bio','avatar-file','college-select','college-email','manual-email','student-note','send-verification','manual-submit'].forEach(id=>{
