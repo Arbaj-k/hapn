@@ -60,7 +60,7 @@ function paintStatus(){
 }
 async function refreshProfile(){
  const core=await sb.from('profiles')
-  .select('user_id,email,full_name,role,is_active,college_id')
+  .select('user_id,email,full_name,role,is_active,college_id,public_id')
   .eq('user_id',user.id).maybeSingle();
  if(core.error)throw core.error;
  if(!core.data){
@@ -87,6 +87,8 @@ async function refreshProfile(){
  $('bio').value=profile.bio||'';
  $('account-email').value=profile.email||user.email||'';
  $('profile-display-name').textContent=profile.full_name||'Hapn student';
+ const sharePanel=$('public-profile-share');
+ if(sharePanel)sharePanel.hidden=!profile.public_id;
  $('avatar-preview').src=avatarUrl(profile.avatar_path);
  if(profile.college_id)$('college-select').value=profile.college_id;
  $('college-email').value=profile.college_email||'';
@@ -284,6 +286,36 @@ function showProvisioningPending(error){
 }
 
 
+
+async function sharePublicProfile(){
+ const status=$('public-profile-share-status');
+ const button=$('share-public-profile');
+ if(!profile?.public_id){if(status)status.textContent='Public profile link is not available yet.';return;}
+ const url=new URL('/student/',location.origin);
+ url.searchParams.set('id',profile.public_id);
+ const link=url.toString();
+ if(button){button.disabled=true;button.textContent='Copying…';}
+ try{
+  if(navigator.clipboard?.writeText){
+   await navigator.clipboard.writeText(link);
+   if(status)status.textContent='Profile link copied. You can share it with classmates.';
+  }else{
+   const field=document.createElement('textarea');
+   field.value=link;field.setAttribute('readonly','');
+   field.style.position='fixed';field.style.opacity='0';
+   document.body.appendChild(field);field.select();
+   const copied=document.execCommand('copy');field.remove();
+   if(!copied)throw new Error('Copy is unavailable in this browser.');
+   if(status)status.textContent='Profile link copied. You can share it with classmates.';
+  }
+ }catch(error){
+  if(status)status.textContent='Could not copy automatically. Your browser may block clipboard access.';
+  notice('Could not copy your public profile link. Please try again or use a secure browser connection.','error');
+ }finally{
+  if(button){button.disabled=false;button.textContent='Copy public profile link';}
+ }
+}
+
 async function init(){
  if(!sb){notice(window.CE?.setupProblem?.()||'Hapn account service is unavailable.','error');return;}
  const {data,error}=await sb.auth.getSession();
@@ -351,6 +383,7 @@ async function init(){
  }
 
  $('profile-form').addEventListener('submit',saveProfile);
+ $('share-public-profile')?.addEventListener('click',sharePublicProfile);
  ['full-name','department','bio'].forEach(id=>$(id).addEventListener('input',updateProfileCompletion));
  $('college-select').addEventListener('change',()=>{updateProfileCompletion();changeCollege();});
  $('college-email-form').addEventListener('submit',sendVerification);
