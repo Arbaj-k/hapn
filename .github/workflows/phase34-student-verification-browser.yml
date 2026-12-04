@@ -15,6 +15,7 @@ on:
       - "tests/phase4-student-browser-smoke.cjs"
       - "tests/phase19-profile-avatar-storage.test.cjs"
       - "supabase/migrations/20261201190000_phase19_profile_avatar_storage.sql"
+      - "supabase/migrations/20261204223000_phase7_profile_avatar_storage_policy_hardening.sql"
       - ".github/workflows/phase34-student-verification-browser.yml"
   pull_request:
     branches: ["main"]
@@ -31,6 +32,7 @@ on:
       - "tests/phase4-student-browser-smoke.cjs"
       - "tests/phase19-profile-avatar-storage.test.cjs"
       - "supabase/migrations/20261201190000_phase19_profile_avatar_storage.sql"
+      - "supabase/migrations/20261204223000_phase7_profile_avatar_storage_policy_hardening.sql"
       - ".github/workflows/phase34-student-verification-browser.yml"
   workflow_dispatch:
 permissions:
