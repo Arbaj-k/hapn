@@ -7,6 +7,7 @@
   const membershipList = $('club-memberships-list');
   let currentUser = null;
   let currentCollegeId = null;
+  let isCollegeAdmin = false;
 
   function show(message, kind) {
     notice.hidden = false;
@@ -64,6 +65,76 @@
       actions.append(edit, remove); article.append(heading, meta, desc, actions); list.append(article);
     });
   }
+  async function loadClubEventControls() {
+    if (!isCollegeAdmin) return;
+    const policyList = $('club-event-policy-list');
+    const reviewList = $('club-event-review-list');
+    $('club-event-controls').hidden = false;
+    policyList.textContent = 'Loading club permissions…';
+    const { data: policies, error: policyError } = await sb.rpc('list_college_club_event_policies');
+    if (policyError) {
+      policyList.textContent = 'Publishing permissions are unavailable until the club event migration is activated.';
+    } else {
+      policyList.replaceChildren();
+      (policies || []).forEach((policy) => {
+        const item = document.createElement('article'); item.className = 'card';
+        const title = document.createElement('h3'); title.textContent = policy.club_name;
+        const label = document.createElement('label'); label.className = 'check';
+        const select = document.createElement('select');
+        select.setAttribute('aria-label', 'Publishing permission for ' + policy.club_name);
+        [['false','Submit for College Admin approval'],['true','Allow direct publishing']].forEach(([value,text]) => {
+          const option = document.createElement('option'); option.value=value; option.textContent=text;
+          option.selected = String(policy.direct_publish) === value; select.append(option);
+        });
+        label.append(select);
+        const save = document.createElement('button'); save.type='button'; save.className='btn btn-outline';
+        save.textContent='Save permission';
+        save.addEventListener('click', async () => {
+          save.disabled=true;
+          const { error } = await sb.rpc('set_club_event_publish_policy', {
+            p_club_id: policy.club_id, p_direct_publish: select.value === 'true'
+          });
+          save.disabled=false;
+          if (error) { show('Could not save this club publishing permission. Check your AAL2 session.', 'warn'); return; }
+          show('Publishing permission updated for ' + policy.club_name + '.', 'success');
+        });
+        item.append(title,label,save); policyList.append(item);
+      });
+      if (!(policies || []).length) policyList.textContent='Create a club first to configure its event publishing permission.';
+    }
+
+    reviewList.textContent = 'Loading pending events…';
+    const { data: pending, error: pendingError } = await sb.from('events')
+      .select('id,title,date,clubs(name)')
+      .eq('club_review_status','pending').not('club_id','is',null)
+      .order('created_at',{ascending:false});
+    if (pendingError) {
+      reviewList.textContent='Pending event approvals are unavailable until the club event migration is activated.';
+      return;
+    }
+    reviewList.replaceChildren();
+    if (!pending || !pending.length) { reviewList.textContent='No club events are waiting for approval.'; return; }
+    pending.forEach((event) => {
+      const item=document.createElement('article'); item.className='card';
+      const title=document.createElement('h3'); title.textContent=event.title || 'Untitled event';
+      const meta=document.createElement('p'); meta.className='hint';
+      meta.textContent=(event.clubs && event.clubs.name ? event.clubs.name : 'Club') + ' · ' + (event.date || 'Date not set');
+      const actions=document.createElement('div'); actions.className='row-actions';
+      [['Approve',true,'btn btn-primary'],['Reject',false,'btn btn-outline']].forEach(([textValue,approved,cls]) => {
+        const button=document.createElement('button'); button.type='button'; button.className=cls; button.textContent=textValue;
+        button.addEventListener('click',async()=>{
+          button.disabled=true;
+          const { error }=await sb.rpc('review_club_event',{p_event_id:event.id,p_approved:approved,p_note:null});
+          if(error){button.disabled=false;show('Could not review this event. Check your AAL2 session.', 'warn');return;}
+          show(approved?'Club event approved and published.':'Club event rejected.', 'success');
+          await loadClubEventControls();
+        });
+        actions.append(button);
+      });
+      item.append(title,meta,actions); reviewList.append(item);
+    });
+  }
+
   async function loadMemberships() {
     membershipList.textContent = 'Loading membership requests…';
     const { data, error } = await sb.from('club_memberships')
@@ -247,6 +318,7 @@
     }
 
     if (profile.role === 'college_admin') {
+      isCollegeAdmin = true;
       currentUser = await CE.auth.requireAdmin();
       if (!currentUser) return;
       const collegeResult = await sb.rpc('current_college_id');
@@ -287,5 +359,6 @@
     $('gate').hidden = true; $('admin-content').hidden = false;
     await loadClubs();
     await loadMemberships();
+    await loadClubEventControls();
   });
 })();
