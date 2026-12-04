@@ -35,5 +35,6 @@ assert.match(migration,/create or replace function public\.require_live_college_
 assert.match(migration,/AAL2 session required by this college security policy/);
 assert.match(migration,/Live session required/);
 assert.match(migration,/college_event_registration_roster/);
+assert.equal((migration.match(/as \\$\\$/g)||[]).length,(migration.match(/\\n\\$\\$;/g)||[]).length,'Dollar-quoted SQL blocks must be balanced');
 assert.doesNotMatch(migration,/as \$\\ndeclare/);
 console.log('College-wise MFA policy contracts passed.');
