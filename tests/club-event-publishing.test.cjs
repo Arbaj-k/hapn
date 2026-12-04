@@ -10,6 +10,7 @@ const harden = read('supabase/migrations/20261205090000_harden_club_event_author
 const helper = read('supabase/migrations/20261205100000_club_event_live_session_helpers.sql');
 const integrity = read('supabase/migrations/20261205120000_club_event_integrity_and_audit.sql');
 const mfaPolicy = read('supabase/migrations/20261205130000_respect_college_mfa_for_club_event_controls.sql');
+const activeProfile = read('supabase/migrations/20261205140000_require_active_student_for_club_event_access.sql');
 const docs = read('docs/CLUB_EVENT_PUBLISHING.md');
 const auth = read('js/auth.js');
 const admin = read('js/admin.js');
