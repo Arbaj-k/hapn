@@ -17,7 +17,7 @@ async function checkAccess(){
  if(assurance.currentLevel!=='aal2'){location.replace('/admin/mfa.html?next='+encodeURIComponent('/admin/super-admin.html'));return false;}
  user=u.user;$('user-email').textContent=user.email||'';$('gate').hidden=true;$('app').hidden=false;return true;
 }
-function go(view){currentView=view;document.querySelectorAll('.view').forEach(x=>x.classList.toggle('active',x.id==='view-'+view));document.querySelectorAll('.nav-item').forEach(x=>x.classList.toggle('active',x.dataset.view===view));$('page-title').textContent=titles[view];$('sidebar').classList.remove('open');if(view==='colleges')renderColleges();if(view==='admins')loadAdmins();if(view==='features')loadCollegeFeatures();if(view==='events')renderEvents();if(view==='analytics')renderAnalytics();if(view==='audit')loadAudit();if(view==='security')loadSecurity();if(view==='system')loadSystemHealth();if(view==='settings')loadMaintenanceMode();}
+function go(view){currentView=view;document.querySelectorAll('.view').forEach(x=>x.classList.toggle('active',x.id==='view-'+view));document.querySelectorAll('.nav-item').forEach(x=>x.classList.toggle('active',x.dataset.view===view));$('page-title').textContent=titles[view];$('sidebar').classList.remove('open');if(view==='colleges')renderColleges();if(view==='admins')loadAdmins();if(view==='features')loadCollegeFeatures();if(view==='events')renderEvents();if(view==='analytics')renderAnalytics();if(view==='audit')loadAudit();if(view==='security'){loadSecurity();loadCollegeMfaPolicies();}if(view==='system')loadSystemHealth();if(view==='settings')loadMaintenanceMode();}
 async function fetchAll(table,columns,orderBy,ascending,filter){
  let rows=[],offset=0;
  while(offset<50000){let query=sb.from(table).select(columns).order(orderBy,{ascending}).range(offset,offset+999);if(filter)query=filter(query);const {data,error}=await query;if(error)throw error;rows=rows.concat(data||[]);if(!data||data.length<1000)break;offset+=1000;}
@@ -223,6 +223,36 @@ async function loadSecurity(){
   $('security-account-status').textContent=profile?.role==='super_admin'&&profile?.is_active===true?'Active':'Restricted';
  }catch(_){$('security-mfa-status').textContent='Unknown';$('security-session-status').textContent='Unknown';$('security-account-status').textContent='Unknown';note('Security status could not be fully verified.');}
 }
+async function loadCollegeMfaPolicies(){
+ const holder=$('college-mfa-policy-list');
+ holder.innerHTML='<div class="empty">Loading college MFA policies…</div>';
+ try{
+  const {data,error}=await sb.rpc('get_college_admin_mfa_policies');
+  if(error)throw error;
+  const rows=Array.isArray(data)?data:[];
+  holder.innerHTML=rows.length?table(['COLLEGE','COLLEGE ADMIN MFA','POLICY'],rows.map(row=>[
+   esc(row.college_name),
+   '<label class="inline"><input type="checkbox" data-college-mfa="'+esc(row.college_id)+'" '+(row.mfa_required?'checked':'')+'> Require MFA</label>',
+   row.has_override?'College override':'Default: Required'
+  ])):'<div class="empty">No colleges found.</div>';
+ }catch(_){
+  holder.innerHTML='<div class="empty">College MFA settings are unavailable. Apply the reviewed MFA policy migration first.</div>';
+ }
+}
+async function saveCollegeMfaPolicy(collegeId,required){
+ const input=$('college-mfa-policy-list').querySelector('[data-college-mfa="'+CSS.escape(collegeId)+'"]');
+ if(input)input.disabled=true;
+ try{
+  const {data,error}=await sb.rpc('set_college_admin_mfa_policy',{p_college_id:collegeId,p_mfa_required:required});
+  if(error)throw error;
+  if(data!==required)throw new Error('Saved policy could not be confirmed.');
+  note('College Admin MFA policy updated and audited.',true);
+  await loadCollegeMfaPolicies();
+ }catch(_){
+  if(input){input.checked=!required;input.disabled=false;}
+  note('MFA policy was not changed. Confirm your Super Admin AAL2 session and migration status.');
+ }
+}
 async function loadSystemHealth(){
  $('health-api-status').textContent='Checking…';$('health-db-status').textContent='Checking…';$('health-session-status').textContent='Checking…';
  try{
@@ -297,7 +327,7 @@ async function init(){
  $('feature-college-select').onchange=renderCollegeFeatures;
  $('feature-controls').addEventListener('change',e=>{const input=e.target.closest('[data-feature-key]');if(input)saveCollegeFeature(input.dataset.featureKey,input.checked);});
  $('refresh-features').onclick=loadCollegeFeatures;
- $('refresh-audit').onclick=loadAudit;$('audit-search').oninput=renderAudit;$('audit-action-filter').onchange=loadAudit;$('audit-target-filter').onchange=loadAudit;$('refresh-security').onclick=loadSecurity;$('refresh-system-health').onclick=loadSystemHealth;
+ $('refresh-audit').onclick=loadAudit;$('audit-search').oninput=renderAudit;$('audit-action-filter').onchange=loadAudit;$('audit-target-filter').onchange=loadAudit;$('refresh-security').onclick=()=>{loadSecurity();loadCollegeMfaPolicies();};\n $('college-mfa-policy-list').addEventListener('change',e=>{const input=e.target.closest('[data-college-mfa]');if(input)saveCollegeMfaPolicy(input.dataset.collegeMfa,input.checked);});$('refresh-system-health').onclick=loadSystemHealth;
  if(!await checkAccess())return;
  try{await refresh();go('overview');}catch(err){note(err.message||'Could not load platform data.');}
 }
