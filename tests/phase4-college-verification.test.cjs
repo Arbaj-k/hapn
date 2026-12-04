@@ -176,7 +176,7 @@ for (const privateField of ['email','phone','roll_number','college_email','campu
   assert.ok(!publicView.includes('p.' + privateField), 'Public student profile view must not expose private field: ' + privateField);
 }
 assert.match(publicIdsMigration, /create function public\.get_public_campus_board_posts\(p_college_id uuid\)/);
-const publicPostsStart = publicIdsMigration.indexOf('create or replace function public.get_public_campus_board_posts');
+const publicPostsStart = publicIdsMigration.indexOf('create function public.get_public_campus_board_posts');
 const publicPostsEnd = publicIdsMigration.indexOf('revoke all on function public.get_public_campus_board_posts', publicPostsStart);
 const publicPostsFunction = publicIdsMigration.slice(publicPostsStart, publicPostsEnd);
 for (const privateField of ['p.user_id','p.contact_pref','p.email','p.phone','p.college_email','p.roll_number']) {
