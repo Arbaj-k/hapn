@@ -1,8 +1,9 @@
 (function(){
 'use strict';
 const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let user=null, colleges=[], admins=[], invitations=[], events=[], collegeDomains=[], auditRows=[], studentCount=null, currentView='overview', adminTab='admins';
-const titles={overview:'Overview',colleges:'Colleges',admins:'College Admins',events:'All Events',analytics:'Analytics',audit:'Audit History',security:'Security Centre',system:'System Health',settings:'Settings'};
+let user=null, colleges=[], admins=[], invitations=[], events=[], collegeDomains=[], auditRows=[], featureRows=[], studentCount=null, currentView='overview', adminTab='admins';
+const titles={overview:'Overview',colleges:'Colleges',admins:'College Admins',features:'College Features',events:'All Events',analytics:'Analytics',audit:'Audit History',security:'Security Centre',system:'System Health',settings:'Settings'};
+const FEATURE_CATALOG=[['campus_board','Campus Board'],['events','College Events'],['event_registration','Event Registration'],['attendance','Attendance & QR Check-in'],['clubs','Clubs'],['hapnx','HapnX'],['anon_chat','Anonymous Chat'],['share_n_care','Share N Care'],['college_verification','College Verification']];
 function note(t,ok=false){$('notice').hidden=false;$('notice').className='notice'+(ok?' success':'');$('notice').textContent=t;}
 function clearNote(){$('notice').hidden=true;}
 async function checkAccess(){
@@ -16,7 +17,7 @@ async function checkAccess(){
  if(assurance.currentLevel!=='aal2'){location.replace('/admin/mfa.html?next='+encodeURIComponent('/admin/super-admin.html'));return false;}
  user=u.user;$('user-email').textContent=user.email||'';$('gate').hidden=true;$('app').hidden=false;return true;
 }
-function go(view){currentView=view;document.querySelectorAll('.view').forEach(x=>x.classList.toggle('active',x.id==='view-'+view));document.querySelectorAll('.nav-item').forEach(x=>x.classList.toggle('active',x.dataset.view===view));$('page-title').textContent=titles[view];$('sidebar').classList.remove('open');if(view==='colleges')renderColleges();if(view==='admins')loadAdmins();if(view==='events')renderEvents();if(view==='analytics')renderAnalytics();if(view==='audit')loadAudit();if(view==='security')loadSecurity();if(view==='system')loadSystemHealth();if(view==='settings')loadMaintenanceMode();}
+function go(view){currentView=view;document.querySelectorAll('.view').forEach(x=>x.classList.toggle('active',x.id==='view-'+view));document.querySelectorAll('.nav-item').forEach(x=>x.classList.toggle('active',x.dataset.view===view));$('page-title').textContent=titles[view];$('sidebar').classList.remove('open');if(view==='colleges')renderColleges();if(view==='admins')loadAdmins();if(view==='features')loadCollegeFeatures();if(view==='events')renderEvents();if(view==='analytics')renderAnalytics();if(view==='audit')loadAudit();if(view==='security')loadSecurity();if(view==='system')loadSystemHealth();if(view==='settings')loadMaintenanceMode();}
 async function fetchAll(table,columns,orderBy,ascending,filter){
  let rows=[],offset=0;
  while(offset<50000){let query=sb.from(table).select(columns).order(orderBy,{ascending}).range(offset,offset+999);if(filter)query=filter(query);const {data,error}=await query;if(error)throw error;rows=rows.concat(data||[]);if(!data||data.length<1000)break;offset+=1000;}
@@ -71,6 +72,7 @@ async function loadAggregateAnalytics(){
       String(row.checked_in_count),String(row.pending_count),String(row.attendance_rate)+'%'
     ]))
     : '<div class="empty">No active Hapn event registrations yet.</div>');
+ await loadCollegeUserAnalytics();
  const failures=[activeStudents,events7,events30].filter(x=>x.error||!Number.isFinite(x.count)).length+(attendanceOk?0:1)+(attendanceByCollege.error?1:0);
  $('analytics-status').textContent=(failures?failures+' aggregate metric(s) unavailable. ':'')+'Updated '+new Date().toLocaleString()+'. Counts use database aggregates only; no student rows are loaded.';
 }
@@ -86,6 +88,54 @@ function renderAdmins(){
 }
 async function loadAdmins(){try{const [a,i]=await Promise.all([fetchAll('profiles','user_id,email,full_name,college_id,is_active,created_at','created_at',false,q=>q.eq('role','college_admin')),fetchAll('admin_invitations','*','created_at',false)]);admins=a;invitations=i;renderAdmins();}catch(err){note(err.message);}}
 function renderEvents(){const q=$('event-search').value.toLowerCase(),college=$('event-college-filter').value;const list=events.filter(e=>(!college||e.college_id===college)&&(!q||String(e.title).toLowerCase().includes(q)));$('events-list').innerHTML=list.length?table(['EVENT','COLLEGE','DATE','STATUS','ACTIONS'],list.map(e=>[esc(e.title||'Untitled'),esc(colleges.find(c=>c.id===e.college_id)?.name||'Unassigned'),esc(e.date||'—'),e.is_published?'<span class="pill">Published</span>':'<span class="pill off">Draft</span>','<button class="small-btn" data-edit-event="'+e.id+'">Edit</button> <button class="small-btn danger" data-delete-event="'+e.id+'">Delete</button>'])):'<div class="empty">No events found.</div>';}
+async function loadCollegeUserAnalytics(){
+ const holder=$('college-user-analytics');
+ try{
+  const rows=await Promise.all(colleges.map(async c=>{
+   const [total,active]=await Promise.all([
+    sb.from('profiles').select('user_id',{count:'exact',head:true}).eq('role','student').eq('college_id',c.id),
+    sb.from('profiles').select('user_id',{count:'exact',head:true}).eq('role','student').eq('college_id',c.id).eq('is_active',true)
+   ]);
+   return {name:c.name,total:total.count,active:active.count,error:total.error||active.error};
+  }));
+  holder.innerHTML=rows.length?table(['COLLEGE','TOTAL STUDENTS','ACTIVE STUDENTS'],rows.map(r=>[esc(r.name),r.error?'—':String(r.total??0),r.error?'—':String(r.active??0)])):'<div class="empty">No colleges found.</div>';
+ }catch(_){holder.innerHTML='<div class="empty">College user analytics are unavailable.</div>';}
+}
+async function loadCollegeFeatures(){
+ const select=$('feature-college-select'),holder=$('feature-controls');
+ select.innerHTML='<option value="">Select a college</option>'+colleges.map(c=>'<option value="'+c.id+'">'+esc(c.name)+'</option>').join('');
+ if(!select.value&&colleges.length)select.value=colleges[0].id;
+ holder.innerHTML='<div class="empty">Loading feature settings…</div>';
+ try{
+  const {data,error}=await sb.from('college_feature_flags').select('feature_key,college_id,enabled,description,updated_at').order('feature_key');
+  if(error)throw error;featureRows=data||[];renderCollegeFeatures();
+ }catch(err){holder.innerHTML='<div class="empty">Could not load feature settings: '+esc(err.message||'Unknown error')+'</div>';}
+}
+function renderCollegeFeatures(){
+ const collegeId=$('feature-college-select').value,holder=$('feature-controls');
+ if(!collegeId){holder.innerHTML='<div class="empty">Select a college to manage its features.</div>';return;}
+ const rows=FEATURE_CATALOG.map(([key,label])=>{
+  const specific=featureRows.find(r=>r.feature_key===key&&r.college_id===collegeId);
+  const global=featureRows.find(r=>r.feature_key===key&&r.college_id===null);
+  const enabled=specific?specific.enabled:(global?global.enabled:false);
+  return '<div class="feature-row"><div><b>'+esc(label)+'</b><small>'+esc(key)+' · '+(specific?'College override':global?'Global default':'Not configured')+'</small></div><label class="feature-switch"><input type="checkbox" data-feature-key="'+esc(key)+'" '+(enabled?'checked':'')+'><span>'+ (enabled?'Enabled':'Disabled')+'</span></label></div>';
+ }).join('');
+ holder.innerHTML=rows||'<div class="empty">No feature controls configured.</div>';
+}
+async function saveCollegeFeature(key,enabled){
+ const collegeId=$('feature-college-select').value;if(!collegeId)return;
+ const button=$('feature-controls').querySelector('[data-feature-key="'+key+'"]');if(button)button.disabled=true;
+ try{
+  const label=FEATURE_CATALOG.find(x=>x[0]===key)?.[1]||key;
+  const {data,error}=await sb.rpc('set_college_feature_flag',{p_feature_key:key,p_enabled:enabled,p_college_id:collegeId,p_description:label});
+  if(error)throw error;
+  const idx=featureRows.findIndex(r=>r.feature_key===key&&r.college_id===collegeId);
+  const saved=data&&Array.isArray(data)?data[0]:data;
+  if(idx>=0)featureRows[idx]={...featureRows[idx],enabled};else featureRows.push({feature_key:key,college_id:collegeId,enabled,description:label});
+  note(label+' '+(enabled?'enabled':'disabled')+' for '+(colleges.find(c=>c.id===collegeId)?.name||'college')+'.',true);
+  renderCollegeFeatures();
+ }catch(err){note('Feature setting was not saved: '+(err.message||'Check Super Admin MFA and permissions.'));renderCollegeFeatures();}
+}
 function renderAnalytics(){const rows=colleges.map(c=>({name:c.name,n:events.filter(e=>e.college_id===c.id).length})).sort((a,b)=>b.n-a.n),max=Math.max(1,...rows.map(r=>r.n));$('college-analytics').innerHTML=rows.map(r=>'<div class="bar-row"><span>'+esc(r.name)+'</span><div class="bar-track"><div class="bar-fill" style="width:'+(r.n/max*100)+'%"></div></div><b>'+r.n+'</b></div>').join('')||'<div class="empty">Add colleges and events to see analytics.</div>';}
 function openCollege(c){$('college-dialog-title').textContent=c?'Edit college':'Add college';$('college-id').value=c?.id||'';$('college-name').value=c?.name||'';$('college-logo').value=c?.logo_url||'';$('college-website').value=c?.website_url||'';$('college-description').value=c?.description||'';$('college-active').checked=c?.is_active!==false;$('college-domains').value=c?collegeDomains.filter(d=>d.college_id===c.id&&d.is_active).map(d=>d.domain).join('\\n'):'';$('college-dialog').showModal();}
 async function callApi(body){const {data:{session}}=await sb.auth.getSession();const {data,error}=await sb.functions.invoke('super-admin-api',{body,headers:{Authorization:'Bearer '+session.access_token}});if(error)throw error;if(data?.error)throw new Error(data.error);if(data?.audit_warning)throw new Error(data.message||'Action completed, but audit logging failed. Do not repeat it.');return data;}
@@ -199,6 +249,9 @@ async function init(){
  });
  $('maintenance-form').onsubmit=async e=>{e.preventDefault();const button=$('save-maintenance'),status=$('maintenance-status');button.disabled=true;status.textContent='Saving…';try{const {data,error}=await sb.rpc('set_platform_maintenance_mode',{p_enabled:$('maintenance-enabled').checked});if(error)throw error;if(data!==$('maintenance-enabled').checked)throw new Error('The saved setting could not be confirmed.');status.textContent=data?'Maintenance mode configured as enabled. Public traffic is unchanged.':'Maintenance mode configured as disabled.';note('Maintenance setting saved and audited.',true);}catch(_){status.textContent='Could not save maintenance setting. Confirm your AAL2 session and Phase 6 migration.';note('Maintenance setting was not confirmed.');}finally{button.disabled=false;}};
  $('refresh-analytics').onclick=refresh;
+ $('feature-college-select').onchange=renderCollegeFeatures;
+ $('feature-controls').addEventListener('change',e=>{const input=e.target.closest('[data-feature-key]');if(input)saveCollegeFeature(input.dataset.featureKey,input.checked);});
+ $('refresh-features').onclick=loadCollegeFeatures;
  $('refresh-audit').onclick=loadAudit;$('audit-search').oninput=renderAudit;$('audit-action-filter').onchange=loadAudit;$('audit-target-filter').onchange=loadAudit;$('refresh-security').onclick=loadSecurity;$('refresh-system-health').onclick=loadSystemHealth;
  if(!await checkAccess())return;
  try{await refresh();go('overview');}catch(err){note(err.message||'Could not load platform data.');}
