@@ -73,6 +73,7 @@ async function loadAggregateAnalytics(){
     ]))
     : '<div class="empty">No active Hapn event registrations yet.</div>');
  await loadCollegeUserAnalytics();
+ await loadStudentGrowthAnalytics();
  const failures=[activeStudents,events7,events30].filter(x=>x.error||!Number.isFinite(x.count)).length+(attendanceOk?0:1)+(attendanceByCollege.error?1:0);
  $('analytics-status').textContent=(failures?failures+' aggregate metric(s) unavailable. ':'')+'Updated '+new Date().toLocaleString()+'. Counts use database aggregates only; no student rows are loaded.';
 }
@@ -135,6 +136,49 @@ async function saveCollegeFeature(key,enabled){
   note(label+' '+(enabled?'enabled':'disabled')+' for '+(colleges.find(c=>c.id===collegeId)?.name||'college')+'.',true);
   renderCollegeFeatures();
  }catch(err){note('Feature setting was not saved: '+(err.message||'Check Super Admin MFA and permissions.'));renderCollegeFeatures();}
+}
+
+async function loadStudentGrowthAnalytics(){
+ const period=$('growth-period').value||'daily',days=Number($('growth-range').value||30);
+ const status=$('growth-status'),chart=$('student-growth-chart'),summary=$('student-growth-summary');
+ status.textContent='Loading '+period+' student registrations…';
+ chart.innerHTML='<div class="empty">Loading growth chart…</div>';summary.innerHTML='';
+ try{
+  const {data,error}=await sb.rpc('super_admin_student_growth_analytics',{p_period:period,p_days:days});
+  if(error)throw error;
+  const rows=Array.isArray(data)?data:[];
+  if(!rows.length){chart.innerHTML='<div class="empty">No college growth data is available for this range.</div>';status.textContent='Updated '+new Date().toLocaleString()+'.';return;}
+  const bucketMap=new Map(),collegeMap=new Map();
+  rows.forEach(r=>{
+   const key=String(r.bucket_start);
+   if(!bucketMap.has(key))bucketMap.set(key,{});
+   bucketMap.get(key)[r.college_id]=Number(r.new_students)||0;
+   if(!collegeMap.has(r.college_id))collegeMap.set(r.college_id,{id:r.college_id,name:r.college_name||'Unknown college',total:0});
+   collegeMap.get(r.college_id).total+=Number(r.new_students)||0;
+  });
+  const buckets=[...bucketMap.keys()].sort();
+  const collegesGrowth=[...collegeMap.values()].sort((a,b)=>b.total-a.total);
+  const max=Math.max(1,...rows.map(r=>Number(r.new_students)||0));
+  const width=900,height=300,left=48,right=18,top=22,bottom=42;
+  const x=i=>left+(buckets.length<=1?0:i*(width-left-right)/(buckets.length-1));
+  const y=v=>height-bottom-(v/max)*(height-top-bottom);
+  const palette=['#8292ff','#42c7b8','#f2b66d','#d58bff','#ed8294','#77b9ec','#c3d66b','#e6a0c8'];
+  const lines=collegesGrowth.map((c,idx)=>{
+   const points=buckets.map((b,i)=>x(i)+','+y(bucketMap.get(b)?.[c.id]||0)).join(' ');
+   return '<polyline fill="none" stroke="'+palette[idx%palette.length]+'" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="'+points+'"></polyline>'+buckets.map((b,i)=>'<circle cx="'+x(i)+'" cy="'+y(bucketMap.get(b)?.[c.id]||0)+'" r="2.8" fill="'+palette[idx%palette.length]+'"><title>'+esc(c.name)+' · '+esc(b)+': '+(bucketMap.get(b)?.[c.id]||0)+'</title></circle>').join('');
+  }).join('');
+  const ticks=[0,Math.round(max/2),max].filter((v,i,a)=>a.indexOf(v)===i);
+  const grid=ticks.map(v=>'<line x1="'+left+'" y1="'+y(v)+'" x2="'+(width-right)+'" y2="'+y(v)+'" stroke="#34415a" stroke-dasharray="4 5"></line><text x="'+(left-10)+'" y="'+(y(v)+4)+'" fill="#9aa7c0" text-anchor="end" font-size="11">'+v+'</text>').join('');
+  const labelIndexes=[...new Set([0,Math.floor((buckets.length-1)/4),Math.floor((buckets.length-1)/2),Math.floor((3*(buckets.length-1))/4),buckets.length-1])];
+  const labels=labelIndexes.map(i=>'<text x="'+x(i)+'" y="'+(height-12)+'" fill="#9aa7c0" text-anchor="middle" font-size="11">'+esc(buckets[i])+'</text>').join('');
+  chart.innerHTML='<div class="growth-legend">'+collegesGrowth.map((c,i)=>'<span><i style="background:'+palette[i%palette.length]+'"></i>'+esc(c.name)+'</span>').join('')+'</div><div class="growth-svg-wrap"><svg viewBox="0 0 '+width+' '+height+'" role="img" aria-label="New student registrations over time by college">'+grid+lines+labels+'</svg></div>';
+  const total=collegesGrowth.reduce((n,c)=>n+c.total,0);
+  summary.innerHTML=table(['COLLEGE','NEW STUDENTS','SHARE'],collegesGrowth.map(c=>[esc(c.name),String(c.total),total?(c.total/total*100).toFixed(1)+'%':'0%']));
+  status.textContent='Showing '+period+' registrations for the last '+days+' days. Updated '+new Date().toLocaleString()+'. Aggregated counts only; no individual student records are returned.';
+ }catch(err){
+  chart.innerHTML='<div class="empty">Student growth analytics are unavailable. Confirm your Super Admin AAL2 session and growth analytics migration.</div>';
+  status.textContent=err.message||'Could not load student growth analytics.';
+ }
 }
 function renderAnalytics(){const rows=colleges.map(c=>({name:c.name,n:events.filter(e=>e.college_id===c.id).length})).sort((a,b)=>b.n-a.n),max=Math.max(1,...rows.map(r=>r.n));$('college-analytics').innerHTML=rows.map(r=>'<div class="bar-row"><span>'+esc(r.name)+'</span><div class="bar-track"><div class="bar-fill" style="width:'+(r.n/max*100)+'%"></div></div><b>'+r.n+'</b></div>').join('')||'<div class="empty">Add colleges and events to see analytics.</div>';}
 function openCollege(c){$('college-dialog-title').textContent=c?'Edit college':'Add college';$('college-id').value=c?.id||'';$('college-name').value=c?.name||'';$('college-logo').value=c?.logo_url||'';$('college-website').value=c?.website_url||'';$('college-description').value=c?.description||'';$('college-active').checked=c?.is_active!==false;$('college-domains').value=c?collegeDomains.filter(d=>d.college_id===c.id&&d.is_active).map(d=>d.domain).join('\\n'):'';$('college-dialog').showModal();}
@@ -249,6 +293,7 @@ async function init(){
  });
  $('maintenance-form').onsubmit=async e=>{e.preventDefault();const button=$('save-maintenance'),status=$('maintenance-status');button.disabled=true;status.textContent='Saving…';try{const {data,error}=await sb.rpc('set_platform_maintenance_mode',{p_enabled:$('maintenance-enabled').checked});if(error)throw error;if(data!==$('maintenance-enabled').checked)throw new Error('The saved setting could not be confirmed.');status.textContent=data?'Maintenance mode configured as enabled. Public traffic is unchanged.':'Maintenance mode configured as disabled.';note('Maintenance setting saved and audited.',true);}catch(_){status.textContent='Could not save maintenance setting. Confirm your AAL2 session and Phase 6 migration.';note('Maintenance setting was not confirmed.');}finally{button.disabled=false;}};
  $('refresh-analytics').onclick=refresh;
+ $('growth-period').onchange=loadStudentGrowthAnalytics;$('growth-range').onchange=loadStudentGrowthAnalytics;
  $('feature-college-select').onchange=renderCollegeFeatures;
  $('feature-controls').addEventListener('change',e=>{const input=e.target.closest('[data-feature-key]');if(input)saveCollegeFeature(input.dataset.featureKey,input.checked);});
  $('refresh-features').onclick=loadCollegeFeatures;
