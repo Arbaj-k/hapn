@@ -175,7 +175,7 @@ assert.match(profile, /No active colleges are available right now\./, 'An empty 
 for (const privateField of ['email','phone','roll_number','college_email','campus_verified_at','verification_method','account_settings','user_id']) {
   assert.ok(!publicView.includes('p.' + privateField), 'Public student profile view must not expose private field: ' + privateField);
 }
-assert.match(publicIdsMigration, /create or replace function public\.get_public_campus_board_posts\(p_college_id uuid\)/);
+assert.match(publicIdsMigration, /create function public\.get_public_campus_board_posts\(p_college_id uuid\)/);
 const publicPostsStart = publicIdsMigration.indexOf('create or replace function public.get_public_campus_board_posts');
 const publicPostsEnd = publicIdsMigration.indexOf('revoke all on function public.get_public_campus_board_posts', publicPostsStart);
 const publicPostsFunction = publicIdsMigration.slice(publicPostsStart, publicPostsEnd);
