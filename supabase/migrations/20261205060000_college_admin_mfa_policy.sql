@@ -63,7 +63,7 @@ language sql
 stable
 security definer
 set search_path = ''
-as $
+as $$
   select (select auth.uid()) is not null
     and exists (
       select 1 from auth.sessions s
@@ -81,7 +81,7 @@ as $
           )
         )
     );
-$;
+$$;
 revoke all on function public.is_live_aal2_admin() from public, anon;
 grant execute on function public.is_live_aal2_admin() to authenticated;
 
