@@ -3,7 +3,7 @@
 const $=id=>document.getElementById(id);
 const sb=window.sb;
 let user=null,profile=null,colleges=[],legacyProfileSchema=false;
-function showAccess(message, destination){
+function showAccess(message, destination, retry=false){
  const gate=$('student-profile-access');
  if(!gate)return;
  gate.replaceChildren();
@@ -13,6 +13,10 @@ function showAccess(message, destination){
  panel.append(heading,copy);
  if(destination){
   const link=document.createElement('a');link.className='account-btn';link.href=destination.href;link.textContent=destination.label;panel.append(link);
+ }
+ if(retry){
+  const button=document.createElement('button');button.type='button';button.className='account-btn light';button.textContent='Try again';
+  button.addEventListener('click',()=>location.reload());panel.append(button);
  }
  gate.replaceChildren(panel);gate.hidden=false;
 }
@@ -411,7 +415,7 @@ async function init(){
   window.dispatchEvent(new Event('hapn:student-profile-authorized'));
  }catch(error){
   if(error?.code==='PROFILE_PROVISIONING_PENDING'){
-   showAccess(error.message||'Your student profile is still being set up. Please try again later.',{href:'/login/',label:'Return to login'});
+   showAccess(error.message||'Your student profile is still being set up. Please try again later.',{href:'/login/',label:'Return to login'},true);
   }else{
    showAccess(error.message||'Could not load your student profile. No profile data was displayed.',{href:'/',label:'Back to Hapn'});
   }
