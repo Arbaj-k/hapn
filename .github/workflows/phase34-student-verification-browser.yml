@@ -13,6 +13,7 @@ on:
       - "tests/profile-activities.test.cjs"
       - "tests/phase9-profile-completion.test.cjs"
       - "tests/phase9-public-profile-sharing.test.cjs"
+      - "tests/phase9-profile-recovery.test.cjs"
       - "tests/phase8-event-registration.test.cjs"
       - "supabase/migrations/20261130290000_phase8_event_registration.sql"
       - "tests/phase4-student-browser-smoke.cjs"
@@ -58,6 +59,8 @@ jobs:
         run: node tests/phase6-session-scope.test.cjs
       - name: Verify Phase 7 profile avatar Storage security contract
         run: node tests/phase19-profile-avatar-storage.test.cjs
+      - name: Verify Phase 9 profile recovery states
+        run: node tests/phase9-profile-recovery.test.cjs
       - name: Verify Phase 9 public profile sharing and privacy
         run: node tests/phase9-public-profile-sharing.test.cjs
       - name: Verify Phase 9 profile completeness indicator
