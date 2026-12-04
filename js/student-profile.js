@@ -202,28 +202,6 @@ function showProvisioningPending(error){
  notice(error?.message||'Your student profile is not ready yet. Your sign-in is safe; please try again shortly.','info');
 }
 
-async function loadProfileRegistrations(){
- const root=$('profile-registrations');if(!root||!user)return;
- root.innerHTML='<p class="account-small">Loading your registrations…</p>';
- try{
-  const [registrations,attendance]=await Promise.all([
-   sb.rpc('my_event_registrations'),
-   sb.rpc('my_event_attendance')
-  ]);
-  if(registrations.error)throw registrations.error;
-  const rows=Array.isArray(registrations.data)?registrations.data:[];
-  const attended=new Set((attendance.error?[]:(attendance.data||[])).map(x=>x.event_id));
-  if(!rows.length){root.innerHTML='<div style="padding:16px 0"><strong>No event registrations yet</strong><p class="account-small" style="margin:5px 0 12px">Events you register for will appear here.</p><a class="account-btn light" href="/events/" style="display:inline-flex;align-items:center;text-decoration:none">Explore events</a></div>';return;}
-  root.innerHTML='<div style="display:grid;gap:10px">'+rows.slice(0,4).map(row=>{
-   const active=row.registration_status==='registered';
-   const date=row.event_date?new Date(row.event_date+'T12:00:00').toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}):'Date to be announced';
-   return '<article style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid #e7e9ee;flex-wrap:wrap"><div style="min-width:0;flex:1"><strong>'+window.CE.esc(row.event_title||'Campus event')+'</strong><p class="account-small" style="margin-top:4px">'+window.CE.esc(date)+' · '+window.CE.esc(row.event_venue||'Venue to be announced')+'</p></div><div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap"><span class="account-small">'+(active?'Confirmed':'Cancelled')+(attended.has(row.event_id)?' · Checked in':'')+'</span><a class="account-btn light" href="/event/?id='+encodeURIComponent(row.event_id)+'" style="text-decoration:none;display:inline-flex;align-items:center;min-height:36px;padding:7px 11px">View</a></div></article>';
-  }).join('')+'</div>'+(rows.length>4?'<p class="account-small" style="margin-top:10px">Showing 4 of '+rows.length+' registrations.</p>':'');
- }catch(error){
-  root.innerHTML='<p class="account-small">Your registrations could not be loaded right now. Open <a href="/my-registrations/">My Registrations</a> to retry.</p>';
-  console.warn('Profile registrations unavailable:',error);
- }
-}
 
 async function init(){
  if(!sb){notice(window.CE?.setupProblem?.()||'Hapn account service is unavailable.','error');return;}
@@ -280,7 +258,6 @@ async function init(){
  try{
   await refreshProfile();
   if(!collegeLoadError)await loadManualStatus();
-  await loadProfileRegistrations();
  }catch(error){
   if(error?.code==='PROFILE_PROVISIONING_PENDING'){
    showProvisioningPending(error);
