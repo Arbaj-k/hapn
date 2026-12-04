@@ -347,7 +347,7 @@ const api={
 /* =========================================================
    STATE
    ========================================================= */
-const S = Object.assign(window.__CAMPUS_STATE__||{}, {view:'home',q:'',type:MARKET_MODE?'Buy / Sell':'All',posts:null,error:'',loading:true,me:null,authenticated:false,notifTick:0,savedIds:[],reportedIds:[],requests:[],notifications:[],contactPhones:{},colleges:[],selectedCollegeId:''});window.__CAMPUS_STATE__=S;
+const S = Object.assign(window.__CAMPUS_STATE__||{}, {view:'home',q:'',type:MARKET_MODE?'Buy / Sell':'All',posts:null,error:'',featureDisabled:false,featureGateChecked:false,loading:true,me:null,authenticated:false,notifTick:0,savedIds:[],reportedIds:[],requests:[],notifications:[],contactPhones:{},colleges:[],selectedCollegeId:''});window.__CAMPUS_STATE__=S;
 const NAV = [['home', 'Home', 'home'], ['explore', 'Explore', 'explore'], ['mine', 'My Posts', 'posts'], ['saved', 'Saved', 'bookmark'], ['notifs', 'Notifications', 'bell']];
 const NAV_BOTTOM = [['guidelines', 'Guidelines', 'book'], ['settings', 'Settings', 'settings'], ['help', 'Help & Support', 'help']];
 
@@ -528,6 +528,7 @@ function FeedBlock(list, emptyTitle, emptyText, showCta) {
 }
 const V = {
   home() {
+    if(S.featureDisabled) return PageHead(MARKET_MODE ? 'HAPNX MARKETPLACE' : 'CAMPUS COMMUNITY', MARKET_MODE ? 'HapnX.' : 'Campus Board.', '', false) + State('Feature unavailable', 'This Hapn feature has been disabled for your college by Hapn Super Admin. Please contact your College Admin for more information.', '');
     const list = filtered((S.posts || []).filter(p => p.status !== 'hidden' && isLive(p)));
     return PageHead(MARKET_MODE ? 'HAPNX MARKETPLACE' : 'CAMPUS COMMUNITY', MARKET_MODE ? 'HapnX.' : 'Campus Board.', MARKET_MODE ? 'Buy and sell items within your campus community. Check details and connect with the seller before making a deal.' : 'Everything happening around your campus, in one place.', true) + (S.publicMode ? (S.authenticated ? '<div class="ack" style="margin:14px 0">You are signed in. Complete your student profile and verify your college to connect, save posts and publish. <a href="/profile/?next=%2Fconnect%2Fboard%2F">Finish student profile →</a></div>' : '<div class="ack" style="margin:14px 0">Public preview · Choose your college to browse. Create a Hapn account or sign in, complete your student profile, then verify your college email separately to connect, save or publish. <a href="/login/?next=%2Fconnect%2Fboard%2F">Sign in</a> · <a href="/signup/?next=%2Fprofile%2F%3Fnext%3D%252Fconnect%252Fboard%252F">Create student account</a></div>') : '') + (MARKET_MODE ? '<div class="ack" style="margin:14px 0">Marketplace listings are student posts. Prices and item details are shared by sellers; verify an item before payment.</div>' : Chips()) +
       FeedBlock(list, MARKET_MODE ? 'No listings yet' : 'Nothing here yet', S.q || S.type !== 'All' ? 'No posts match your search or filter.' : (MARKET_MODE ? 'Be the first to list an item for your campus.' : 'Be the first to post something for your campus.'), true);
@@ -715,18 +716,28 @@ function render(keepFocus) {
 }
 async function load() {
   S.type = MARKET_MODE ? 'Buy / Sell' : S.type;
-  S.loading = true;
+  S.loading = true; S.featureDisabled=false; S.featureGateChecked=false;
   try { await (window.HapnCollegeSelection?.ready || Promise.resolve()); } catch (_) {}
   S.selectedCollegeId = window.HapnCollegeSelection?.get?.() || '';
   S.selectedCollegeName = window.HapnCollegeSelection?.getName?.() || ''; S.error = ''; S.member = null; S.me = null; S.publicMode = false; DB = window.sb; render();
   try {
     S.me = await api.me();
+    const sessionResult = await window.sb.auth.getSession();
+    if(sessionResult.error) throw sessionResult.error;
+    const signedInUser = sessionResult.data?.session?.user && sessionResult.data.session.user.is_anonymous !== true;
     if(!S.me){S.publicMode=true;DB=window.sbPublic||window.sb;S.selectedCollegeId=window.HapnCollegeSelection?.get?.()||'';S.selectedCollegeName=window.HapnCollegeSelection?.getName?.()||'';}
     else {try { await DB.rpc('mark_sharencare_opened'); } catch (e) { console.warn('Could not record Share N Care open state:',e); }}
+    const featureKey = MARKET_MODE ? 'hapnx' : 'explore';
+    S.featureGateChecked = true;
+    const featureResult = signedInUser
+      ? await window.sb.rpc('is_my_college_feature_enabled',{p_feature_key:featureKey})
+      : (S.selectedCollegeId ? await DB.rpc('is_college_feature_enabled',{p_feature_key:featureKey,p_college_id:S.selectedCollegeId}) : {data:true,error:null});
+    if(featureResult.error) throw featureResult.error;
+    if(featureResult.data !== true){S.featureDisabled=true;S.posts=[];S.loading=false;render();return;}
     S.posts = await api.listPosts();
   }
   catch (e) {
-    if(!S.member && (window.sbPublic||window.sb)){S.me=null;S.member=null;S.publicMode=true;DB=window.sbPublic||window.sb;try{S.posts=await api.listPosts();S.error='';}catch(publicError){S.error=publicError.message||'Could not load public posts.';}}
+    if(!S.featureGateChecked && !S.member && (window.sbPublic||window.sb)){S.me=null;S.member=null;S.publicMode=true;DB=window.sbPublic||window.sb;try{S.posts=await api.listPosts();S.error='';}catch(publicError){S.error=publicError.message||'Could not load public posts.';}}
     else S.error = e.message || 'Could not load posts.';
   }
   S.loading = false; render();
