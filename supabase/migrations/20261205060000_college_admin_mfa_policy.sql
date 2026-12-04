@@ -194,4 +194,48 @@ end;
 $$;
 revoke all on function public.require_admin_aal2_for_sensitive_writes() from public, anon, authenticated;
 
+
+-- College Admin event roster follows the same per-college MFA policy while
+-- preserving role, active college, tenant boundary and live-session checks.
+create or replace function public.college_event_registration_roster(p_event_id uuid)
+returns table(
+  registration_id uuid,student_name text,department text,registered_at timestamptz,
+  registration_status text,cancelled_at timestamptz
+)
+language plpgsql stable security definer set search_path=''
+as $
+declare
+  v_user uuid:=auth.uid();
+  v_session uuid;
+  v_college uuid;
+begin
+  if v_user is null then
+    raise exception 'College Admin session required' using errcode='42501';
+  end if;
+  begin v_session:=nullif(auth.jwt()->>'session_id','')::uuid;
+  exception when invalid_text_representation then v_session:=null; end;
+  if v_session is null or not exists(select 1 from auth.sessions s where s.id=v_session and s.user_id=v_user) then
+    raise exception 'Live admin session required' using errcode='42501';
+  end if;
+  select p.college_id into v_college from public.profiles p
+    join public.colleges c on c.id=p.college_id and c.is_active is true
+    where p.user_id=v_user and p.role='college_admin' and p.is_active is true;
+  if v_college is null then raise exception 'Active College Admin access required' using errcode='42501'; end if;
+  if public.is_college_admin_mfa_required(v_college)
+     and coalesce(auth.jwt()->>'aal','')<>'aal2' then
+    raise exception 'AAL2 is required by this college security policy' using errcode='42501';
+  end if;
+  if not exists(select 1 from public.events e where e.id=p_event_id and e.college_id=v_college) then
+    raise exception 'Event not found in your college' using errcode='42501';
+  end if;
+  return query
+    select r.id,coalesce(nullif(p.full_name,''),'Hapn student'),p.department,
+           r.registered_at,r.status,r.cancelled_at
+    from public.event_registrations r join public.profiles p on p.user_id=r.user_id
+    where r.event_id=p_event_id order by r.registered_at desc;
+end
+$;
+revoke all on function public.college_event_registration_roster(uuid) from public,anon;
+grant execute on function public.college_event_registration_roster(uuid) to authenticated;
+
 commit;
