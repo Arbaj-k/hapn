@@ -51,7 +51,7 @@ const mockSupabase = `(() => {
     updateUser: async attributes => {record('updateUser',attributes);return {data:{user},error:null};},
     signOut: async () => {record('signOut',{});saveSession(null);authStateCallback?.('SIGNED_OUT',null);return {error:null};}
   };
-  const client={auth};
+  const client={auth,from:(table)=>({select(){return this;},eq(){return this;},maybeSingle:async()=>({data:table==='profiles'?{role:'student',is_active:true,college_id:'college-1',college_email_verified:true}:null,error:null})})};
   window.supabase={createClient:()=>client};
 })();`;
 
