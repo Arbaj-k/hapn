@@ -89,6 +89,7 @@ async function refreshProfile(){
  $('profile-display-name').textContent=profile.full_name||'Hapn student';
  const sharePanel=$('public-profile-share');
  if(sharePanel)sharePanel.hidden=!profile.public_id;
+ $('avatar-preview').onerror=()=>{$('avatar-preview').src='/assets/images/pwa-icon.svg';};
  $('avatar-preview').src=avatarUrl(profile.avatar_path);
  if(profile.college_id)$('college-select').value=profile.college_id;
  $('college-email').value=profile.college_email||'';
@@ -317,6 +318,7 @@ async function sharePublicProfile(){
 }
 
 async function init(){
+ $('profile-retry')?.addEventListener('click',()=>location.reload());
  if(!sb){notice(window.CE?.setupProblem?.()||'Hapn account service is unavailable.','error');return;}
  const {data,error}=await sb.auth.getSession();
  if(error||!data.session){location.replace('/login/?next='+encodeURIComponent(location.pathname+location.search+location.hash));return;}
@@ -374,9 +376,11 @@ async function init(){
  }catch(error){
   if(error?.code==='PROFILE_PROVISIONING_PENDING'){
    showProvisioningPending(error);
+   if($('profile-retry'))$('profile-retry').hidden=false;
   }else{
    disableProfileControls();
    notice(error.message||'Could not load your student profile.','error');
+   if($('profile-retry'))$('profile-retry').hidden=false;
   }
   if(collegeLoadError)notice('College list could not be loaded. '+(collegeLoadError.message||'Please refresh and try again.'),'error');
   return;
