@@ -109,6 +109,27 @@ async function run() {
     await page.waitForURL('**/profile/');
     assert.equal(await page.evaluate(()=>window.__phase4Calls.at(-1)[0]),'signInWithPassword');
 
+    // Phase 7 responsive profile checks at phone, tablet and desktop widths.
+    for (const viewport of [{width:390,height:844,name:'mobile'},{width:768,height:1024,name:'tablet'},{width:1366,height:900,name:'desktop'}]) {
+      await page.setViewportSize({width:viewport.width,height:viewport.height});
+      await page.goto(base+'/profile/');
+      await page.waitForSelector('#profile-form');
+      const layout=await page.evaluate(()=>({
+        width:window.innerWidth,
+        documentWidth:document.documentElement.scrollWidth,
+        gridColumns:getComputedStyle(document.querySelector('.account-layout')).gridTemplateColumns,
+        logoutVisible:!!document.querySelector('#logout-btn') && getComputedStyle(document.querySelector('#logout-btn')).display!=='none',
+        globalLogoutVisible:!!document.querySelector('#logout-all-devices-btn') && getComputedStyle(document.querySelector('#logout-all-devices-btn')).display!=='none',
+        avatarVisible:!!document.querySelector('#avatar-preview') && document.querySelector('#avatar-preview').getBoundingClientRect().width>0
+      }));
+      assert.ok(layout.documentWidth<=layout.width,viewport.name+' profile has horizontal overflow: '+JSON.stringify(layout));
+      assert.ok(layout.logoutVisible && layout.globalLogoutVisible,viewport.name+' logout actions must remain available');
+      assert.ok(layout.avatarVisible,viewport.name+' avatar must remain visible');
+      if(viewport.width<=720) assert.equal(layout.gridColumns,'1fr',viewport.name+' profile panels should stack');
+      else assert.notEqual(layout.gridColumns,'1fr',viewport.name+' profile panels should use two columns');
+    }
+    await page.setViewportSize({width:1366,height:900});
+
     await page.goto(base+'/forgot-password/');
     await page.locator('#email').fill('student@example.test');
     await page.locator('#reset-request-submit').click();
