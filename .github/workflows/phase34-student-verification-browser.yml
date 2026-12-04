@@ -9,6 +9,8 @@ on:
       - "js/verify-college-email.js"
       - "js/student-auth.js"
       - "tests/phase4-student-browser-smoke.cjs"
+      - "tests/phase19-profile-avatar-storage.test.cjs"
+      - "supabase/migrations/20261201190000_phase19_profile_avatar_storage.sql"
       - ".github/workflows/phase34-student-verification-browser.yml"
   pull_request:
     branches: ["main"]
@@ -19,6 +21,8 @@ on:
       - "js/verify-college-email.js"
       - "js/student-auth.js"
       - "tests/phase4-student-browser-smoke.cjs"
+      - "tests/phase19-profile-avatar-storage.test.cjs"
+      - "supabase/migrations/20261201190000_phase19_profile_avatar_storage.sql"
       - ".github/workflows/phase34-student-verification-browser.yml"
   workflow_dispatch:
 permissions:
@@ -38,5 +42,7 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Verify Phase 6 local/global session logout contract
         run: node tests/phase6-session-scope.test.cjs
+      - name: Verify Phase 7 profile avatar Storage security contract
+        run: node tests/phase19-profile-avatar-storage.test.cjs
       - name: Run student account and college verification browser journey
         run: node tests/phase4-student-browser-smoke.cjs
