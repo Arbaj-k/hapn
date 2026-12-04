@@ -21,6 +21,11 @@
 <aside class="account-panel">
 <div class="account-avatar-wrap"><img id="avatar-preview" class="account-avatar" src="/assets/images/pwa-icon.svg" alt="Profile avatar"><div><strong id="profile-display-name">Your profile</strong><p>Public profile photo</p><label class="account-btn light account-avatar-upload" for="avatar-file">Upload photo</label><input id="avatar-file" class="account-file-input" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Choose a profile photo"></div></div>
 <div id="verification-status" class="account-status pending"><strong>Campus verification</strong>Loading your verification status…</div>
+<div class="profile-completion" aria-labelledby="profile-completion-title">
+ <div class="profile-completion-heading"><strong id="profile-completion-title">Profile completeness</strong><span id="profile-completion-value">0%</span></div>
+ <progress id="profile-completion-progress" max="100" value="0" aria-label="Profile completeness">0%</progress>
+ <p id="profile-completion-message" class="account-small" aria-live="polite">Complete your profile to help classmates recognise you.</p>
+</div>
 <p class="account-small">Your email, phone number, roll number and college email remain private. Only your approved public profile fields can be seen by other students.</p>
 </aside>
 <div style="display:grid;gap:18px">
