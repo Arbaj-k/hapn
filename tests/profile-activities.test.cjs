@@ -25,4 +25,13 @@ assert.match(js, /Registrations are temporarily unavailable/);
 assert.match(js, /Your Campus Board posts could not be loaded/);
 assert.match(css, /@media\(max-width:640px\)/);
 
+assert.match(js, /textContent = String\\(text\\)/, 'User content must be rendered as text, not HTML');
+assert.match(js, /url\\.protocol === 'https:' \\|\\| url\\.protocol === 'http:'/,
+  'Post image URLs must be restricted to HTTP(S)');
+assert.match(js, /image\\.loading = 'lazy'/, 'Post images must lazy-load');
+assert.doesNotMatch(js, /innerHTML\\s*=/, 'Profile activity must not inject user-generated HTML');
+assert.match(js, /\\.limit\\(30\\)/, 'Profile activity query must have a bounded result count');
+assert.match(js, /\\.order\\('created_at', \\{ ascending: false \\}\\)/,
+  'Campus Board posts must be ordered newest first');
+
 console.log('Profile activity integration contract checks passed.');
