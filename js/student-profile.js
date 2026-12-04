@@ -235,9 +235,31 @@ async function init(){
  user=verified.user;
 
  // Keep logout available even when a profile migration or college query is pending.
+ // Local logout clears this browser only; the all-device action revokes every session.
  $('logout-btn').addEventListener('click',async()=>{
-  await sb.auth.signOut();
-  location.replace('/');
+  const button=$('logout-btn');
+  button.disabled=true;button.textContent='Signing out…';
+  try{
+   const {error:signOutError}=await sb.auth.signOut({scope:'local'});
+   if(signOutError)throw signOutError;
+   location.replace('/');
+  }catch(error){
+   button.disabled=false;button.textContent='Log out';
+   notice('Could not sign out on this device. Please try again.','error');
+  }
+ });
+ $('logout-all-devices-btn')?.addEventListener('click',async()=>{
+  const button=$('logout-all-devices-btn');
+  if(!window.confirm('Sign out of Hapn on all devices, including this one?'))return;
+  button.disabled=true;button.textContent='Signing out everywhere…';
+  try{
+   const {error:signOutError}=await sb.auth.signOut({scope:'global'});
+   if(signOutError)throw signOutError;
+   location.replace('/');
+  }catch(error){
+   button.disabled=false;button.textContent='Sign out all devices';
+   notice('Could not sign out all devices. Please try again.','error');
+  }
  });
 
  let collegeLoadError=null;
