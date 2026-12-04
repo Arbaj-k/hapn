@@ -79,11 +79,19 @@
         return;
       }
 
-      const { data: assurance, error: assuranceError } = await window.sb.auth.mfa.getAuthenticatorAssuranceLevel();
-      if (assuranceError) throw new Error('Could not verify your two-step security status.');
-      if (assurance.currentLevel !== 'aal2') {
-        location.replace('/admin/mfa.html?next=' + encodeURIComponent(location.pathname + location.search));
-        return;
+      let mfaRequired = true;
+      if (assignedCollege) {
+        const policy = await window.sb.rpc('is_my_college_admin_mfa_required');
+        if (policy.error || typeof policy.data !== 'boolean') throw new Error('Could not verify your college MFA policy.');
+        mfaRequired = policy.data;
+      }
+      if (mfaRequired) {
+        const { data: assurance, error: assuranceError } = await window.sb.auth.mfa.getAuthenticatorAssuranceLevel();
+        if (assuranceError) throw new Error('Could not verify your two-step security status.');
+        if (assurance.currentLevel !== 'aal2') {
+          location.replace('/admin/mfa.html?next=' + encodeURIComponent(location.pathname + location.search));
+          return;
+        }
       }
 
       if (gate) gate.hidden = true;
