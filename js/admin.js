@@ -83,6 +83,11 @@
   async function loadDashboardFests() {
     const list = $('dashboard-fests');
     if (!list) return;
+    if (CE.currentProfile && CE.currentProfile.role === 'student') {
+      const section = list.closest('section');
+      if (section) section.hidden = true;
+      return;
+    }
     const collegeId = CE.currentProfile && CE.currentProfile.college_id;
     if (!collegeId) {
       list.innerHTML = '<p class="muted">Fest editing is available to an active College Admin account assigned to a college.</p>';
