@@ -82,8 +82,10 @@ Deno.serve(async (req: Request) => {
 
     const action = typeof body.action === "string" ? body.action : "";
     if (action === "invite") {
+      const { data: policy, error: policyError } = await client.rpc("is_my_college_admin_mfa_required");
+      if (policyError || typeof policy !== "boolean") return json({ error: "College MFA policy could not be verified." }, 503, origin);
       const { data: claimsData, error: claimsError } = await client.auth.getClaims(bearer);
-      if (claimsError || claimsData?.claims?.aal !== "aal2") return json({ error: "Two-step verification is required." }, 403, origin);
+      if (claimsError || (policy && claimsData?.claims?.aal !== "aal2")) return json({ error: "Two-step verification is required by your college." }, 403, origin);
       const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
       if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: "Enter a valid email address." }, 400, origin);
       const resendKey = Deno.env.get("RESEND_API_KEY");
