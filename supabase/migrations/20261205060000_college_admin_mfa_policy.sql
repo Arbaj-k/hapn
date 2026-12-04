@@ -1,0 +1,159 @@
+-- College-wise MFA policy for College Admin accounts.
+-- Super Admin MFA remains mandatory. Missing policy rows fail closed to Required.
+begin;
+
+create table if not exists public.college_admin_mfa_settings (
+  college_id uuid primary key references public.colleges(id) on delete cascade,
+  mfa_required boolean not null default true,
+  updated_by uuid references auth.users(id) on delete set null,
+  updated_at timestamptz not null default now()
+);
+alter table public.college_admin_mfa_settings enable row level security;
+revoke all on public.college_admin_mfa_settings from public, anon, authenticated, service_role;
+
+create or replace function public.is_college_admin_mfa_required(p_college_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(
+    (select s.mfa_required from public.college_admin_mfa_settings s where s.college_id = p_college_id),
+    true
+  );
+$$;
+revoke all on function public.is_college_admin_mfa_required(uuid) from public, anon;
+grant execute on function public.is_college_admin_mfa_required(uuid) to authenticated;
+
+create or replace function public.is_my_college_admin_mfa_required()
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_role text;
+  v_active boolean;
+  v_college_id uuid;
+begin
+  if auth.uid() is null then
+    raise exception 'Authentication required' using errcode = '42501';
+  end if;
+  select p.role,p.is_active,p.college_id
+    into v_role,v_active,v_college_id
+  from public.profiles p where p.user_id = auth.uid();
+  if v_role <> 'college_admin' or v_active is not true or v_college_id is null then
+    raise exception 'Active College Admin profile required' using errcode = '42501';
+  end if;
+  return public.is_college_admin_mfa_required(v_college_id);
+end;
+$$;
+revoke all on function public.is_my_college_admin_mfa_required() from public, anon;
+grant execute on function public.is_my_college_admin_mfa_required() to authenticated;
+
+create or replace function public.get_college_admin_mfa_policies()
+returns table(college_id uuid,college_name text,mfa_required boolean,has_override boolean)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare v_actor uuid;
+begin
+  v_actor := public.require_live_super_admin_aal2();
+  return query
+  select c.id,c.name,
+         coalesce(s.mfa_required,true),
+         s.college_id is not null
+  from public.colleges c
+  left join public.college_admin_mfa_settings s on s.college_id=c.id
+  order by c.name;
+end;
+$$;
+revoke all on function public.get_college_admin_mfa_policies() from public, anon;
+grant execute on function public.get_college_admin_mfa_policies() to authenticated;
+
+create or replace function public.set_college_admin_mfa_policy(p_college_id uuid,p_mfa_required boolean)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_actor uuid;
+  v_before boolean;
+begin
+  v_actor := public.require_live_super_admin_aal2();
+  if p_college_id is null or p_mfa_required is null then
+    raise exception 'College and MFA policy are required' using errcode = '22023';
+  end if;
+  if not exists(select 1 from public.colleges c where c.id=p_college_id) then
+    raise exception 'College not found' using errcode = 'P0002';
+  end if;
+  select s.mfa_required into v_before
+  from public.college_admin_mfa_settings s where s.college_id=p_college_id;
+  insert into public.college_admin_mfa_settings(college_id,mfa_required,updated_by,updated_at)
+  values(p_college_id,p_mfa_required,v_actor,now())
+  on conflict(college_id) do update
+    set mfa_required=excluded.mfa_required,updated_by=excluded.updated_by,updated_at=excluded.updated_at;
+  insert into public.admin_audit_log(actor_user_id,action,target_table,target_id,before_data,after_data)
+  values(v_actor,'college_admin.mfa_policy.updated','college_admin_mfa_settings',p_college_id::text,
+    case when v_before is null then null else jsonb_build_object('mfa_required',v_before) end,
+    jsonb_build_object('mfa_required',p_mfa_required));
+  return p_mfa_required;
+end;
+$$;
+revoke all on function public.set_college_admin_mfa_policy(uuid,boolean) from public, anon;
+grant execute on function public.set_college_admin_mfa_policy(uuid,boolean) to authenticated;
+
+create or replace function public.require_admin_aal2_for_sensitive_writes()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_role text;
+  v_active boolean;
+  v_college_id uuid;
+  v_profile_found boolean := false;
+  v_admin_actor boolean := false;
+  v_mfa_required boolean := true;
+begin
+  if auth.uid() is null then
+    if tg_op='DELETE' then return old; end if;
+    return new;
+  end if;
+  select p.role,p.is_active,p.college_id
+    into v_role,v_active,v_college_id
+  from public.profiles p where p.user_id=auth.uid();
+  v_profile_found := found;
+  if v_profile_found then
+    if v_role in ('super_admin','college_admin') then
+      if v_active is not true then
+        raise exception 'Inactive administrator accounts cannot perform privileged writes' using errcode='42501';
+      end if;
+      v_admin_actor := true;
+    end if;
+  else
+    select exists(select 1 from public.admins a where a.user_id=auth.uid() and a.role='admin')
+      into v_admin_actor;
+  end if;
+  if v_admin_actor then
+    if v_role='college_admin' then
+      v_mfa_required := public.is_college_admin_mfa_required(v_college_id);
+    else
+      v_mfa_required := true;
+    end if;
+    if v_mfa_required and coalesce(auth.jwt()->>'aal','')<>'aal2' then
+      raise exception 'Two-step verification is required for administrator changes' using errcode='42501';
+    end if;
+  end if;
+  if tg_op='DELETE' then return old; end if;
+  return new;
+end;
+$$;
+revoke all on function public.require_admin_aal2_for_sensitive_writes() from public, anon, authenticated;
+
+commit;
