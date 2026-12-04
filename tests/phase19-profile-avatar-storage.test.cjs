@@ -29,3 +29,10 @@ assert.match(profile,/upsert:false/);
 assert.match(profile,/from\('profile-avatars'\)\.remove\(\[previous\]\)/);
 assert.match(profile,/getPublicUrl\(path\)/);
 console.log('Phase 19 avatar Storage migration and upload contract checks passed.');
+
+assert.match(profile,/input\.disabled=true/,'Avatar input must be disabled while an upload is in progress');
+assert.match(profile,/profile\.avatar_path=path/,'Successful avatar writes must update local profile state');
+assert.match(profile,/\$\('avatar-preview'\)\.src=avatarUrl\(path\)/,'Successful avatar writes must update the visible preview');
+assert.match(profile,/if\(uploadedPath\)[\s\S]*remove\(\[uploadedPath\]\)/,'Failed profile-path updates must clean up the uploaded object');
+assert.doesNotMatch(profile,/await refreshProfile\(\);notice\('Profile photo updated\.'/,'A successful upload must not depend on a second profile read');
+assert.match(profile,/window\.crypto\?\.randomUUID/,'Avatar paths must use secure UUID generation');
