@@ -30,8 +30,8 @@ async function continueToNext(destination){
  if(profile.is_active!==true){
   notice('This Hapn account is inactive. Please contact support.','error');return;
  }
- if(profile.role==='super_admin'){location.replace('/admin/super-admin.html');return;}
- if(profile.role==='college_admin'){location.replace('/admin/dashboard.html');return;}
+ if(profile.role==='super_admin'){location.replace('/admin/super-admin-login.html');return;}
+ if(profile.role==='college_admin'){location.replace('/admin/login.html');return;}
  if(profile.role!=='student'){
   notice('This login is not assigned to a student account. Please use the correct Hapn sign-in route.','error');return;
  }
