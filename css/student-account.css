@@ -69,3 +69,6 @@
 .public-profile-share>strong{font-size:13px}
 .public-profile-share .account-btn{width:100%;min-height:42px}
 .public-profile-share [role=status]{min-height:1em;margin:0}
+
+.profile-retry{display:block;margin:10px 0 18px;min-height:40px}
+.profile-retry[hidden]{display:none}
