@@ -23,5 +23,6 @@ The feature is additive and depends on the Phase 7 Clubs schema, the multi-colle
 5. `20261205110000_club_lead_event_delete_scope.sql`
 6. `20261205120000_club_event_integrity_and_audit.sql`
 7. `20261205130000_respect_college_mfa_for_club_event_controls.sql`
+8. `20261205140000_require_active_student_for_club_event_access.sql`
 
 These migrations are committed to the repository but are **not applied to hosted production**. The Phase 7–9 activation runbook's migration-history reconciliation, admin MFA, backup/restore, and secret-readiness gates still apply. Do not selectively push these migrations or bypass those gates.
