@@ -200,7 +200,7 @@
     $('registration_capacity').disabled = internship;
     $('internal_registration_deadline').disabled = internship;
     $('registration-roster-panel').hidden = internship || !editing || mode.value !== 'internal';
-    $('attendance-panel').hidden = internship || !editing || mode.value !== 'internal';
+    $('attendance-panel').hidden = internship || !editing || mode.value !== 'internal' || (CE.currentProfile && CE.currentProfile.role === 'student');
   }
 
   function readForm() {
@@ -651,7 +651,7 @@
       syncInternshipForm();
       if (data.registration_mode === 'internal' && !selectedInternship()) {
         await loadRegistrationRoster(data.id);
-        await loadAttendancePanel(data.id);
+        if (!CE.currentProfile || CE.currentProfile.role !== 'student') await loadAttendancePanel(data.id);
       }
     }
 
@@ -659,7 +659,7 @@
       const internal = $('registration_mode').value === 'internal';
       $('registration-roster-panel').hidden = !internal || !editing;
       $('attendance-panel').hidden = !internal || !editing;
-      if (internal && editing) loadAttendancePanel(editing.id);
+      if (internal && editing && (!CE.currentProfile || CE.currentProfile.role !== 'student')) loadAttendancePanel(editing.id);
       else stopAttendanceQrRefresh();
     });
     $('start-attendance-session').addEventListener('click', () => {
