@@ -20,7 +20,7 @@ const mock=String.raw`(() => {
  window.__blockCalls=[];
  const makeClient=(anonymous)=>({
   auth:{getSession:async()=>({data:{session:{user:{id:anonymous?'legacy-anonymous-user':'student-user-1',is_anonymous:anonymous}}},error:null})},
-  rpc:async name=>name==='get_or_create_chat_nickname'?{data:'BrightFox21',error:null}:{data:null,error:null},
+  rpc:async name=>name==='is_my_college_feature_enabled'?{data:true,error:null}:name==='get_or_create_chat_nickname'?{data:'BrightFox21',error:null}:{data:null,error:null},
   from:table=>{
    let action='select';
    const q={
