@@ -7,3 +7,7 @@
 
 /* Phase 6 dashboard navigation and compact security panels. */
 .sidebar nav{max-height:calc(100vh - 190px);overflow-y:auto;overscroll-behavior:contain}.sidebar nav::-webkit-scrollbar{width:5px}.sidebar nav::-webkit-scrollbar-thumb{background:#2a3854;border-radius:99px}#view-security .stats-grid,#view-system .stats-grid{grid-template-columns:repeat(3,minmax(0,1fr))}@media(max-width:760px){#view-security .stats-grid,#view-system .stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+
+/* Super Admin college feature controls */
+.feature-controls{display:grid;gap:0;margin-top:12px}.feature-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 4px;border-bottom:1px solid var(--line,#e5e7eb)}.feature-row>div{display:grid;gap:4px}.feature-row small{color:var(--muted,#64748b);font-size:12px}.feature-switch{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:600;white-space:nowrap}.feature-switch input{width:18px;height:18px;accent-color:var(--primary,#3157d5)}
