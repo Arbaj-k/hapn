@@ -10,6 +10,21 @@ Status: Phases 7, 8 and 9 are merged into `main` (PRs #186, #189 and #193). All 
 - Do not broaden delegated staff permissions. The only approved delegated permission remains `clubs_manage`. Staff do not receive Event Review, Campus Board moderation, Inbox, Fests, attendance, College Admin management, or Super Admin access.
 - No paid resources or services.
 
+## Latest read-only production audit — 2026-12-04
+
+The following snapshot was collected from the connected hosted project and the current `main` migration directory. It is diagnostic evidence only; no production schema, data, secrets, migration ledger, or Edge Function was changed.
+
+- Hosted migration ledger: **96 rows**, **95 distinct names**, with one duplicate name: `remove_fest_activity_limit` recorded at versions `20261020212123` and `20261020212316`.
+- Current repository migration directory: **105 SQL files**. The hosted ledger and repository still contain substantial unmatched/renumbered historical entries. A normalized name comparison does not establish that the SQL bodies are equivalent.
+- Phase 7 migrations are not recorded in the hosted ledger. The four target tables (`college_staff`, `college_staff_invitations`, `clubs`, `club_memberships`) are absent.
+- The hosted ledger does contain `phase8_event_registration`, but its recorded version is `20261204155236`, not the timestamp in the repository filename (`20261130290000`). Treat this as a source/version reconciliation item; do not infer that the current repository file is byte-for-byte the applied SQL.
+- Phase 4 profile prerequisites `college_id`, `college_email`, and `college_email_verified` are present. The read-only count found 10 active verified students and 1 active unverified student.
+- `admin_audit_log` and `current_college_id()` exist. `require_live_college_admin_aal2()` and `is_verified_student_for_college(uuid)` are not currently present; Phase 7 migrations install/use these guarded helpers.
+- Four active admin profiles were found; only two have a verified MFA factor. Do not bypass MFA or enable guarded staff writes until all active admins satisfy the AAL2 prerequisite.
+- The connected Supabase tools do not expose a trusted linked-CLI `supabase migration list --linked` / `supabase db push --dry-run` execution or managed-backup restore verification. Those checks remain unverified and must be completed from a trusted local checkout and Supabase dashboard before production activation.
+
+**Decision:** Phase 7 production activation remains blocked. Do not selectively apply the four Clubs migrations, edit migration history, or create the missing tables manually. Resolve the complete historical chain and all admin MFA/backup gates first.
+
 ## Hard prerequisites before any Phase 7–9 migration
 
 1. **Resolve the complete hosted migration history.** The latest inspected snapshot had 68 hosted migration rows and 83 SQL files in `main`. That is not a safe basis for pushing. Review the exact full output of `supabase migration list --linked` and `supabase db push --dry-run` from a trusted local checkout linked to project `xeablvxtlxdwuiiawsgq`. Reconcile every unmatched legacy migration against its original SQL and live schema. Stop on any unexpected, duplicate, missing, or out-of-order migration.
