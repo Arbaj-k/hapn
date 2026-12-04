@@ -24,7 +24,7 @@ as $$
   );
 $$;
 revoke all on function public.is_college_admin_mfa_required(uuid) from public, anon;
-grant execute on function public.is_college_admin_mfa_required(uuid) to authenticated;
+-- Internal helper only; browser clients use the self-scoped RPC below.
 
 create or replace function public.is_my_college_admin_mfa_required()
 returns boolean
@@ -52,6 +52,44 @@ end;
 $$;
 revoke all on function public.is_my_college_admin_mfa_required() from public, anon;
 grant execute on function public.is_my_college_admin_mfa_required() to authenticated;
+
+-- Preserve the current Auth session and college-active checks while making the
+-- MFA requirement configurable per College Admin's assigned college.
+create or replace function public.require_live_college_admin_aal2()
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  v_uid uuid := auth.uid();
+  v_session uuid;
+  v_college uuid;
+begin
+  if v_uid is null then
+    raise exception 'College Admin authentication required' using errcode = '42501';
+  end if;
+  v_session := nullif(auth.jwt()->>'session_id','')::uuid;
+  if v_session is null or not exists (
+    select 1 from auth.sessions s where s.id=v_session and s.user_id=v_uid
+  ) then
+    raise exception 'Live session required' using errcode = '42501';
+  end if;
+  select p.college_id into v_college
+  from public.profiles p
+  join public.colleges c on c.id=p.college_id and c.is_active=true
+  where p.user_id=v_uid and p.role='college_admin' and p.is_active=true;
+  if v_college is null then
+    raise exception 'Active College Admin required' using errcode = '42501';
+  end if;
+  if public.is_college_admin_mfa_required(v_college)
+     and coalesce(auth.jwt()->>'aal','') <> 'aal2' then
+    raise exception 'AAL2 session required by this college security policy' using errcode = '42501';
+  end if;
+  return v_college;
+end;
+$;
+revoke all on function public.require_live_college_admin_aal2() from public, anon, authenticated;
 
 create or replace function public.get_college_admin_mfa_policies()
 returns table(college_id uuid,college_name text,mfa_required boolean,has_override boolean)
