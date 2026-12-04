@@ -125,8 +125,9 @@ async function run() {
       assert.ok(layout.documentWidth<=layout.width,viewport.name+' profile has horizontal overflow: '+JSON.stringify(layout));
       assert.ok(layout.logoutVisible && layout.globalLogoutVisible,viewport.name+' logout actions must remain available');
       assert.ok(layout.avatarVisible,viewport.name+' avatar must remain visible');
-      if(viewport.width<=720) assert.equal(layout.gridColumns,'1fr',viewport.name+' profile panels should stack');
-      else assert.notEqual(layout.gridColumns,'1fr',viewport.name+' profile panels should use two columns');
+      const columnCount=layout.gridColumns.trim().split(/\\s+/).length;
+      if(viewport.width<=720) assert.equal(columnCount,1,viewport.name+' profile panels should stack');
+      else assert.equal(columnCount,2,viewport.name+' profile panels should use two columns');
     }
     await page.setViewportSize({width:1366,height:900});
 
