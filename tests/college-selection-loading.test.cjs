@@ -9,7 +9,7 @@ for (const method of ['ready', 'get:', 'getName:', 'getColleges:', 'set:', 'chan
 }
 assert.match(selector, /from\('colleges'\)\.select\('id,name'\)\.eq\('is_active',true\)/,
   'selector must only expose active colleges');
-assert.match(selector, /Promise\.race\(\[request,timeout\]\)/,
+assert.match(selector, /Promise\.race\(\[query,timeout\]\)/,
   'college-list requests must have a bounded timeout');
 assert.match(selector, /college-retry-load/,
   'failed requests must expose an explicit retry control');
@@ -20,7 +20,7 @@ assert.match(selector, /window\.sbPublic/,
 
 for (const page of ['index.html', 'events/index.html']) {
   const html = fs.readFileSync(page, 'utf8');
-  assert.match(html, /college-selection\.js\?v=20261201loadingfix2/,
+  assert.match(html, /college-selection\.js\?v=20261204retryvgu1/,
     page + ' must load the latest selector asset');
   assert.match(html, /data-college-selector/,
     page + ' must contain the shared college selector');
