@@ -87,7 +87,7 @@ begin
     raise exception 'AAL2 session required by this college security policy' using errcode = '42501';
   end if;
   return v_college;
-end;
+end; 
 $;
 revoke all on function public.require_live_college_admin_aal2() from public, anon, authenticated;
 
