@@ -186,7 +186,11 @@
       const { data, error } = await sb.auth.getUser();
       if (error) throw error;
       user = data && data.user;
-      if (!user || window.HapnStudentProfileAuthorized !== true) return;
+      if (!user) return;
+      if (window.HapnStudentProfileAuthorized !== true) {
+        await new Promise((resolve) => window.addEventListener('hapn:student-profile-authorized', resolve, { once: true }));
+      }
+      if (window.HapnStudentProfileAuthorized !== true) return;
       const { data: profile, error: profileError } = await sb.from('profiles')
         .select('role,is_active').eq('user_id', user.id).maybeSingle();
       if (profileError || !profile || profile.role !== 'student' || profile.is_active !== true) return;
