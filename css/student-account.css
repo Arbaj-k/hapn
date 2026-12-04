@@ -63,3 +63,9 @@
 .profile-completion progress::-webkit-progress-value{background:var(--account-blue);border-radius:999px}
 .profile-completion progress::-moz-progress-bar{background:var(--account-blue);border-radius:999px}
 .profile-completion p{margin:0}
+
+.public-profile-share{display:grid;gap:8px;padding:14px 0;margin:14px 0;border-top:1px solid var(--account-line);border-bottom:1px solid var(--account-line)}
+.public-profile-share[hidden]{display:none}
+.public-profile-share>strong{font-size:13px}
+.public-profile-share .account-btn{width:100%;min-height:42px}
+.public-profile-share [role=status]{min-height:1em;margin:0}
