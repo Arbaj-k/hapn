@@ -1,0 +1,12 @@
+const fs=require('node:fs');
+const assert=require('node:assert/strict');
+const js=fs.readFileSync('js/college-selection.js','utf8');
+assert.match(js,/function getClient\(\)/,'College selector must recover/create the anonymous Supabase client');
+assert.match(js,/window\.sbPublic=window\.supabase\.createClient/,'Fallback client must use public Supabase configuration');
+assert.match(js,/for\(let n=0;n<3;n\+\+\)/,'Transient college list failures must retry');
+assert.match(js,/College list request timed out/,'College list request must have a bounded timeout');
+assert.match(js,/Vivekananda Global University/i,'VGU must be the first-visit default');
+assert.match(js,/savedExists\?saved/,'Saved user college must take precedence over VGU default');
+assert.match(js,/window\.addEventListener\('online'/,'Failed college list must retry when connectivity returns');
+assert.match(js,/data-college-selector/,'Existing college selector markup remains supported');
+console.log('College selector recovery and VGU default checks passed.');
