@@ -36,8 +36,10 @@ async function continueToNext(destination){
   notice('This login is not assigned to a student account. Please use the correct Hapn sign-in route.','error');return;
  }
  const next=requested.startsWith('/admin/')?'/profile/':requested;
- if(next.startsWith('/connect/board/')&&(!profile.college_email_verified||!profile.college_id)){
-  location.replace('/profile/?next='+encodeURIComponent(next));return;
+ if(next.startsWith('/connect/board/')){
+  if(!profile.college_email_verified||!profile.college_id){location.replace('/profile/?next='+encodeURIComponent(next));return;}
+  const {data:member,error:memberError}=await sb.rpc('ensure_campus_member');
+  if(memberError||!member){notice(memberError?.message||'Your campus membership could not be verified. Please try again.','error');return;}
  }
  location.replace(next);
 }
@@ -136,7 +138,7 @@ async function init(){
    if(!data.session)throw new Error('The sign-in link could not establish a session. Please try again.');
    const flow=url.searchParams.get('flow');
    if(flow==='recovery'){location.replace('/forgot-password/?recovery=1');return;}
-   location.replace(getNext());
+   await continueToNext(getNext());
   }catch(error){notice(error.message||'Authentication could not be completed.','error');const link=$('callback-login');if(link)link.href='/login/';}
  }
 }
