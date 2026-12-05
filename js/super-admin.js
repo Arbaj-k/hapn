@@ -210,18 +210,44 @@ function renderAudit(){
   return [esc(new Date(x.created_at).toLocaleString()),esc(x.actor_user_id||'System / unavailable'),esc(x.action),esc((x.target_table||'—')+(x.target_id?' · '+x.target_id:'')),'<span class="audit-summary" title="'+esc(summary)+'">'+esc(summary)+'</span>'];
  })):'<div class="empty">No audit entries match these filters.</div>';
 }
+function securityErrorText(error){
+ const code=String(error?.code||'');
+ if(code==='PGRST202'||code==='42883'||/get_college_admin_mfa_policies/i.test(String(error?.message||''))){
+  return 'Database migration pending: apply supabase/migrations/20261205060000_college_admin_mfa_policy.sql, then refresh. Existing college policies have not been changed.';
+ }
+ if(code==='42501')return 'Access denied. Sign in again with an active Super Admin account and complete authenticator MFA.';
+ return 'Could not load college MFA settings'+(code?' ('+esc(code)+')':'')+'. Check the database migration and your Super Admin session, then retry.';
+}
 async function loadSecurity(){
- $('security-mfa-status').textContent='Checking…';$('security-session-status').textContent='Checking…';$('security-account-status').textContent='Checking…';
+ const mfa=$('security-mfa-status'),sessionStatus=$('security-session-status'),account=$('security-account-status');
+ mfa.textContent='Checking…';sessionStatus.textContent='Checking…';account.textContent='Checking…';
+ const checks=await Promise.allSettled([
+  sb.auth.getSession(),
+  sb.auth.mfa.getAuthenticatorAssuranceLevel(),
+  sb.from('profiles').select('role,is_active').eq('user_id',user.id).maybeSingle()
+ ]);
+ const [sessionResult,assuranceResult,profileResult]=checks;
+ if(sessionResult.status==='fulfilled'&&!sessionResult.value.error){
+  const session=sessionResult.value.data?.session;
+  sessionStatus.textContent=session?.user?.id===user.id?'Signed in':'No active session';
+ }else sessionStatus.textContent='Could not verify';
+ if(assuranceResult.status==='fulfilled'&&!assuranceResult.value.error){
+  const level=assuranceResult.value.data?.currentLevel;
+  mfa.textContent=level==='aal2'?'AAL2 · verified':level==='aal1'?'AAL1 · MFA required':'Unavailable';
+ }else mfa.textContent='Could not verify';
+ if(profileResult.status==='fulfilled'&&!profileResult.value.error){
+  const profile=profileResult.value.data;
+  account.textContent=profile?.role==='super_admin'&&profile?.is_active===true?'Active Super Admin':'Restricted';
+ }else account.textContent='Could not verify';
  try{
-  const [{data:{session},error:sessionError},{data:assurance,error:assuranceError},{data:profile,error:profileError}]=await Promise.all([
-   sb.auth.getSession(),sb.auth.mfa.getAuthenticatorAssuranceLevel(),sb.from('profiles').select('role,is_active').eq('user_id',user.id).maybeSingle()
-  ]);
-  if(sessionError||assuranceError||profileError)throw new Error('Unable to verify one or more security signals.');
   const liveCheck=await callApi({action:'health_check'});
-  $('security-mfa-status').textContent=assurance.currentLevel==='aal2'?'AAL2':'AAL1';
-  $('security-session-status').textContent=session?.user?.id===user.id&&liveCheck.checks?.session==='ok'?'Active':'Unavailable';
-  $('security-account-status').textContent=profile?.role==='super_admin'&&profile?.is_active===true?'Active':'Restricted';
- }catch(_){$('security-mfa-status').textContent='Unknown';$('security-session-status').textContent='Unknown';$('security-account-status').textContent='Unknown';note('Security status could not be fully verified.');}
+  if(liveCheck.checks?.session!=='ok')sessionStatus.textContent='Session check failed';
+  else if(sessionResult.status==='fulfilled'&&sessionResult.value.data?.session?.user?.id===user.id)sessionStatus.textContent='Active · live session verified';
+ }catch(_){
+  if(sessionStatus.textContent==='Signed in')sessionStatus.textContent='Signed in · live check unavailable';
+ }
+ const failed=checks.some(x=>x.status==='rejected'||x.value?.error);
+ if(failed)note('Some security signals could not be verified. Review each status above and refresh.',false);
 }
 async function loadCollegeMfaPolicies(){
  const holder=$('college-mfa-policy-list');
@@ -232,11 +258,11 @@ async function loadCollegeMfaPolicies(){
   const rows=Array.isArray(data)?data:[];
   holder.innerHTML=rows.length?table(['COLLEGE','COLLEGE ADMIN MFA','POLICY'],rows.map(row=>[
    esc(row.college_name),
-   '<label class="inline"><input type="checkbox" data-college-mfa="'+esc(row.college_id)+'" '+(row.mfa_required?'checked':'')+'> Require MFA</label>',
-   row.has_override?'College override':'Default: Required'
-  ])):'<div class="empty">No colleges found.</div>';
- }catch(_){
-  holder.innerHTML='<div class="empty">College MFA settings are unavailable. Apply the reviewed MFA policy migration first.</div>';
+   '<label class="inline"><input type="checkbox" data-college-mfa="'+esc(row.college_id)+'" '+(row.mfa_required?'checked':'')+'> '+(row.mfa_required?'Required':'Off')+'</label>',
+   row.has_override?'<span class="pill">Custom policy</span>':'<span class="pill off">Default · Required</span>'
+  ])):'<div class="empty">No colleges found. Add an active college before configuring College Admin MFA.</div>';
+ }catch(error){
+  holder.innerHTML='<div class="empty">'+securityErrorText(error)+'</div>';
  }
 }
 async function saveCollegeMfaPolicy(collegeId,required){
@@ -248,9 +274,9 @@ async function saveCollegeMfaPolicy(collegeId,required){
   if(data!==required)throw new Error('Saved policy could not be confirmed.');
   note('College Admin MFA policy updated and audited.',true);
   await loadCollegeMfaPolicies();
- }catch(_){
+ }catch(error){
   if(input){input.checked=!required;input.disabled=false;}
-  note('MFA policy was not changed. Confirm your Super Admin AAL2 session and migration status.');
+  note(securityErrorText(error),false);
  }
 }
 async function loadSystemHealth(){
