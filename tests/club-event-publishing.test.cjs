@@ -13,6 +13,7 @@ const mfaPolicy = read('supabase/migrations/20261205130000_respect_college_mfa_f
 const activeProfile = read('supabase/migrations/20261205140000_require_active_student_for_club_event_access.sql');
 const membershipStatus = read('supabase/migrations/20261206100000_club_membership_rejection_status.sql');
 const membershipSecurity = read('supabase/migrations/20261206110000_secure_and_audit_club_membership_updates.sql');
+const clubsMfa = read('supabase/migrations/20261206120000_enforce_college_admin_mfa_for_club_management.sql');
 const docs = read('docs/CLUB_EVENT_PUBLISHING.md');
 const auth = read('js/auth.js');
 const mfa = read('js/admin-mfa.js');
@@ -51,5 +52,8 @@ assert.match(membershipStatus, /'pending', 'active', 'rejected', 'left', 'remove
 assert.match(membershipSecurity, /require_live_college_admin_aal2/);
 assert.match(membershipSecurity, /audit_club_membership_update/);
 assert.match(membershipSecurity, /admin_audit_log/);
+assert.match(clubsMfa, /College admins manage their clubs/);
+assert.match(clubsMfa, /USING \(college_id = public\.require_live_college_admin_aal2\(\)\)/);
+assert.match(clubsMfa, /WITH CHECK \(college_id = public\.require_live_college_admin_aal2\(\)\)/);
 assert.match(clubs, /status: 'rejected'/);
 console.log('Club event publishing permissions, membership rejection and ownership smoke checks passed.');
