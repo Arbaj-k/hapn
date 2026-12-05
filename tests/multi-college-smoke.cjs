@@ -91,7 +91,7 @@ assert.ok(campusPosts.includes('create table if not exists public.campus_posts')
 assert.ok(campusPosts.includes('Campus members read own college board'));
 assert.ok(campusPosts.includes('college_id=public.current_campus_college_id()'));
 assert.ok(campusLogin.includes("signInWithOAuth({provider:'google'"), 'Campus login must use Google OAuth');
-assert.ok(campusLogin.includes("redirectTo:location.origin+'/auth/callback/?next='+encodeURIComponent(nextPath)"), 'Campus Google OAuth must use the shared callback and preserve the requested destination');
+assert.ok(campusLogin.includes("const redirectTo=location.origin+'/auth/callback/?next='+encodeURIComponent(nextPath)"), 'Campus Google OAuth must use the shared callback and preserve the requested destination');
 assert.ok(!campusLogin.includes('exchangeCodeForSession(code)'), 'Campus Connect must not duplicate the shared OAuth callback exchange');
 assert.ok(studentAuth.includes('exchangeCodeForSession(code)'), 'Shared OAuth callback must exchange the authorization code');
 assert.ok(studentAuth.includes("from('profiles')"), 'Shared login callback must use the centralized student profile');
