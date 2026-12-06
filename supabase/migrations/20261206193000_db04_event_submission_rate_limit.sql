@@ -14,10 +14,10 @@ as $function$
 declare
   v_email text;
   v_recent_count bigint;
+  v_now timestamptz;
 begin
-  -- Canonicalize the identity and timestamp on the server. This prevents a
-  -- public caller from evading the window by supplying mixed-case email or
-  -- a backdated created_at value.
+  -- Canonicalize the identity. This prevents mixed-case or whitespace
+  -- variants from receiving separate rate-limit buckets.
   v_email := pg_catalog.lower(pg_catalog.btrim(coalesce(new.submitter_email, '')));
 
   if v_email = ''
@@ -29,7 +29,6 @@ begin
   end if;
 
   new.submitter_email := v_email;
-  new.created_at := pg_catalog.statement_timestamp();
 
   -- Serialize inserts for this normalized email so concurrent requests
   -- cannot all pass the count check before any of them commits.
@@ -37,11 +36,16 @@ begin
     pg_catalog.hashtextextended(v_email, 2026120619)
   );
 
+  -- Take the timestamp after acquiring the lock. A request that waited for
+  -- another transaction must not enter the window with a stale timestamp.
+  v_now := pg_catalog.clock_timestamp();
+  new.created_at := v_now;
+
   select pg_catalog.count(*)
     into v_recent_count
   from public.event_submissions s
   where pg_catalog.lower(pg_catalog.btrim(s.submitter_email)) = v_email
-    and s.created_at > pg_catalog.statement_timestamp() - interval '1 hour';
+    and s.created_at > v_now - interval '1 hour';
 
   if v_recent_count >= 3 then
     raise exception using
