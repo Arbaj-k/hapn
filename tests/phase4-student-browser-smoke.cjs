@@ -38,6 +38,7 @@ const mockSupabase = `(() => {
     exchangeCodeForSession: async code => { record(['exchangeCodeForSession',code]); saveSession({user}); return {error:null}; },
     setSession: async tokens => { record(['setSession']); saveSession({user}); return {error:null}; },
     updateUser: async () => ({error:null}),
+    mfa: { getAuthenticatorAssuranceLevel: async () => ok({currentLevel:'aal2',nextLevel:'aal2'}) },
     signOut: async () => { saveSession(null); authStateCallback?.('SIGNED_OUT',null); return {error:null}; }
   };
   const from = table => {
@@ -53,7 +54,7 @@ const mockSupabase = `(() => {
     };
     return q;
   };
-  const rpc = async name => { if(name==='request_manual_college_verification'){manualPending=true;return ok('request-test');} if(name==='get_my_college_verification_request')return ok(manualPending?[{status:'pending',admin_note:null}]:[]); return ok([]); };
+  const rpc = async name => { if(name==='current_college_id')return ok('college-test'); if(name==='request_manual_college_verification'){manualPending=true;return ok('request-test');} if(name==='get_my_college_verification_request')return ok(manualPending?[{status:'pending',admin_note:null}]:[]); return ok([]); };
   const functions = {invoke: async (name,args) => {
     record(['invoke',name,args.body.action,args.body]);
     if(localStorage.getItem('phase4-invoke-mode')==='expired')return {data:null,error:{message:'Edge Function returned a non-2xx status code',context:{json:async()=>({error:'This verification link is invalid, expired, or already used.'})}}};
