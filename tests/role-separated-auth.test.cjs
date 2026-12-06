@@ -9,7 +9,7 @@ const activities=read('js/profile-activities.js');
 const migration=read('supabase/migrations/20261205150000_profile_role_isolation_privilege_hardening.sql');
 assert.ok(studentAuth.includes("if(profile.role==='super_admin'){location.replace('/admin/super-admin-login.html');return;}"));
 assert.ok(studentAuth.includes("if(profile.role==='college_admin'){location.replace('/admin/login.html');return;}"));
-assert.match(studentAuth,/profile\\.role!=='student'/);
+assert.ok(studentAuth.includes("if(profile.role!=='student'){"));
 assert.match(studentAuth,/profileError\\|\\|!profile/);
 assert.match(adminAuth,/profile\\?\\.is_active === true && profile\\.role === 'super_admin'/);
 assert.match(adminAuth,/superAssurance\\.currentLevel !== 'aal2'/);
