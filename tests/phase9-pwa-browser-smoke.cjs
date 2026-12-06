@@ -6,7 +6,7 @@ const path=require('node:path');
 const {chromium}=require('playwright');
 const root=path.join(__dirname,'..');
 const pwaSource=fs.readFileSync(path.join(root,'js/pwa.js'),'utf8');
-assert.match(pwaSource,/waitingWorker\\.addEventListener\\('statechange'/,'update flow must observe worker activation');
+assert.match(pwaSource,/waitingWorker\.addEventListener\('statechange'/,'update flow must observe worker activation');
 assert.match(pwaSource,/state === 'activated'/,'already-activated workers must trigger a reload');
 assert.match(pwaSource,/textContent = 'Retry update'/,'failed updates must restore a usable retry button');
 const server=http.createServer((req,res)=>{
