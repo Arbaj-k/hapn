@@ -21,9 +21,17 @@
     document.getElementById('hapn-update-now').addEventListener('click', function () {
       if (!waitingWorker) return;
       reloadOnControllerChange = true;
-      waitingWorker.postMessage({ type: 'HAPN_SKIP_WAITING' });
       var button = document.getElementById('hapn-update-now');
       if (button) { button.disabled = true; button.textContent = 'Updating…'; }
+      waitingWorker.postMessage({ type: 'HAPN_SKIP_WAITING' });
+      // Never leave the notice stuck on “Updating…” if controllerchange is
+      // delayed or missed by a browser. The normal path reloads immediately;
+      // this is a bounded fallback for unusual PWA lifecycle states.
+      window.setTimeout(function () {
+        if (!reloadOnControllerChange) return;
+        reloadOnControllerChange = false;
+        window.location.reload();
+      }, 8000);
     });
     document.getElementById('hapn-update-later').addEventListener('click', function () {
       try { window.sessionStorage.setItem('hapn-pwa-update-dismissed-v5', '1'); } catch (_) {}
