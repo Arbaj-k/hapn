@@ -1,0 +1,73 @@
+-- DB-04: enforce a server-side event submission limit.
+-- Forward-only replacement for the unrecorded 20261201100000 source migration.
+-- Scope: public INSERT path only; no policy, ACL, row, or migration-ledger edits.
+-- Intended limit: at most 3 submissions per normalized email in a rolling hour.
+
+begin;
+
+create or replace function public.limit_event_submission_rate()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_email text;
+  v_recent_count bigint;
+begin
+  -- Canonicalize the identity and timestamp on the server. This prevents a
+  -- public caller from evading the window by supplying mixed-case email or
+  -- a backdated created_at value.
+  v_email := pg_catalog.lower(pg_catalog.btrim(coalesce(new.submitter_email, '')));
+
+  if v_email = ''
+     or pg_catalog.char_length(v_email) > 254
+     or v_email !~ '^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$' then
+    raise exception using
+      errcode = '22023',
+      message = 'Please enter a valid email address.';
+  end if;
+
+  new.submitter_email := v_email;
+  new.created_at := pg_catalog.statement_timestamp();
+
+  -- Serialize inserts for this normalized email so concurrent requests
+  -- cannot all pass the count check before any of them commits.
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended(v_email, 2026120619)
+  );
+
+  select pg_catalog.count(*)
+    into v_recent_count
+  from public.event_submissions s
+  where pg_catalog.lower(pg_catalog.btrim(s.submitter_email)) = v_email
+    and s.created_at > pg_catalog.statement_timestamp() - interval '1 hour';
+
+  if v_recent_count >= 3 then
+    raise exception using
+      errcode = 'P0001',
+      message = 'Too many submissions from this email. Please try again later.';
+  end if;
+
+  return new;
+end;
+$function$;
+
+revoke all on function public.limit_event_submission_rate()
+  from public, anon, authenticated;
+
+create index if not exists event_submissions_email_created_idx
+  on public.event_submissions (
+    (pg_catalog.lower(pg_catalog.btrim(submitter_email))),
+    created_at desc
+  );
+
+drop trigger if exists event_submission_rate_limit
+  on public.event_submissions;
+
+create trigger event_submission_rate_limit
+before insert on public.event_submissions
+for each row
+execute function public.limit_event_submission_rate();
+
+commit;
