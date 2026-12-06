@@ -7,6 +7,7 @@ const migration = read('supabase/migrations/20261202000100_unify_chat_auth_ident
 const privateRateLimit = read('supabase/migrations/20261203000100_chat_private_message_rate_limit.sql');
 const featureGate = read('supabase/migrations/20261205010000_college_feature_access_enforcement.sql');
 const chat = read('js/anonymous-chat-v3.js');
+const legacy = read('chat.html');
 const home = read('chat/index.html');
 const room = read('chat/room/index.html');
 const board = read('connect/board/index.html');
