@@ -12,7 +12,7 @@ assert.ok(studentAuth.includes("if(profile.role==='college_admin'){location.repl
 assert.ok(studentAuth.includes("if(profile.role!=='student'){"));
 assert.match(studentAuth,/profileError\\|\\|!profile/);
 assert.ok(adminAuth.includes("if (profile?.is_active === true && profile.role === 'super_admin') {"));
-assert.match(adminAuth,/superAssurance\\.currentLevel !== 'aal2'/);
+assert.ok(adminAuth.includes("if (superAssurance.currentLevel !== 'aal2') {"));
 assert.match(profile,/core\\.data\\.role!=='student'\\|\\|!core\\.data\\.is_active/);
 assert.match(profile,/student-profile-access/);
 assert.match(activities,/HapnStudentProfileAuthorized/);
