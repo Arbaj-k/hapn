@@ -11,7 +11,7 @@ assert.ok(studentAuth.includes("if(profile.role==='super_admin'){location.replac
 assert.ok(studentAuth.includes("if(profile.role==='college_admin'){location.replace('/admin/login.html');return;}"));
 assert.ok(studentAuth.includes("if(profile.role!=='student'){"));
 assert.match(studentAuth,/profileError\\|\\|!profile/);
-assert.match(adminAuth,/profile\\?\\.is_active === true && profile\\.role === 'super_admin'/);
+assert.ok(adminAuth.includes("if (profile?.is_active === true && profile.role === 'super_admin') {"));
 assert.match(adminAuth,/superAssurance\\.currentLevel !== 'aal2'/);
 assert.match(profile,/core\\.data\\.role!=='student'\\|\\|!core\\.data\\.is_active/);
 assert.match(profile,/student-profile-access/);
