@@ -108,7 +108,7 @@ async function loadCollegeFeatures(){
  if(!select.value&&colleges.length)select.value=colleges[0].id;
  holder.innerHTML='<div class="empty">Loading feature settings…</div>';
  try{
-  const {data,error}=await sb.from('college_feature_flags').select('feature_key,college_id,enabled,description,updated_at').order('feature_key');
+  const {data,error}=await sb.rpc('list_college_feature_flags');
   if(error)throw error;featureRows=data||[];renderCollegeFeatures();
  }catch(err){holder.innerHTML='<div class="empty">Could not load feature settings: '+esc(err.message||'Unknown error')+'</div>';}
 }
