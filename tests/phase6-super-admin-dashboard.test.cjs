@@ -13,7 +13,7 @@ for (const view of ['audit', 'security', 'system']) {
   assert.match(html, new RegExp('id="view-' + view + '"'));
   assert.match(html, new RegExp('data-view="' + view + '"'));
 }
-assert.match(html, /Failed-login and suspicious-login metrics are not shown until a verified Auth log source is connected/);
+assert.ok(html.includes('Failed-login and suspicious-login metrics will appear only after a verified Supabase Auth log source is connected.'));
 assert.match(html, /id="reassign-dialog"/);
 assert.match(html, /id="delete-admin-dialog"/);
 assert.match(js, /delete-admin-confirm/);
