@@ -212,7 +212,12 @@ async function run() {
     ]) {
       const rolePage=await browser.newPage();
       await rolePage.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0',route=>route.fulfill({status:200,contentType:'application/javascript',body:mockSupabase}));
-      await rolePage.addInitScript(role=>localStorage.setItem('phase4-browser-role',role),scenario.role);
+      await rolePage.addInitScript(role=>{
+        localStorage.setItem('phase4-browser-role',role);
+        localStorage.setItem('phase4-browser-session',JSON.stringify({
+          user:{id:'phase4-browser-'+role,email:role+'@example.test',user_metadata:{full_name:'Browser Admin'}}
+        }));
+      },scenario.role);
       await rolePage.goto(base+'/profile/');
       await rolePage.waitForURL('**'+scenario.expected);
       assert.equal(new URL(rolePage.url()).pathname,scenario.expected);
