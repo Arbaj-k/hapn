@@ -60,7 +60,7 @@ $function$;
 revoke all on function public.limit_event_submission_rate()
   from public, anon, authenticated;
 
-create index if not exists event_submissions_email_created_idx
+create index if not exists event_submissions_email_trimmed_created_idx
   on public.event_submissions (
     (pg_catalog.lower(pg_catalog.btrim(submitter_email))),
     created_at desc
