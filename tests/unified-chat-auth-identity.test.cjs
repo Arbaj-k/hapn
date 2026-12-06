@@ -68,7 +68,7 @@ assert.match(superAdmin, /global\?global\.enabled:true/);
 assert.doesNotMatch(chat, /signInAnonymously\(\)/);
 assert.match(chat, /location\.replace\('\/login\//);
 assert.match(legacy, /location\.replace\('\/chat\//, 'legacy chat URL must redirect to the canonical authenticated route');
-assert.doesNotMatch(legacy, /anonymous-chat-v3\\.js/, 'legacy page must not load a separate chat runtime');
+assert.doesNotMatch(legacy, /anonymous-chat-v3\.js/, 'legacy page must not load a separate chat runtime');
 assert.match(chat, /drawMessage\(\{id:'echo-'/, 'AI Echo responses must not be inserted as a user-authored message');
 assert.match(chat, /Your chat nickname is assigned by Hapn/);
 
