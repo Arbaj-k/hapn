@@ -16,5 +16,5 @@ assert.ok(adminAuth.includes("if (superAssurance.currentLevel !== 'aal2') {"));
 assert.ok(profile.includes("if(core.data.role!=='student'||!core.data.is_active){"));
 assert.match(profile,/student-profile-access/);
 assert.match(activities,/HapnStudentProfileAuthorized/);
-assert.match(migration,/revoke\\s+truncate,\\s*trigger,\\s*references\\s+on\\s+table\\s+public\\.profiles\\s+from\\s+anon,\\s*authenticated/i);
+assert.ok(migration.toLowerCase().includes("revoke truncate, trigger, references on table public.profiles from anon, authenticated"));
 console.log('Role-separated login, student profile access, and profile privilege checks passed.');
