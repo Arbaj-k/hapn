@@ -8,7 +8,7 @@
 The connected production catalog was inspected read-only on 2026-12-06:
 
 - `public.event_submissions` exists with 20 columns, including non-null `submitter_email` and `created_at`.
-- The table currently has only its primary-key index and `event_submissions_college_status_created_idx`; the email/time expression index is absent.
+- The table currently has only its primary-key index and `event_submissions_college_status_created_idx`; the normalized-email/time expression index is absent.
 - There are no user-defined triggers on `public.event_submissions`.
 - `public.limit_event_submission_rate()` is absent.
 - The hosted migration ledger does **not** contain version `20261201100000`, although the repository has `20261201100000_phase_event_submission_rate_limit.sql`. Do not repair or insert that historical version into the hosted ledger.
@@ -74,7 +74,7 @@ Run four separate sessions using the same synthetic email and valid, distinct su
 
 ## Rollback plan (staging only)
 
-If acceptance fails, stop public staging submissions. In a reviewed staging-only rollback transaction, drop trigger `event_submission_rate_limit`, drop function `public.limit_event_submission_rate()`, and drop index `event_submissions_email_created_idx`. Preserve the migration ledger history; do not delete or rewrite migration records. Restore the staging snapshot if any unexpected data/schema changes occurred. Re-run the preflight before another attempt.
+If acceptance fails, stop public staging submissions. In a reviewed staging-only rollback transaction, drop trigger `event_submission_rate_limit`, drop function `public.limit_event_submission_rate()`, and drop index `event_submissions_email_trimmed_created_idx`. Preserve the migration ledger history; do not delete or rewrite migration records. Restore the staging snapshot if any unexpected data/schema changes occurred. Re-run the preflight before another attempt.
 
 ## Risks and explicit boundaries
 
