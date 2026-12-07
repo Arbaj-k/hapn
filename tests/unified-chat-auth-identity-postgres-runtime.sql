@@ -351,4 +351,63 @@ end
 $closed_report$;
 reset role;
 
+-- Isolated simulation of the college anonchat restrictive feature gate.
+-- This deliberately uses a test-only lookup function, not production college tables.
+create table public.test_chat_feature_access (
+ user_id uuid primary key references auth.users(id),
+ anonchat_enabled boolean not null
+);
+insert into public.test_chat_feature_access(user_id,anonchat_enabled) values
+ ('10000000-0000-4000-8000-000000000001',true),
+ ('10000000-0000-4000-8000-000000000002',true),
+ ('10000000-0000-4000-8000-000000000003',false);
+create or replace function public.test_is_my_anonchat_enabled()
+returns boolean language sql stable security definer set search_path=''
+as $function$
+ select coalesce((
+   select f.anonchat_enabled from public.test_chat_feature_access f
+   where f.user_id=(select auth.uid())
+ ),false)
+$function$;
+revoke all on function public.test_is_my_anonchat_enabled() from public,anon;
+grant execute on function public.test_is_my_anonchat_enabled() to authenticated;
+create policy test_feature_gate_private_conversations
+on public.chat_private_conversations as restrictive for all to authenticated
+using (public.test_is_my_anonchat_enabled())
+with check (public.test_is_my_anonchat_enabled());
+create policy test_feature_gate_private_messages
+on public.chat_private_messages as restrictive for all to authenticated
+using (public.test_is_my_anonchat_enabled())
+with check (public.test_is_my_anonchat_enabled());
+create policy test_feature_gate_private_reports
+on public.chat_private_reports as restrictive for all to authenticated
+using (public.test_is_my_anonchat_enabled())
+with check (public.test_is_my_anonchat_enabled());
+
+set role authenticated;
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","is_anonymous":false}',false);
+do $feature_enabled$
+begin
+ if not exists(select 1 from public.chat_private_conversations
+   where id='20000000-0000-4000-8000-000000000001') then
+   raise exception 'Enabled college feature gate blocked Account A';
+ end if;
+end
+$feature_enabled$;
+
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000003","is_anonymous":false}',false);
+do $feature_disabled$
+begin
+ if exists(select 1 from public.chat_private_conversations
+   where id='20000000-0000-4000-8000-000000000001') then
+   raise exception 'Disabled college feature gate exposed a private conversation';
+ end if;
+ if exists(select 1 from public.chat_private_messages
+   where id='30000000-0000-4000-8000-000000000001') then
+   raise exception 'Disabled college feature gate exposed a private message';
+ end if;
+end
+$feature_disabled$;
+reset role;
+
 select 'Unified chat Auth identity PostgreSQL runtime passed.' as result;
