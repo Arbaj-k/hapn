@@ -159,6 +159,14 @@ export default {
     if (eventPreview) return eventPreview;
 
     const headers = new Headers(upstream.headers);
+    // Hapn's browser app is same-origin and its APIs are hosted on Supabase.
+    // Do not publish wildcard CORS on HTML or other origin responses; the
+    // site has no cross-origin public API that needs this permission.
+    headers.delete("Access-Control-Allow-Origin");
+    headers.delete("Access-Control-Allow-Credentials");
+    headers.delete("Access-Control-Allow-Methods");
+    headers.delete("Access-Control-Allow-Headers");
+    headers.delete("Access-Control-Expose-Headers");
     headers.set("X-Content-Type-Options", "nosniff");
     headers.set("X-Frame-Options", "DENY");
     headers.set("Strict-Transport-Security", "max-age=31536000");
