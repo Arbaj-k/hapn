@@ -7,6 +7,7 @@ const worker = fs.readFileSync('sw.js', 'utf8');
 const legacyChat = fs.readFileSync('chat.html', 'utf8');
 const canonicalChat = fs.readFileSync('chat/index.html', 'utf8');
 const roomChat = fs.readFileSync('chat/room/index.html', 'utf8');
+const chatClient = fs.readFileSync('js/anonymous-chat-v3.js', 'utf8');
 
 assert.match(pwa, /waitingWorker\.addEventListener\('statechange'/);
 assert.match(pwa, /waitingWorker\.state === 'activated'/);
@@ -22,4 +23,8 @@ for (const page of [canonicalChat, roomChat]) {
   assert.match(page, /anonymous-chat-v3\.js\?v=29-college-feature-gate/);
   assert.ok(page.indexOf('/js/supabase.js') < page.indexOf('anonymous-chat-v3.js'));
 }
-console.log('Chat route and PWA update lifecycle checks passed.');
+assert.doesNotMatch(chatClient, /legacyChatClient|is_anonymous/);
+assert.match(chatClient, /Anonymous Auth sessions have no trusted college membership mapping/);
+assert.match(chatClient, /location\.replace\('\/login\/\?next='/);
+
+console.log('Chat route, college-linked auth and PWA update lifecycle checks passed.');
