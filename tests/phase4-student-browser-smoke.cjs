@@ -32,7 +32,7 @@ const mockSupabase = `(() => {
     getSession: async () => ok({session}),
     getUser: async () => ok({user:session?.user || null}),
     signUp: async args => { record(['signUp',args.email]); saveSession({user}); return ok({user,session}); },
-    signInWithPassword: async args => { record(['signInWithPassword',args.email]); saveSession({user}); return ok({user,session}); },
+    signInWithPassword: async args => { const signedInUser={...user,id:'phase4-browser-'+String(args.email||'student').split('@')[0],email:args.email}; record(['signInWithPassword',args.email]); saveSession({user:signedInUser}); return ok({user:signedInUser,session}); },
     signInWithOAuth: async args => { record(['signInWithOAuth',args.provider]); return ok({url:'https://accounts.google.test'}); },
     resetPasswordForEmail: async email => { record(['resetPasswordForEmail',email]); return {error:null}; },
     exchangeCodeForSession: async code => { record(['exchangeCodeForSession',code]); saveSession({user}); return {error:null}; },
@@ -46,7 +46,7 @@ const mockSupabase = `(() => {
       select(){return q;},
       eq(){return q;},
       maybeSingle: async () => ok(table==='profiles' ? {
-        user_id:user.id,email:user.email,full_name:'Browser Student',role:(localStorage.getItem('phase4-browser-role')||'student'),is_active:true,
+        user_id:user.id,email:user.email,full_name:'Browser Student',role:(session?.user?.email?.startsWith('college_admin@')?'college_admin':session?.user?.email?.startsWith('super_admin@')?'super_admin':(localStorage.getItem('phase4-browser-role')||'student')),is_active:true,
         college_id:'college-test',phone:null,department:null,graduation_year:null,bio:null,avatar_path:null,
         college_email:null,college_email_verified:false,verified_campus_badge:false
       } : null),
