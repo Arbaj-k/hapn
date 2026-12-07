@@ -1,0 +1,42 @@
+name: DB-02 Forward Inbox Moderation PostgreSQL Runtime
+
+on:
+  push:
+    branches:
+      - security/db02-forward-moderation-inbox-actions
+    paths:
+      - "tests/db02-forward-moderation-inbox-actions-postgres-runtime.sql"
+      - "supabase/migrations/20261207120000_secure_chat_moderation_inbox_actions.sql"
+      - ".github/workflows/db02-forward-moderation-inbox-actions.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inbox-moderation-runtime:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: hapn_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d hapn_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Run isolated forward-migration regression tests
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d hapn_test -v ON_ERROR_STOP=1 -f tests/db02-forward-moderation-inbox-actions-postgres-runtime.sql
