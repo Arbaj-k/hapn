@@ -117,6 +117,7 @@ set search_path = ''
 as $function$
 declare
   v_actor_role text;
+  v_conversation_id uuid;
 begin
   if old.deleted_at is distinct from new.deleted_at and new.deleted_at is not null then
     v_actor_role := case
@@ -127,6 +128,9 @@ begin
       ) then 'super_admin'
       else 'authenticated_user'
     end;
+    if tg_table_name = 'chat_private_messages' then
+      v_conversation_id := new.conversation_id;
+    end if;
     insert into public.chat_moderation_audit
       (actor_id,actor_role,event_type,message_id,conversation_id,old_deleted_at,new_deleted_at)
     values
@@ -134,9 +138,7 @@ begin
        case when tg_table_name = 'chat_messages'
          then 'public_message_hidden'
          else 'private_message_hidden' end,
-       new.id,
-       case when tg_table_name = 'chat_private_messages' then new.conversation_id else null end,
-       old.deleted_at,new.deleted_at);
+       new.id,v_conversation_id,old.deleted_at,new.deleted_at);
   end if;
   return new;
 end
