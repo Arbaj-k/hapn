@@ -30,6 +30,15 @@ create table public.chat_private_messages(id uuid primary key, conversation_id u
 create table public.chat_reports(id uuid primary key, reporter_id uuid not null, message_id uuid not null, status text not null default 'open');
 create table public.chat_private_reports(id uuid primary key, reporter_id uuid not null, message_id uuid not null, status text not null default 'open');
 create table public.hapn_inbox(id uuid primary key, source_type text not null, source_id uuid not null);
+create or replace function public.is_super_admin()
+returns boolean language sql stable set search_path=''
+as $ select exists(select 1 from public.profiles p where p.user_id=(select auth.uid()) and p.role='super_admin' and p.is_active) $;
+create or replace function public.is_college_admin()
+returns boolean language sql stable set search_path=''
+as $ select false $;
+create or replace function public.current_college_id()
+returns uuid language sql stable set search_path=''
+as $ select null::uuid $;
 alter table public.chat_messages enable row level security;
 alter table public.chat_private_messages enable row level security;
 alter table public.chat_reports enable row level security;
@@ -39,6 +48,10 @@ alter table public.hapn_inbox enable row level security;
 -- Browser role gets read-only access to evidence tables; no direct mutation grants.
 grant select on public.chat_messages,public.chat_private_messages,public.chat_reports,public.chat_private_reports to authenticated;
 grant select,update on public.hapn_inbox to authenticated;
+create policy "Hapn admins read routed inbox" on public.hapn_inbox
+ for select to authenticated using (public.is_super_admin());
+create policy "Hapn admins update routed inbox" on public.hapn_inbox
+ for update to authenticated using (public.is_super_admin()) with check (public.is_super_admin());
 
 insert into auth.users values
  ('10000000-0000-4000-8000-000000000001'),
@@ -109,6 +122,7 @@ select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-00000000
 do $aal_denied$
 begin
  if public.is_chat_moderator() then raise exception 'AAL1 Super Admin incorrectly authorized'; end if;
+ if exists(select 1 from public.hapn_inbox) then raise exception 'AAL1 Super Admin read moderation Inbox'; end if;
  begin
    perform public.hide_reported_chat_message('70000000-0000-4000-8000-000000000001');
    raise exception 'AAL1 Super Admin hid a message';
@@ -117,6 +131,17 @@ begin
  end;
 end
 $aal_denied$;
+reset role;
+
+-- Inactive Super Admin must not see the moderation Inbox.
+set role authenticated;
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000003","is_anonymous":false,"aal":"aal2","session_id":"11000000-0000-4000-8000-000000000003"}',false);
+do $inactive_admin_denied$
+begin
+ if public.is_chat_moderator() then raise exception 'Inactive Super Admin incorrectly authorized'; end if;
+ if exists(select 1 from public.hapn_inbox) then raise exception 'Inactive Super Admin read moderation Inbox'; end if;
+end
+$inactive_admin_denied$;
 reset role;
 
 -- Active Super Admin with AAL2 and matching live session can review inbox and
