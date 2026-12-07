@@ -114,8 +114,9 @@ grant select,insert,update,delete on public.chat_match_rate_limits to authentica
 do $college_list$
 declare n integer; first_name text;
 begin
- select count(*),min(college_name) into n,first_name from public.get_active_anon_chat_colleges();
- if n<>2 or first_name<>'Other College' then
+ select count(*) into n from public.get_active_anon_chat_colleges();
+ select college_name into first_name from public.get_active_anon_chat_colleges() limit 1;
+ if n<>2 or first_name<>'VGU College' then
    raise exception 'Active college list or disabled feature filtering failed: %, %',n,first_name;
  end if;
 end
