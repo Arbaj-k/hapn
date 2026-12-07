@@ -65,6 +65,7 @@ async function main() {
   ]) assert.equal(response.headers.get(name), null, "Worker must strip unnecessary cross-origin header " + name);
   assert.equal(response.headers.get("x-content-type-options"), "nosniff");
   assert.equal(response.headers.get("x-frame-options"), "DENY");
+  assert.equal(response.headers.get("x-permitted-cross-domain-policies"), "none");
   assert.equal(response.headers.get("strict-transport-security"), "max-age=31536000");
   assert.equal(response.headers.get("referrer-policy"), "strict-origin-when-cross-origin");
   assert.equal(response.headers.get("permissions-policy"), "camera=(self), microphone=(), geolocation=()", "same-origin QR scanner camera must remain available");
