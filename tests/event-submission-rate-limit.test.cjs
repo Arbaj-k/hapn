@@ -5,7 +5,7 @@ const migrationPath = 'supabase/migrations/20261206193000_db04_event_submission_
 const migration = fs.readFileSync(migrationPath, 'utf8');
 const runtime = fs.readFileSync('tests/event-submission-rate-limit-postgres-runtime.sql', 'utf8');
 
-assert.match(migration, /create or replace function public\.limit_event_submission_rate_limit\(\)/i);
+assert.match(migration, /create or replace function public\.limit_event_submission_rate\(\)/i);
 assert.match(migration, /security definer[\s\S]*set search_path = ''/i);
 assert.match(migration, /pg_advisory_xact_lock[\s\S]*hashtextextended/i,
   'Concurrent inserts for the same normalized email must serialize');
