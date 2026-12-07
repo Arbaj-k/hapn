@@ -1,0 +1,26 @@
+name: WEB-01 security headers
+on:
+  push:
+    branches: [security/web01-csp-headers-hardening]
+    paths:
+      - 'netlify.toml'
+      - 'tests/web01-security-headers.test.cjs'
+      - '.github/workflows/web01-security-headers.yml'
+  pull_request:
+    paths:
+      - 'netlify.toml'
+      - 'tests/web01-security-headers.test.cjs'
+      - '.github/workflows/web01-security-headers.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  security-headers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate CSP and response-header configuration
+        run: node --test tests/web01-security-headers.test.cjs
