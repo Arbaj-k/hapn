@@ -24,6 +24,10 @@ create function public.is_college_feature_enabled(p_feature_key text,p_college_i
 returns boolean language sql stable security definer set search_path=''
 as $$ select coalesce((select f.enabled from public.college_feature_flags f where f.feature_key=p_feature_key and f.college_id=p_college_id),true) $$;
 grant execute on function public.is_college_feature_enabled(text,uuid) to anon,authenticated;
+create function public.is_my_college_feature_enabled(p_feature_key text)
+returns boolean language plpgsql stable security definer set search_path=''
+as $ begin return public.is_college_feature_enabled(p_feature_key,public.current_feature_college_id()); end $;
+grant execute on function public.is_my_college_feature_enabled(text) to authenticated;
 create function public.get_or_create_chat_nickname() returns text
 language sql stable security definer set search_path='' as $$ select 'BrightFox21'::text $$;
 grant execute on function public.get_or_create_chat_nickname() to authenticated;
