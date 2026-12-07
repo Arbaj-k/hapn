@@ -1,4 +1,4 @@
-\\set ON_ERROR_STOP on
+\set ON_ERROR_STOP on
 
 -- Isolated PostgreSQL fixture for the DB-04 forward migration.
 do $roles$ begin
@@ -12,7 +12,7 @@ create table public.event_submissions (
   created_at timestamptz not null default now()
 );
 
-\\i supabase/migrations/20261206193000_db04_event_submission_rate_limit.sql
+\i supabase/migrations/20261206193000_db04_event_submission_rate_limit.sql
 
 -- Three normalized variants share one quota bucket.
 insert into public.event_submissions(submitter_email) values ('Student@example.edu');
@@ -117,4 +117,4 @@ begin
 end
 $privileges$;
 
-\\echo 'DB-04 event submission rate-limit PostgreSQL runtime checks passed.'
+\echo 'DB-04 event submission rate-limit PostgreSQL runtime checks passed.'
