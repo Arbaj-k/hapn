@@ -30,3 +30,5 @@ jobs:
         run: node scripts/vendor-browser-dependencies.js
       - name: Validate CSP, CORS and SRI configuration
         run: node --test tests/web01-security-headers.test.cjs
+      - name: Run Cloudflare Worker regression smoke tests
+        run: node tests/cloudflare-worker-smoke.cjs
