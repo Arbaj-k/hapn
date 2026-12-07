@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-host="\${PGHOST:-127.0.0.1}"
-port="\${PGPORT:-5432}"
-user="\${PGUSER:-postgres}"
-database="\${PGDATABASE:-hapn_event_submission_runtime}"
-password="\${PGPASSWORD:-postgres}"
-email="db04-concurrency-\${GITHUB_RUN_ID:-local}-\${GITHUB_RUN_ATTEMPT:-1}@example.edu"
+host="${PGHOST:-127.0.0.1}"
+port="${PGPORT:-5432}"
+user="${PGUSER:-postgres}"
+database="${PGDATABASE:-hapn_event_submission_runtime}"
+password="${PGPASSWORD:-postgres}"
+email="db04-concurrency-${GITHUB_RUN_ID:-local}-${GITHUB_RUN_ATTEMPT:-1}@example.edu"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
