@@ -28,6 +28,8 @@ jobs:
 
       - name: Run production hardening regression tests
         run: node tests/production-hardening-smoke.cjs
+      - name: Verify Anonymous Chat routing and PWA update lifecycle
+        run: node tests/chat-pwa-lifecycle.test.cjs && node tests/unified-chat-auth-identity.test.cjs
 
       - name: Verify account-free guest push notifications
         run: node tests/guest-push-notifications.test.cjs

@@ -7,6 +7,7 @@ const migration = read('supabase/migrations/20261202000100_unify_chat_auth_ident
 const privateRateLimit = read('supabase/migrations/20261203000100_chat_private_message_rate_limit.sql');
 const featureGate = read('supabase/migrations/20261205010000_college_feature_access_enforcement.sql');
 const chat = read('js/anonymous-chat-v3.js');
+const legacy = read('chat.html');
 const home = read('chat/index.html');
 const room = read('chat/room/index.html');
 const board = read('connect/board/index.html');
@@ -45,10 +46,8 @@ assert.match(privateRateLimit, /revoke all on function public\.enforce_private_c
 assert.doesNotMatch(migration, /auth\.jwt\(\)[\s\S]{0,100}is_anonymous/);
 assert.doesNotMatch(migration, /delete from auth\.users|^\s*truncate\s+|^\s*drop table\s+/im);
 
-assert.match(chat, /const legacyChatClient=/);
 assert.match(chat, /let supabase=window\.sb\|\|null/);
 assert.match(chat, /const primary=await window\.sb\.auth\.getSession\(\)/);
-assert.match(chat, /legacyChatClient\.auth\.getSession\(\)/);
 assert.match(chat, /supabase\.rpc\('is_my_college_feature_enabled',\{p_feature_key:'anonchat'\}\)/);
 assert.match(chat, /Anonymous Chat is currently disabled for your college/);
 assert.match(chat, /supabase\.rpc\('get_or_create_chat_nickname'\)/);
@@ -65,7 +64,10 @@ assert.match(superAdmin, /\['hapnx','HapnX Marketplace'\]/);
 assert.match(superAdmin, /\['explore','Hapn Connect \/ Share N Care'\]/);
 assert.match(superAdmin, /global\?global\.enabled:true/);
 assert.doesNotMatch(chat, /signInAnonymously\(\)/);
-assert.match(chat, /location\.replace\('\/login\//);
+assert.match(chat, /Anonymous Auth sessions have no trusted college membership mapping/);
+assert.ok(chat.includes("location.replace('/login/?next='"), 'guests must be redirected to the shared Hapn login');
+assert.match(legacy, /location\.replace\('\/chat\//, 'legacy chat URL must redirect to the canonical authenticated route');
+assert.doesNotMatch(legacy, /anonymous-chat-v3\.js/, 'legacy page must not load a separate chat runtime');
 assert.match(chat, /drawMessage\(\{id:'echo-'/, 'AI Echo responses must not be inserted as a user-authored message');
 assert.match(chat, /Your chat nickname is assigned by Hapn/);
 

@@ -32,12 +32,13 @@ const mockSupabase = `(() => {
     getSession: async () => ok({session}),
     getUser: async () => ok({user:session?.user || null}),
     signUp: async args => { record(['signUp',args.email]); saveSession({user}); return ok({user,session}); },
-    signInWithPassword: async args => { record(['signInWithPassword',args.email]); saveSession({user}); return ok({user,session}); },
+    signInWithPassword: async args => { const signedInUser={...user,id:'phase4-browser-'+String(args.email||'student').split('@')[0],email:args.email}; record(['signInWithPassword',args.email]); saveSession({user:signedInUser}); return ok({user:signedInUser,session}); },
     signInWithOAuth: async args => { record(['signInWithOAuth',args.provider]); return ok({url:'https://accounts.google.test'}); },
     resetPasswordForEmail: async email => { record(['resetPasswordForEmail',email]); return {error:null}; },
     exchangeCodeForSession: async code => { record(['exchangeCodeForSession',code]); saveSession({user}); return {error:null}; },
     setSession: async tokens => { record(['setSession']); saveSession({user}); return {error:null}; },
     updateUser: async () => ({error:null}),
+    mfa: { getAuthenticatorAssuranceLevel: async () => ok({currentLevel:'aal2',nextLevel:'aal2'}) },
     signOut: async () => { saveSession(null); authStateCallback?.('SIGNED_OUT',null); return {error:null}; }
   };
   const from = table => {
@@ -45,7 +46,7 @@ const mockSupabase = `(() => {
       select(){return q;},
       eq(){return q;},
       maybeSingle: async () => ok(table==='profiles' ? {
-        user_id:user.id,email:user.email,full_name:'Browser Student',role:(localStorage.getItem('phase4-browser-role')||'student'),is_active:true,
+        user_id:user.id,email:user.email,full_name:'Browser Student',role:(session?.user?.email?.startsWith('college_admin@')?'college_admin':session?.user?.email?.startsWith('super_admin@')?'super_admin':(localStorage.getItem('phase4-browser-role')||'student')),is_active:true,
         college_id:'college-test',phone:null,department:null,graduation_year:null,bio:null,avatar_path:null,
         college_email:null,college_email_verified:false,verified_campus_badge:false
       } : null),
@@ -53,7 +54,7 @@ const mockSupabase = `(() => {
     };
     return q;
   };
-  const rpc = async name => { if(name==='request_manual_college_verification'){manualPending=true;return ok('request-test');} if(name==='get_my_college_verification_request')return ok(manualPending?[{status:'pending',admin_note:null}]:[]); return ok([]); };
+  const rpc = async name => { if(name==='current_college_id')return ok('college-test'); if(name==='request_manual_college_verification'){manualPending=true;return ok('request-test');} if(name==='get_my_college_verification_request')return ok(manualPending?[{status:'pending',admin_note:null}]:[]); return ok([]); };
   const functions = {invoke: async (name,args) => {
     record(['invoke',name,args.body.action,args.body]);
     if(localStorage.getItem('phase4-invoke-mode')==='expired')return {data:null,error:{message:'Edge Function returned a non-2xx status code',context:{json:async()=>({error:'This verification link is invalid, expired, or already used.'})}}};
@@ -198,6 +199,8 @@ async function run() {
       await rolePage.locator('#email').fill(scenario.role+'@example.test');
       await rolePage.locator('#password').fill('test-password-123');
       await rolePage.locator('#login-submit').click();
+      await rolePage.waitForTimeout(1500);
+      console.log('ROLE ROUTE DIAGNOSTIC',scenario.role,rolePage.url(),await rolePage.locator('#account-notice').textContent().catch(()=>''),await rolePage.evaluate(()=>({role:localStorage.getItem('phase4-browser-role'),session:localStorage.getItem('phase4-browser-session'),calls:window.__phase4Calls})));
       await rolePage.waitForURL('**'+scenario.expected);
       assert.equal(new URL(rolePage.url()).pathname,scenario.expected,
         scenario.role+' must not enter the Student Profile');

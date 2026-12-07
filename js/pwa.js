@@ -23,14 +23,40 @@
       reloadOnControllerChange = true;
       var button = document.getElementById('hapn-update-now');
       if (button) { button.disabled = true; button.textContent = 'Updating…'; }
-      waitingWorker.postMessage({ type: 'HAPN_SKIP_WAITING' });
-      // Never leave the notice stuck on “Updating…” if controllerchange is
-      // delayed or missed by a browser. The normal path reloads immediately;
-      // this is a bounded fallback for unusual PWA lifecycle states.
-      window.setTimeout(function () {
+      function reloadAfterActivation() {
         if (!reloadOnControllerChange) return;
         reloadOnControllerChange = false;
         window.location.reload();
+      }
+      // A worker can finish activating between the notice appearing and the
+      // user pressing Update. In that case controllerchange has already fired,
+      // so listen to the worker state as well as the page-level event.
+      function onWorkerStateChange() {
+        if (waitingWorker && waitingWorker.state === 'activated') reloadAfterActivation();
+        if (waitingWorker && waitingWorker.state === 'redundant' && reloadOnControllerChange) {
+          reloadOnControllerChange = false;
+          if (button) { button.disabled = false; button.textContent = 'Retry update'; }
+          var label = notice.querySelector('span');
+          if (label) label.textContent = 'Update could not start. Please retry.';
+        }
+      }
+      if (waitingWorker && typeof waitingWorker.addEventListener === 'function') {
+        waitingWorker.addEventListener('statechange', onWorkerStateChange);
+      }
+      waitingWorker.postMessage({ type: 'HAPN_SKIP_WAITING' });
+      onWorkerStateChange();
+      // Bounded fallback for browsers that miss both worker statechange and
+      // controllerchange. If reload is blocked, restore a usable retry button.
+      window.setTimeout(function () {
+        if (!reloadOnControllerChange) return;
+        window.location.reload();
+        window.setTimeout(function () {
+          if (!reloadOnControllerChange) return;
+          reloadOnControllerChange = false;
+          if (button) { button.disabled = false; button.textContent = 'Retry update'; }
+          var label = notice.querySelector('span');
+          if (label) label.textContent = 'Update is taking longer than expected. Reload the page to finish.';
+        }, 1500);
       }, 8000);
     });
     document.getElementById('hapn-update-later').addEventListener('click', function () {
