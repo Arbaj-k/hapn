@@ -111,6 +111,30 @@ $function$;
 revoke all on function public.current_feature_college_id() from public, anon;
 grant execute on function public.current_feature_college_id() to authenticated;
 
+-- Keep the AAL2, active-Super-Admin moderation path usable across colleges.
+-- The existing feature-gate policies are restrictive, so the moderator bypass
+-- must be present there as well as in the row-scope policies below.
+drop policy if exists feature_gate_chat_messages on public.chat_messages;
+create policy feature_gate_chat_messages on public.chat_messages as restrictive for all to authenticated
+using (public.is_my_college_feature_enabled('anonchat') or public.is_chat_moderator())
+with check (public.is_my_college_feature_enabled('anonchat') or public.is_chat_moderator());
+drop policy if exists feature_gate_chat_private_conversations on public.chat_private_conversations;
+create policy feature_gate_chat_private_conversations on public.chat_private_conversations as restrictive for all to authenticated
+using (public.is_my_college_feature_enabled('anonchat') or public.is_chat_moderator())
+with check (public.is_my_college_feature_enabled('anonchat') or public.is_chat_moderator());
+drop policy if exists feature_gate_chat_private_messages on public.chat_private_messages;
+create policy feature_gate_chat_private_messages on public.chat_private_messages as restrictive for all to authenticated
+using (public.is_my_college_feature_enabled('anonchat') or public.is_chat_moderator())
+with check (public.is_my_college_feature_enabled('anonchat') or public.is_chat_moderator());
+drop policy if exists feature_gate_chat_reports on public.chat_reports;
+create policy feature_gate_chat_reports on public.chat_reports as restrictive for all to authenticated
+using (public.is_my_college_feature_enabled('anonchat') or public.is_chat_moderator())
+with check (public.is_my_college_feature_enabled('anonchat') or public.is_chat_moderator());
+drop policy if exists feature_gate_chat_private_reports on public.chat_private_reports;
+create policy feature_gate_chat_private_reports on public.chat_private_reports as restrictive for all to authenticated
+using (public.is_my_college_feature_enabled('anonchat') or public.is_chat_moderator())
+with check (public.is_my_college_feature_enabled('anonchat') or public.is_chat_moderator());
+
 create or replace function public.chat_identity_college_id(p_user_id uuid)
 returns uuid language sql stable security definer set search_path = ''
 as $function$
