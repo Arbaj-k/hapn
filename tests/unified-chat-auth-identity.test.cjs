@@ -74,7 +74,7 @@ assert.match(chat, /Your chat nickname is assigned by Hapn/);
 
 for (const page of [home, room]) {
   assert.match(page, /\/js\/supabase\.js/);
-  assert.match(page, /anonymous-chat-v3\.js\?v=29-college-feature-gate/);
+  assert.match(page, /anonymous-chat-v3\.js\?v=30-guest-college-isolation/);
   assert.ok(page.indexOf('/js/supabase.js') < page.indexOf('anonymous-chat-v3.js'),
     'shared Supabase Auth client must load before chat code');
 }
