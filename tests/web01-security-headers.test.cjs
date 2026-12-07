@@ -21,6 +21,7 @@ assert.match(worker, /"base-uri 'self'"/);
 assert.match(worker, /"frame-ancestors 'none'"/);
 assert.match(worker, /"strict-transport-security": "max-age=31536000"/);
 assert.match(worker, /"x-content-type-options": "nosniff"/);
+assert.match(worker, /"x-permitted-cross-domain-policies": "none"/);
 
 const htmlFiles = listHtml(root);
 let sdkTags = 0;
