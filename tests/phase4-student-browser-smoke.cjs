@@ -199,6 +199,8 @@ async function run() {
       await rolePage.locator('#email').fill(scenario.role+'@example.test');
       await rolePage.locator('#password').fill('test-password-123');
       await rolePage.locator('#login-submit').click();
+      await rolePage.waitForTimeout(1500);
+      console.log('ROLE ROUTE DIAGNOSTIC',scenario.role,rolePage.url(),await rolePage.locator('#account-notice').textContent().catch(()=>''),await rolePage.evaluate(()=>({role:localStorage.getItem('phase4-browser-role'),session:localStorage.getItem('phase4-browser-session'),calls:window.__phase4Calls})));
       await rolePage.waitForURL('**'+scenario.expected);
       assert.equal(new URL(rolePage.url()).pathname,scenario.expected,
         scenario.role+' must not enter the Student Profile');
