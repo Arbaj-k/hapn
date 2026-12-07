@@ -116,6 +116,7 @@ async function createEventPreview(request) {
       "vary": "User-Agent",
       "x-content-type-options": "nosniff",
       "x-frame-options": "DENY",
+      "x-permitted-cross-domain-policies": "none",
       "strict-transport-security": "max-age=31536000",
       "referrer-policy": "strict-origin-when-cross-origin",
       "permissions-policy": "camera=(self), microphone=(), geolocation=()",
@@ -169,6 +170,7 @@ export default {
     headers.delete("Access-Control-Expose-Headers");
     headers.set("X-Content-Type-Options", "nosniff");
     headers.set("X-Frame-Options", "DENY");
+    headers.set("X-Permitted-Cross-Domain-Policies", "none");
     headers.set("Strict-Transport-Security", "max-age=31536000");
     headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
     headers.set("Permissions-Policy", "camera=(self), microphone=(), geolocation=()");
