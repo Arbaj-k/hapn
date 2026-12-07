@@ -7,6 +7,7 @@ on:
     paths:
       - "tests/db02-forward-moderation-inbox-actions-postgres-runtime.sql"
       - "supabase/migrations/20261207120000_secure_chat_moderation_inbox_actions.sql"
+      - "admin/inbox.js"
       - ".github/workflows/db02-forward-moderation-inbox-actions.yml"
   workflow_dispatch:
 
@@ -33,6 +34,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Check Inbox JavaScript syntax
+        run: node --check admin/inbox.js
       - name: Install PostgreSQL client
         run: sudo apt-get update && sudo apt-get install -y postgresql-client
       - name: Run isolated forward-migration regression tests
