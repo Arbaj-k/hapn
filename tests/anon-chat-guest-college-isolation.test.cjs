@@ -34,7 +34,7 @@ assert.match(migration, /public\.is_chat_moderator\(\)/);
 assert.match(migration, /interval '12 hours'/);
 assert.match(migration, /delete from public\.chat_match_queue where user_id=\(select auth\.uid\(\)\)/);
 assert.match(migration, /do not cascade-delete chat evidence or Auth identities/i);
-assert.match(legacy, /location\.replace\('\\/chat\\//);
+assert.ok(legacy.includes("location.replace('/chat/"), 'legacy chat route remains account-gated');
 for (const page of [home, room]) {
   assert.match(page, /anonymous-chat-v3\.js\?v=30-guest-college-isolation/);
 }
