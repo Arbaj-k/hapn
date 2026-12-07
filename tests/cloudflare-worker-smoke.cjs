@@ -23,7 +23,12 @@ async function loadWorker(contentType, options = {}) {
         status: 202,
         headers: {
           "content-type": contentType,
-          "x-powered-by": "origin"
+          "x-powered-by": "origin",
+          "access-control-allow-origin": "*",
+          "access-control-allow-credentials": "true",
+          "access-control-allow-methods": "GET, POST, OPTIONS",
+          "access-control-allow-headers": "authorization, content-type",
+          "access-control-expose-headers": "content-range"
         }
       });
   };
@@ -53,6 +58,11 @@ async function main() {
   assert.equal(await response.text(), "origin-body", "Worker must preserve the origin body");
   assert.equal(response.headers.get("content-type"), "text/plain", "Worker must preserve origin headers");
   assert.equal(response.headers.get("x-powered-by"), null, "Worker must remove X-Powered-By");
+  for (const name of [
+    "access-control-allow-origin", "access-control-allow-credentials",
+    "access-control-allow-methods", "access-control-allow-headers",
+    "access-control-expose-headers"
+  ]) assert.equal(response.headers.get(name), null, "Worker must strip unnecessary cross-origin header " + name);
   assert.equal(response.headers.get("x-content-type-options"), "nosniff");
   assert.equal(response.headers.get("x-frame-options"), "DENY");
   assert.equal(response.headers.get("strict-transport-security"), "max-age=31536000");

@@ -1,0 +1,34 @@
+name: WEB-01 security headers
+on:
+  push:
+    branches: [security/web01-csp-headers-hardening]
+    paths:
+      - 'cloudflare/production-headers-worker.js'
+      - 'tests/web01-security-headers.test.cjs'
+      - 'scripts/vendor-browser-dependencies.js'
+      - 'assets/vendor/supabase-js-2.118.0.min.js'
+      - '.github/workflows/web01-security-headers.yml'
+  pull_request:
+    paths:
+      - 'cloudflare/production-headers-worker.js'
+      - 'tests/web01-security-headers.test.cjs'
+      - 'scripts/vendor-browser-dependencies.js'
+      - 'assets/vendor/supabase-js-2.118.0.min.js'
+      - '.github/workflows/web01-security-headers.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  security-headers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Self-host pinned Supabase SDK and generate SRI
+        run: node scripts/vendor-browser-dependencies.js
+      - name: Validate CSP, CORS and SRI configuration
+        run: node --test tests/web01-security-headers.test.cjs
+      - name: Run Cloudflare Worker regression smoke tests
+        run: node tests/cloudflare-worker-smoke.cjs

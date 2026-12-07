@@ -91,6 +91,12 @@ jobs:
           SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
         run: node generate-sitemap.js
 
+      - name: Self-host pinned Supabase SDK and generate SRI
+        run: node scripts/vendor-browser-dependencies.js
+
+      - name: Verify WEB-01 security headers, CORS and SRI
+        run: node tests/web01-security-headers.test.cjs
+
       - name: Assemble explicit Pages output
         shell: bash
         run: |
@@ -109,6 +115,7 @@ jobs:
             --exclude="tests/" \
             --exclude="supabase/" \
             --exclude="cloudflare/" \
+            --exclude="scripts/" \
             --exclude="build-config.js" \
             --exclude="generate-sitemap.js" \
             --exclude="netlify.toml" \
