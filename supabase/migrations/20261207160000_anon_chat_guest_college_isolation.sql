@@ -196,7 +196,9 @@ begin
     select c.college_id into v_college
     from public.chat_private_conversations c
     where c.id = new.conversation_id and c.ended_at is null
-      and (select auth.uid()) in (c.user_a, c.user_b);
+      and (select auth.uid()) in (c.user_a, c.user_b)
+      and public.chat_identity_college_id(c.user_a) = c.college_id
+      and public.chat_identity_college_id(c.user_b) = c.college_id;
     if v_college is null or v_college is distinct from public.current_feature_college_id()
        or (new.college_id is not null and new.college_id <> v_college) then
       raise exception 'Private conversation belongs to another college or is unavailable' using errcode = '42501';
@@ -276,7 +278,9 @@ begin
   v_nickname := public.get_or_create_chat_nickname();
   perform pg_catalog.pg_advisory_xact_lock(784221);
   delete from public.chat_match_queue q
-  where q.status = 'waiting' and q.queued_at < pg_catalog.now() - interval '15 minutes';
+  where q.status = 'waiting'
+    and (q.queued_at < pg_catalog.now() - interval '15 minutes'
+      or public.chat_identity_college_id(q.user_id) is distinct from q.college_id);
 
   select q.* into v_self from public.chat_match_queue q
   where q.user_id = v_uid and q.college_id = v_college limit 1;
