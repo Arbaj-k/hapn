@@ -31,8 +31,9 @@ function vendorSupabaseScripts(root = ROOT) {
       const srcMatch = tag.match(/\bsrc\s*=\s*(["'])(https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@[^"']*)\1/i);
       if (!srcMatch) return tag;
       const url = srcMatch[2];
-      if (!url.startsWith(REMOTE_PREFIX + "2.118.0")) {
-        throw new Error("Unexpected Supabase JS CDN version in " + file + ": " + url);
+      const version = url.slice(REMOTE_PREFIX.length).split(/[/?#]/, 1)[0];
+      if (version !== "2" && !/^2\\.\\d+\\.\\d+$/.test(version)) {
+        throw new Error("Unsupported Supabase JS major/version in " + file + ": " + url);
       }
       let next = tag.replace(srcMatch[0], 'src="' + LOCAL_SRC + '"');
       next = next.replace(/\s+integrity\s*=\s*(["'])[^"']*\1/i, "");
