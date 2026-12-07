@@ -9,6 +9,7 @@ const disableArchiveMigration = read('supabase/migrations/20261115000600_disable
 const home = read('index.html');
 const publicEvents = read('events.html');
 const adminAuth = read('js/auth.js');
+const studentAuth = read('js/student-auth.js');
 const adminEvents = read('js/admin.js');
 const superPage = read('admin/super-admin.html');
 const superJs = read('js/super-admin.js');
