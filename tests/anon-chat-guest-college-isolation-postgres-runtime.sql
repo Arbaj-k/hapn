@@ -26,7 +26,7 @@ as $$ select coalesce((select f.enabled from public.college_feature_flags f wher
 grant execute on function public.is_college_feature_enabled(text,uuid) to anon,authenticated;
 create function public.is_my_college_feature_enabled(p_feature_key text)
 returns boolean language plpgsql stable security definer set search_path=''
-as $ begin return public.is_college_feature_enabled(p_feature_key,public.current_feature_college_id()); end $;
+as $fn$ begin return public.is_college_feature_enabled(p_feature_key,public.current_feature_college_id()); end $fn$;
 grant execute on function public.is_my_college_feature_enabled(text) to authenticated;
 create function public.get_or_create_chat_nickname() returns text
 language sql stable security definer set search_path='' as $$ select 'BrightFox21'::text $$;
