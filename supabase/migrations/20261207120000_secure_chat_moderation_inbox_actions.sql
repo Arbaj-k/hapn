@@ -37,6 +37,8 @@ as $function$
       select 1 from auth.sessions s
       where s.user_id = (select auth.uid())
         and s.id = nullif((select auth.jwt() ->> 'session_id'), '')::uuid
+        and s.aal::text = 'aal2'
+        and (s.not_after is null or s.not_after > pg_catalog.now())
     );
 $function$;
 
@@ -264,5 +266,9 @@ drop trigger if exists hapn_chat_moderation_audit_no_update on public.chat_moder
 create trigger hapn_chat_moderation_audit_no_update
 before update or delete on public.chat_moderation_audit
 for each row execute function public.hapn_prevent_chat_moderation_audit_mutation();
+drop trigger if exists hapn_chat_moderation_audit_no_truncate on public.chat_moderation_audit;
+create trigger hapn_chat_moderation_audit_no_truncate
+before truncate on public.chat_moderation_audit
+for each statement execute function public.hapn_prevent_chat_moderation_audit_mutation();
 
 commit;
