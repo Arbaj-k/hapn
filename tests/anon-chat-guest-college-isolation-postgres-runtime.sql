@@ -205,7 +205,7 @@ reset role;
 
 -- Expired guest sessions cannot continue a private conversation.
 reset role;
-update public.anon_chat_guest_sessions set expires_at=now()-interval '1 second'
+update public.anon_chat_guest_sessions set created_at=now()-interval '13 hours',expires_at=now()-interval '1 second'
 where user_id='20000000-0000-4000-8000-000000000002';
 select set_config('request.jwt.claims','{"sub":"20000000-0000-4000-8000-000000000001","is_anonymous":true}',false);
 do $expired_peer$
