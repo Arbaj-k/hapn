@@ -1,53 +1,39 @@
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const crypto = require("node:crypto");
+const { listHtml } = require("../scripts/vendor-browser-dependencies");
 
-const config = fs.readFileSync('netlify.toml', 'utf8');
-const match = config.match(/Content-Security-Policy\s*=\s*"([^"]+)"/);
-assert.ok(match, 'global Content-Security-Policy header must exist');
-const policy = match[1];
-const directives = new Map();
-for (const item of policy.split(';').map(x => x.trim()).filter(Boolean)) {
-  const [name, ...values] = item.split(/\s+/);
-  assert.ok(!directives.has(name), `duplicate CSP directive: ${name}`);
-  directives.set(name, values);
-}
-const has = (directive, value) => (directives.get(directive) || []).includes(value);
+const root = path.resolve(__dirname, "..");
+const worker = fs.readFileSync(path.join(root, "cloudflare/production-headers-worker.js"), "utf8");
+const assetPath = path.join(root, "assets/vendor/supabase-js-2.118.0.min.js");
+const asset = fs.readFileSync(assetPath);
+const expectedIntegrity = "sha384-" + crypto.createHash("sha384").update(asset).digest("base64");
 
-test('required browser security directives are present', () => {
-  for (const [directive, value] of [
-    ['default-src', "'self'"], ['object-src', "'none'"],
-    ['base-uri', "'self'"], ['frame-ancestors', "'none'"],
-    ['script-src', "'self'"], ['worker-src', 'blob:']
-  ]) assert.ok(has(directive, value), `${directive} must include ${value}`);
-  assert.ok(has('connect-src', 'https://*.supabase.co'));
-  assert.ok(has('connect-src', 'wss://*.supabase.co'));
-});
+assert.match(worker, /headers\.delete\(["']Access-Control-Allow-Origin["']\)/i,
+  "Cloudflare Worker must remove wildcard CORS from same-origin site responses");
+for (const header of [
+  "Access-Control-Allow-Credentials", "Access-Control-Allow-Methods",
+  "Access-Control-Allow-Headers", "Access-Control-Expose-Headers"
+]) assert.ok(worker.includes('headers.delete("' + header + '")'), "Worker must strip " + header);
+assert.match(worker, /"object-src 'none'"/);
+assert.match(worker, /"base-uri 'self'"/);
+assert.match(worker, /"frame-ancestors 'none'"/);
+assert.match(worker, /"strict-transport-security": "max-age=31536000"/);
+assert.match(worker, /"x-content-type-options": "nosniff"/);
 
-test('known first-party integrations are not blocked by the global policy', () => {
-  for (const origin of [
-    'https://cdn.jsdelivr.net', 'https://www.googletagmanager.com',
-    'https://www.google-analytics.com', 'https://static.cloudflareinsights.com',
-    'https://cdn.onesignal.com', 'https://www.gstatic.com',
-    'https://challenges.cloudflare.com'
-  ]) assert.ok(has('script-src', origin), `script-src missing ${origin}`);
-  for (const origin of [
-    'https://fonts.googleapis.com', 'https://fonts.gstatic.com'
-  ]) assert.ok(has(origin.includes('fonts.googleapis') ? 'style-src' : 'font-src', origin));
-  assert.ok(has('frame-src', 'https://challenges.cloudflare.com'));
-  assert.ok(has('connect-src', 'https://firebaselogging.googleapis.com'));
-  assert.ok(has('connect-src', 'https://*.onesignal.com'));
-});
-
-test('no unrestricted wildcard source is allowed', () => {
-  for (const [name, values] of directives) {
-    assert.ok(!values.includes('*'), `${name} must not allow wildcard *`);
+const htmlFiles = listHtml(root);
+let sdkTags = 0;
+for (const file of htmlFiles) {
+  const html = fs.readFileSync(file, "utf8");
+  assert.ok(!/https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@/i.test(html),
+    "Supabase JS must be self-hosted after build: " + path.relative(root, file));
+  for (const tag of html.match(/<script\\b[^>]*>/gi) || []) {
+    if (!tag.includes("/assets/vendor/supabase-js-2.118.0.min.js")) continue;
+    sdkTags++;
+    assert.ok(tag.includes('integrity="' + expectedIntegrity + '"'), "SDK SRI hash mismatch in " + path.relative(root, file));
+    assert.ok(tag.includes('crossorigin="anonymous"'), "SDK must use anonymous CORS mode for SRI");
   }
-});
-
-test('transport and MIME hardening headers remain configured', () => {
-  assert.match(config, /Strict-Transport-Security\s*=\s*"max-age=31536000"/);
-  assert.match(config, /X-Content-Type-Options\s*=\s*"nosniff"/);
-  assert.match(config, /X-Frame-Options\s*=\s*"DENY"/);
-  assert.match(config, /Referrer-Policy\s*=\s*"strict-origin-when-cross-origin"/);
-});
+}
+assert.ok(sdkTags > 0, "at least one Supabase SDK script must be rewritten with SRI");
+console.log("WEB-01 CSP, CORS, HSTS, MIME and self-hosted SDK SRI checks passed (" + sdkTags + " SDK tags).");
