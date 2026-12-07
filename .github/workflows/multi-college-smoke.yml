@@ -112,6 +112,8 @@ jobs:
         run: node tests/phase5-chat-block-controls.test.cjs
       - name: Run unified chat Auth identity checks
         run: node tests/unified-chat-auth-identity.test.cjs
+      - name: Run Anonymous Chat guest college isolation checks
+        run: node tests/anon-chat-guest-college-isolation.test.cjs
       - name: Run Phase 5 chat retention and privilege checks
         run: node tests/phase5-chat-retention-hardening.test.cjs
       - name: Run chat community abuse and private report guard checks
