@@ -32,13 +32,13 @@ create table public.chat_private_reports(id uuid primary key, reporter_id uuid n
 create table public.hapn_inbox(id uuid primary key, source_type text not null, source_id uuid not null);
 create or replace function public.is_super_admin()
 returns boolean language sql stable set search_path=''
-as $ select exists(select 1 from public.profiles p where p.user_id=(select auth.uid()) and p.role='super_admin' and p.is_active) $;
+as $$ select exists(select 1 from public.profiles p where p.user_id=(select auth.uid()) and p.role='super_admin' and p.is_active) $$;
 create or replace function public.is_college_admin()
 returns boolean language sql stable set search_path=''
-as $ select false $;
+as $$ select false $;
 create or replace function public.current_college_id()
 returns uuid language sql stable set search_path=''
-as $ select null::uuid $;
+as $$ select null::uuid $;
 alter table public.chat_messages enable row level security;
 alter table public.chat_private_messages enable row level security;
 alter table public.chat_reports enable row level security;
