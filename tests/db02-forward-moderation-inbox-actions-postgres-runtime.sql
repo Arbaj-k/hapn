@@ -29,7 +29,7 @@ create table public.chat_messages(id uuid primary key, user_id uuid not null, bo
 create table public.chat_private_messages(id uuid primary key, conversation_id uuid not null, sender_id uuid not null, body text not null, deleted_at timestamptz);
 create table public.chat_reports(id uuid primary key, reporter_id uuid not null, message_id uuid not null, status text not null default 'open');
 create table public.chat_private_reports(id uuid primary key, reporter_id uuid not null, message_id uuid not null, status text not null default 'open');
-create table public.hapn_inbox(id uuid primary key, source_type text not null, source_id uuid not null);
+create table public.hapn_inbox(id uuid primary key, college_id uuid, source_type text not null, source_id uuid not null);
 create or replace function public.is_super_admin()
 returns boolean language sql stable set search_path=''
 as $$ select exists(select 1 from public.profiles p where p.user_id=(select auth.uid()) and p.role='super_admin' and p.is_active) $$;
