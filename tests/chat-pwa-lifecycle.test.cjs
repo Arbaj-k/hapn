@@ -20,7 +20,7 @@ assert.match(legacyChat, /location\.replace\('\/chat\//);
 assert.doesNotMatch(legacyChat, /anonymous-chat-v3\.js/);
 for (const page of [canonicalChat, roomChat]) {
   assert.match(page, /\/js\/supabase\.js/);
-  assert.match(page, /anonymous-chat-v3\.js\?v=29-college-feature-gate/);
+  assert.match(page, /anonymous-chat-v3\.js\?v=30-guest-college-isolation/);
   assert.ok(page.indexOf('/js/supabase.js') < page.indexOf('anonymous-chat-v3.js'));
 }
 assert.doesNotMatch(chatClient, /legacyChatClient/);
