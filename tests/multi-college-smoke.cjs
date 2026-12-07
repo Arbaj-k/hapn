@@ -21,7 +21,6 @@ const campusAdminRbac = read('supabase/migrations/20261119000100_campus_board_ad
 const campusReportRouting = read('supabase/migrations/20261130160000_route_campus_reports_to_post_college.sql');
 const campusLogin = read('connect/index.html');
 const studentAuth = read('js/student-auth.js');
-const studentAuth = read('js/student-auth.js');
 const campusBoard = read('connect/board/index.html');
 
 for (const table of ['colleges','profiles','admin_invitations','event_archive']) {
