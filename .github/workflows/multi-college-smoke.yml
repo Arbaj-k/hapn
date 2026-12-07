@@ -112,6 +112,8 @@ jobs:
         run: node tests/phase5-chat-block-controls.test.cjs
       - name: Run unified chat Auth identity checks
         run: node tests/unified-chat-auth-identity.test.cjs
+      - name: Run Anonymous Chat guest college isolation checks
+        run: node tests/anon-chat-guest-college-isolation.test.cjs
       - name: Run Phase 5 chat retention and privilege checks
         run: node tests/phase5-chat-retention-hardening.test.cjs
       - name: Run chat community abuse and private report guard checks
@@ -176,6 +178,8 @@ jobs:
           psql -h 127.0.0.1 -U postgres -d hapn_unified_chat_runtime -v ON_ERROR_STOP=1 -f tests/unified-chat-auth-identity-postgres-runtime.sql
           createdb -h 127.0.0.1 -U postgres hapn_chat_abuse_runtime
           psql -h 127.0.0.1 -U postgres -d hapn_chat_abuse_runtime -v ON_ERROR_STOP=1 -f tests/chat-community-abuse-and-private-report-guard-postgres-runtime.sql
+          createdb -h 127.0.0.1 -U postgres hapn_anon_chat_guest_runtime
+          psql -h 127.0.0.1 -U postgres -d hapn_anon_chat_guest_runtime -v ON_ERROR_STOP=1 -f tests/anon-chat-guest-college-isolation-postgres-runtime.sql
           createdb -h 127.0.0.1 -U postgres hapn_chat_report_lifecycle_runtime
           psql -h 127.0.0.1 -U postgres -d hapn_chat_report_lifecycle_runtime -v ON_ERROR_STOP=1 -f tests/chat-report-lifecycle-postgres-runtime.sql
           createdb -h 127.0.0.1 -U postgres hapn_phase7_runtime
@@ -308,3 +312,18 @@ jobs:
         run: node tests/phase9-admin-attendance-browser-smoke.cjs
       - name: Exercise Anonchat header at desktop, tablet and mobile widths
         run: node tests/anonchat-responsive-browser-smoke.cjs
+
+  anonymous-chat-guest-browser-runtime:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Install isolated Chromium browser test dependency
+        run: |
+          npm install --no-save playwright@1.58.2
+          npx playwright install --with-deps chromium
+      - name: Exercise Anonymous Chat guest onboarding in Chromium
+        run: node tests/anon-chat-guest-college-isolation-browser-smoke.cjs

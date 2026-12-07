@@ -63,9 +63,10 @@ assert.match(superAdmin, /\['anonchat','Anonymous Chat'\]/);
 assert.match(superAdmin, /\['hapnx','HapnX Marketplace'\]/);
 assert.match(superAdmin, /\['explore','Hapn Connect \/ Share N Care'\]/);
 assert.match(superAdmin, /global\?global\.enabled:true/);
-assert.doesNotMatch(chat, /signInAnonymously\(\)/);
-assert.match(chat, /Anonymous Auth sessions have no trusted college membership mapping/);
-assert.ok(chat.includes("location.replace('/login/?next='"), 'guests must be redirected to the shared Hapn login');
+assert.match(chat, /signInAnonymously\(\)/, 'Anonymous Chat must support temporary guest Auth sessions');
+assert.match(chat, /get_active_anon_chat_colleges/);
+assert.match(chat, /initialize_anon_chat_guest/);
+assert.doesNotMatch(chat, /location\.replace\('\/login\/\?next='/, 'Anonchat guests must not be redirected to Gmail login');
 assert.match(legacy, /location\.replace\('\/chat\//, 'legacy chat URL must redirect to the canonical authenticated route');
 assert.doesNotMatch(legacy, /anonymous-chat-v3\.js/, 'legacy page must not load a separate chat runtime');
 assert.match(chat, /drawMessage\(\{id:'echo-'/, 'AI Echo responses must not be inserted as a user-authored message');
@@ -73,7 +74,7 @@ assert.match(chat, /Your chat nickname is assigned by Hapn/);
 
 for (const page of [home, room]) {
   assert.match(page, /\/js\/supabase\.js/);
-  assert.match(page, /anonymous-chat-v3\.js\?v=29-college-feature-gate/);
+  assert.match(page, /anonymous-chat-v3\.js\?v=30-guest-college-isolation/);
   assert.ok(page.indexOf('/js/supabase.js') < page.indexOf('anonymous-chat-v3.js'),
     'shared Supabase Auth client must load before chat code');
 }

@@ -26,7 +26,7 @@ const roomPageBack=document.getElementById('roomPageBack');if(roomPageBack)roomP
 document.getElementById('backToRooms').addEventListener('click',()=>{window.location.href='/chat/';document.getElementById('chatLayout').hidden=true;document.getElementById('connectionNotice').hidden=true;document.querySelector('.room-grid').hidden=false;document.querySelector('.section-heading').hidden=false;window.scrollTo({top:0,behavior:'smooth'});});
 
 
-document.getElementById('safetyInfo').addEventListener('click',()=>alert('Your chat nickname is assigned by Hapn and stays separate from your public display name. Your account is used only for secure access, moderation and blocking. Never share personal details. Report or block users who behave badly.'));
+document.getElementById('safetyInfo').addEventListener('click',()=>alert('Your chat nickname is assigned by Hapn and stays separate from your public display name. A temporary guest session is used for secure access, moderation and blocking. Your selected college is fixed for the session. Never share personal details. Report or block users who behave badly.'));
 const manageBlocks=document.getElementById('manageBlocks');
 const blockedUsersDialog=document.getElementById('blockedUsersDialog');
 const blockedUsersList=document.getElementById('blockedUsersList');
@@ -196,20 +196,43 @@ async function maybeEchoReply(studentMessage){
  }catch(err){console.error('Echo reply failed',err);}
 }
 form.addEventListener('submit',async e=>{e.preventDefault();if(currentRoom==='help')return;if(!currentUser||sending)return;const body=input.value.trim();if(!body)return;if(!checkSafeText(body))return;sending=true;sendButton.disabled=true;let error;if(currentRoom==='campus'){if(!privateConversation){showNotice('Start Chatting and wait for a match first.');sending=false;sendButton.disabled=false;return;}({error}=await supabase.from('chat_private_messages').insert({conversation_id:privateConversation,sender_id:currentUser.id,nickname,body}));}else{({error}=await supabase.from('chat_messages').insert({room_id:roomIds[currentRoom],user_id:currentUser.id,nickname,body,...(currentRoom==='group'&&replyTo?{reply_to_id:replyTo.id,reply_to_nickname:replyTo.nickname,reply_to_body:replyTo.body}:{})}));}sending=false;sendButton.disabled=false;if(error){showNotice(error.code==='23514'?'Message was rejected by chat safety rules.':(error.message&&error.message.toLowerCase().includes('rate')?'Please slow down before sending another message.':'Message not sent. Please wait a moment and try again.'));return;}input.value='';if(currentRoom==='group'){clearReplyTarget();if(nickname!=='Echo')void maybeEchoReply(body);}});
+async function chooseGuestCollege(){
+ const listResult=await supabase.rpc('get_active_anon_chat_colleges');
+ if(listResult.error||!Array.isArray(listResult.data)||!listResult.data.length)throw new Error('Active colleges could not be loaded. Please retry later.');
+ const existing=await supabase.rpc('get_my_anon_chat_guest_session');
+ if(existing.error)throw existing.error;
+ if(Array.isArray(existing.data)&&existing.data.length&&existing.data[0].college_id)return existing.data[0].college_id;
+ const options=listResult.data;
+ const layer=document.createElement('div');
+ layer.setAttribute('role','dialog');layer.setAttribute('aria-modal','true');layer.setAttribute('aria-labelledby','guestCollegeTitle');
+ layer.style.cssText='position:fixed;inset:0;z-index:99999;display:grid;place-items:center;padding:18px;background:#101936b8;backdrop-filter:blur(5px)';
+ const panel=document.createElement('div');panel.style.cssText='width:min(100%,440px);padding:25px;border-radius:20px;background:#fff;color:#17213d;box-shadow:0 24px 70px #07102d55;font-family:system-ui,sans-serif';
+ const title=document.createElement('h2');title.id='guestCollegeTitle';title.textContent='Choose your college';title.style.cssText='margin:0 0 8px;font-size:1.35rem';
+ const copy=document.createElement('p');copy.textContent='Your guest session will be connected to this college for 12 hours. You can chat without Gmail or password login. College selection is self-declared and does not verify student enrollment.';copy.style.cssText='margin:0 0 18px;color:#65708d;font-size:.92rem;line-height:1.5';
+ const select=document.createElement('select');select.id='guestCollegeSelect';select.setAttribute('aria-label','Select your college');select.style.cssText='width:100%;padding:13px;border:1px solid #dce2f0;border-radius:12px;background:#fff;color:#17213d;font:inherit';
+ for(const item of options){const option=document.createElement('option');option.value=item.college_id;option.textContent=item.college_name;select.append(option);if(/vgu/i.test(item.college_name))select.value=item.college_id;}
+ const submit=document.createElement('button');submit.type='button';submit.textContent='Continue to Anonymous Chat';submit.style.cssText='width:100%;margin-top:14px;padding:13px;border:0;border-radius:12px;background:#3048f5;color:#fff;font:700 1rem system-ui;cursor:pointer';
+ const error=document.createElement('p');error.setAttribute('role','alert');error.style.cssText='min-height:1.2em;margin:10px 0 0;color:#b42318;font-size:.85rem';
+ panel.append(title,copy,select,submit,error);layer.append(panel);document.body.append(layer);submit.focus();
+ return await new Promise((resolve,reject)=>{submit.addEventListener('click',async()=>{submit.disabled=true;submit.textContent='Connecting…';error.textContent='';const result=await supabase.rpc('initialize_anon_chat_guest',{p_college_id:select.value});if(result.error){error.textContent=result.error.message||'This college is not available for Anonymous Chat.';submit.disabled=false;submit.textContent='Continue to Anonymous Chat';return;}layer.remove();resolve(result.data?.[0]?.college_id||select.value);});});
+}
+
 (async()=>{try{
- if(!window.sb||!window.sb.auth)throw new Error('Hapn account service is unavailable.');
+ if(!window.sb||!window.sb.auth)throw new Error('Hapn chat service is unavailable.');
  const primary=await window.sb.auth.getSession();
  if(primary.error)throw primary.error;
+ supabase=window.sb;
  if(primary.data&&primary.data.session&&primary.data.session.user){
-  supabase=window.sb;
   currentUser=primary.data.session.user;
+  if(currentUser.is_anonymous||currentUser.app_metadata?.provider==='anonymous'){
+   await chooseGuestCollege();
+  }
  }else{
-  // Anonymous Auth sessions have no trusted college membership mapping.
-  // Require the shared Hapn account session so the college feature gate
-  // evaluates the student's real, database-backed college.
-  const next=location.pathname+location.search;
-  location.replace('/login/?next='+encodeURIComponent(next));
-  return;
+  const guest=await supabase.auth.signInAnonymously();
+  if(guest.error)throw new Error('Guest access is not enabled yet. Please try again later.');
+  currentUser=guest.data.user||guest.data.session?.user;
+  if(!currentUser)throw new Error('Could not start a temporary guest session.');
+  await chooseGuestCollege();
  }
  const featureAccess=await supabase.rpc('is_my_college_feature_enabled',{p_feature_key:'anonchat'});
  if(featureAccess.error)throw featureAccess.error;
@@ -224,6 +247,6 @@ form.addEventListener('submit',async e=>{e.preventDefault();if(currentRoom==='he
  else if(currentRoom==='help'){await loadCommunity();}
  else{await joinRoom();}
  randomUi();status.textContent=currentRoom==='campus'?'Ready to match':(currentRoom==='help'?'Community ready':'Connected');
- }catch(e){console.error('[Hapn Chat] initialization failed:',e);status.textContent='Offline';showNotice('Chat could not connect: '+(e?.message||'unknown error')+'. Sign in to your Hapn account and reload.');input.disabled=true;sendButton.disabled=true;startRandomButton.disabled=false;}})();
+ }catch(e){console.error('[Hapn Chat] initialization failed:',e);status.textContent='Offline';showNotice('Chat could not connect: '+(e?.message||'unknown error')+'. Please retry the guest connection.');input.disabled=true;sendButton.disabled=true;startRandomButton.disabled=false;}})();
 
 })();
