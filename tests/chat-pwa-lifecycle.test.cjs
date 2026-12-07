@@ -25,6 +25,6 @@ for (const page of [canonicalChat, roomChat]) {
 }
 assert.doesNotMatch(chatClient, /legacyChatClient|is_anonymous/);
 assert.match(chatClient, /Anonymous Auth sessions have no trusted college membership mapping/);
-assert.ok(chatClient.includes("location.replace('/login/?next='"));
+assert.match(chatClient, /signInAnonymously\(\)/);
 
 console.log('Chat route, college-linked auth and PWA update lifecycle checks passed.');
