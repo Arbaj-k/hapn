@@ -62,7 +62,7 @@ async function run(){
   try{
     const page=await browser.newPage();
     await page.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0',route=>route.fulfill({status:200,contentType:'application/javascript',body:'window.supabase={createClient:()=>window.sb};'}));
-    await page.goto('http://127.0.0.1:'+server.address().port+'/chat/',{waitUntil:'domcontentloaded'});
+    await page.goto('http://127.0.0.1:'+server.address().port+'/chat/room/?room=campus',{waitUntil:'domcontentloaded'});
     const dialog=page.getByRole('dialog');
     await dialog.waitFor({state:'visible',timeout:10000});
     const college=dialog.locator('#guestCollegeSelect');
