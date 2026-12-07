@@ -246,11 +246,11 @@ $policies$;
 drop policy if exists hapn_chat_report_college_scope on public.chat_reports;
 create policy hapn_chat_report_college_scope on public.chat_reports as restrictive for all to authenticated
 using (exists (select 1 from public.chat_messages m where m.id = chat_reports.message_id and (m.college_id = public.current_feature_college_id() or public.is_chat_moderator())))
-with check (exists (select 1 from public.chat_messages m where m.id = chat_reports.message_id and m.college_id = public.current_feature_college_id()));
+with check (exists (select 1 from public.chat_messages m where m.id = chat_reports.message_id and (m.college_id = public.current_feature_college_id() or public.is_chat_moderator())));
 drop policy if exists hapn_chat_private_report_college_scope on public.chat_private_reports;
 create policy hapn_chat_private_report_college_scope on public.chat_private_reports as restrictive for all to authenticated
 using (exists (select 1 from public.chat_private_messages m where m.id = chat_private_reports.message_id and (m.college_id = public.current_feature_college_id() or public.is_chat_moderator())))
-with check (exists (select 1 from public.chat_private_messages m where m.id = chat_private_reports.message_id and m.college_id = public.current_feature_college_id()));
+with check (exists (select 1 from public.chat_private_messages m where m.id = chat_private_reports.message_id and (m.college_id = public.current_feature_college_id() or public.is_chat_moderator())));
 
 -- Matchmaking is now explicitly college-local. Existing rate limits and block checks remain.
 create or replace function public.chat_match_start(p_nickname text)
