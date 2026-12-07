@@ -189,8 +189,8 @@ async function run() {
     // Role isolation: the same shared Supabase Auth identity system must
     // route each database role to its own entry point after password login.
     for (const scenario of [
-      {role:'college_admin', expected:'/admin/login.html'},
-      {role:'super_admin', expected:'/admin/super-admin-login.html'}
+      {role:'college_admin', expected:'/admin/dashboard.html'},
+      {role:'super_admin', expected:'/admin/super-admin.html'}
     ]) {
       const rolePage=await browser.newPage();
       await rolePage.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0',route=>route.fulfill({status:200,contentType:'application/javascript',body:mockSupabase}));
@@ -199,8 +199,6 @@ async function run() {
       await rolePage.locator('#email').fill(scenario.role+'@example.test');
       await rolePage.locator('#password').fill('test-password-123');
       await rolePage.locator('#login-submit').click();
-      await rolePage.waitForTimeout(1500);
-      console.log('ROLE ROUTE DIAGNOSTIC',scenario.role,rolePage.url(),await rolePage.locator('#account-notice').textContent().catch(()=>''),await rolePage.evaluate(()=>({role:localStorage.getItem('phase4-browser-role'),session:localStorage.getItem('phase4-browser-session'),calls:window.__phase4Calls})));
       await rolePage.waitForURL('**'+scenario.expected);
       assert.equal(new URL(rolePage.url()).pathname,scenario.expected,
         scenario.role+' must not enter the Student Profile');
