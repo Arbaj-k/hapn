@@ -351,6 +351,87 @@ end
 $closed_report$;
 reset role;
 
+
+-- Anonymous Auth guest identity regression.
+-- Supabase anonymous sign-ins use the authenticated SQL role with an
+-- is_anonymous JWT claim; they are not the SQL anon role.
+set role authenticated;
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"10000000-0000-4000-8000-000000000005","is_anonymous":true}',
+  false
+);
+
+insert into public.chat_messages(room_id,user_id,nickname,body)
+values (
+  'group',
+  '10000000-0000-4000-8000-000000000005',
+  'SpoofedGuestName',
+  'anonymous guest regression test'
+);
+
+do $guest_identity$
+begin
+  if not exists (
+    select 1
+    from public.chat_messages
+    where user_id='10000000-0000-4000-8000-000000000005'
+      and body='anonymous guest regression test'
+      and nickname <> 'SpoofedGuestName'
+  ) then
+    raise exception 'Anonymous guest message was not saved with server-owned nickname';
+  end if;
+end
+$guest_identity$;
+
+do $guest_spoof$
+declare
+  denied boolean := false;
+begin
+  begin
+    insert into public.chat_messages(room_id,user_id,nickname,body)
+    values (
+      'group',
+      '10000000-0000-4000-8000-000000000001',
+      'SpoofedGuestName',
+      'must be rejected'
+    );
+  exception when insufficient_privilege then
+    denied := true;
+  end;
+  if not denied then
+    raise exception 'Anonymous guest spoofed another account ID';
+  end if;
+end
+$guest_spoof$;
+
+do $guest_read$
+begin
+  if not exists (
+    select 1
+    from public.chat_messages
+    where user_id='10000000-0000-4000-8000-000000000005'
+      and body='anonymous guest regression test'
+  ) then
+    raise exception 'Anonymous Auth guest could not read recent chat';
+  end if;
+end
+$guest_read$;
+reset role;
+
+-- The SQL anon role is distinct from an Anonymous Auth user and must not
+-- receive direct privileges on authenticated chat tables.
+do $sql_anon_privileges$
+begin
+  if has_table_privilege('anon','public.chat_messages','SELECT')
+     or has_table_privilege('anon','public.chat_messages','INSERT')
+     or has_table_privilege('anon','public.chat_private_messages','SELECT')
+     or has_table_privilege('anon','public.chat_private_messages','INSERT') then
+    raise exception 'SQL anon role unexpectedly has direct chat-table privileges';
+  end if;
+end
+$sql_anon_privileges$;
+
 -- Isolated simulation of the college anonchat restrictive feature gate.
 -- This deliberately uses a test-only lookup function, not production college tables.
 create table public.test_chat_feature_access (
