@@ -28,15 +28,15 @@ function vendorSupabaseScripts(root = ROOT) {
   for (const file of files) {
     let html = fs.readFileSync(file, "utf8");
     const updated = html.replace(/<script\b[^>]*>/gi, tag => {
-      const srcMatch = tag.match(/\bsrc\s*=\s*(["'])(https:\/\/cdn\\.jsdelivr\\.net\/npm\/@supabase\/supabase-js@[^"']*)\\1/i);
+      const srcMatch = tag.match(/\bsrc\s*=\s*(["'])(https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@[^"']*)\1/i);
       if (!srcMatch) return tag;
       const url = srcMatch[2];
       if (!url.startsWith(REMOTE_PREFIX + "2.118.0")) {
         throw new Error("Unexpected Supabase JS CDN version in " + file + ": " + url);
       }
       let next = tag.replace(srcMatch[0], 'src="' + LOCAL_SRC + '"');
-      next = next.replace(/\s+integrity\s*=\s*(["'])[^"']*\\1/i, "");
-      next = next.replace(/\s+crossorigin\s*=\s*(["'])[^"']*\\1/i, "");
+      next = next.replace(/\s+integrity\s*=\s*(["'])[^"']*\1/i, "");
+      next = next.replace(/\s+crossorigin\s*=\s*(["'])[^"']*\1/i, "");
       next = next.replace(/>$/, ' integrity="' + integrity + '" crossorigin="anonymous">');
       replaced++;
       return next;
