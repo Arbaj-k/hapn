@@ -35,10 +35,10 @@ returns boolean language sql stable set search_path=''
 as $$ select exists(select 1 from public.profiles p where p.user_id=(select auth.uid()) and p.role='super_admin' and p.is_active) $$;
 create or replace function public.is_college_admin()
 returns boolean language sql stable set search_path=''
-as $$ select false $;
+as $ select false $;
 create or replace function public.current_college_id()
 returns uuid language sql stable set search_path=''
-as $$ select null::uuid $;
+as $ select null::uuid $;
 alter table public.chat_messages enable row level security;
 alter table public.chat_private_messages enable row level security;
 alter table public.chat_reports enable row level security;
@@ -152,13 +152,15 @@ do $super_admin_allowed$
 begin
  if not public.is_chat_moderator() then raise exception 'Valid Super Admin session rejected'; end if;
  if (select count(*) from public.hapn_inbox) <> 2 then raise exception 'Super Admin cannot review routed chat reports'; end if;
- update public.chat_reports set status='resolved' where id='50000000-0000-4000-8000-000000000001';
- update public.chat_private_reports set status='resolved' where id='60000000-0000-4000-8000-000000000001';
  if not public.hide_reported_chat_message('70000000-0000-4000-8000-000000000001') then raise exception 'Public report action failed'; end if;
  if not public.hide_reported_chat_message('70000000-0000-4000-8000-000000000002') then raise exception 'Private report action failed'; end if;
 end
 $super_admin_allowed$;
 reset role;
+
+-- Simulate the trusted server-side report-status workflow; browser roles do not receive raw report UPDATE grants.
+update public.chat_reports set status='resolved' where id='50000000-0000-4000-8000-000000000001';
+update public.chat_private_reports set status='resolved' where id='60000000-0000-4000-8000-000000000001';
 
 do $final_assertions$
 begin
