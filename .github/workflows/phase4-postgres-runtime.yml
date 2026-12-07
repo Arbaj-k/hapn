@@ -62,7 +62,7 @@ jobs:
       PGPASSWORD: postgres
       PGDATABASE: hapn_phase4_test
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Install PostgreSQL client
         run: |
           sudo apt-get update
@@ -91,7 +91,7 @@ jobs:
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/hapn_manual_verification_test
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Install PostgreSQL client
         run: |
           sudo apt-get update
