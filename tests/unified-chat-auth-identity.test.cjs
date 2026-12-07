@@ -65,7 +65,7 @@ assert.match(superAdmin, /\['explore','Hapn Connect \/ Share N Care'\]/);
 assert.match(superAdmin, /global\?global\.enabled:true/);
 assert.doesNotMatch(chat, /signInAnonymously\(\)/);
 assert.match(chat, /Anonymous Auth sessions have no trusted college membership mapping/);
-assert.match(chat, /location\.replace\('\/login\/?next='/);
+assert.ok(chat.includes("location.replace('/login/?next='"), 'guests must be redirected to the shared Hapn login');
 assert.match(legacy, /location\.replace\('\/chat\//, 'legacy chat URL must redirect to the canonical authenticated route');
 assert.doesNotMatch(legacy, /anonymous-chat-v3\.js/, 'legacy page must not load a separate chat runtime');
 assert.match(chat, /drawMessage\(\{id:'echo-'/, 'AI Echo responses must not be inserted as a user-authored message');
