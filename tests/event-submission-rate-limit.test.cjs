@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const migrationPath = 'supabase/migrations/20261206193000_db04_event_submission_rate_limit.sql';
 const migration = fs.readFileSync(migrationPath, 'utf8');
 const runtime = fs.readFileSync('tests/event-submission-rate-limit-postgres-runtime.sql', 'utf8');
+const concurrency = fs.readFileSync('tests/event-submission-rate-limit-concurrency.sh', 'utf8');
 
 assert.match(migration, /create or replace function public\.limit_event_submission_rate\(\)/i);
 assert.match(migration, /security definer[\s\S]*set search_path = ''/i);
@@ -28,5 +29,8 @@ assert.doesNotMatch(migration, /delete from public\.event_submissions|truncate p
 assert.match(runtime, /20261206193000_db04_event_submission_rate_limit\.sql/);
 assert.match(runtime, /event_submissions_email_trimmed_created_idx/);
 assert.match(runtime, /backdated timestamp/i);
+assert.match(concurrency, /for n in 1 2 3 4/);
+assert.match(concurrency, /successes.*3/);
+assert.match(concurrency, /limited.*1/);
 
 console.log('DB-04 event submission rate-limit static checks passed.');
