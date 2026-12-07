@@ -266,6 +266,53 @@ set role authenticated;
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","is_anonymous":false}',false);
 insert into public.chat_private_reports(reporter_id,message_id,reason)
 values ('10000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','harassment');
+-- DB-01 participant isolation regression: only conversation participants may
+-- read private conversations/messages; private reports remain reporter-owned.
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","is_anonymous":false}',false);
+do $participant_a$
+begin
+ if (select count(*) from public.chat_private_conversations) <> 1 then
+   raise exception 'Account A cannot read its own private conversation';
+ end if;
+ if (select count(*) from public.chat_private_messages) <> 1 then
+   raise exception 'Account A cannot read its own conversation messages';
+ end if;
+ if (select count(*) from public.chat_private_reports) <> 1 then
+   raise exception 'Account A cannot read its own private report';
+ end if;
+end
+$participant_a$;
+
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000002","is_anonymous":false}',false);
+do $participant_b$
+begin
+ if (select count(*) from public.chat_private_conversations) <> 1 then
+   raise exception 'Account B cannot read its own private conversation';
+ end if;
+ if (select count(*) from public.chat_private_messages) <> 1 then
+   raise exception 'Account B cannot read its own conversation messages';
+ end if;
+ if (select count(*) from public.chat_private_reports) <> 0 then
+   raise exception 'Account B read a private report filed by Account A';
+ end if;
+end
+$participant_b$;
+
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000003","is_anonymous":false}',false);
+do $non_participant$
+begin
+ if (select count(*) from public.chat_private_conversations) <> 0 then
+   raise exception 'Non-participant Account C read a private conversation';
+ end if;
+ if (select count(*) from public.chat_private_messages) <> 0 then
+   raise exception 'Non-participant Account C read private messages';
+ end if;
+ if (select count(*) from public.chat_private_reports) <> 0 then
+   raise exception 'Non-reporter Account C read a private report';
+ end if;
+end
+$non_participant$;
+
 reset role;
 update public.chat_private_conversations
 set ended_at=now()
