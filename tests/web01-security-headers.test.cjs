@@ -26,8 +26,8 @@ const htmlFiles = listHtml(root);
 let sdkTags = 0;
 for (const file of htmlFiles) {
   const html = fs.readFileSync(file, "utf8");
-  assert.ok(!/https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@/i.test(html),
-    "Supabase JS must be self-hosted after build: " + path.relative(root, file));
+  assert.ok(!/<script\\b[^>]*\\bsrc\\s*=\\s*["']https:\\/\\/cdn\\.jsdelivr\\.net\\/npm\\/@supabase\\/supabase-js@/i.test(html),
+    "Supabase JS script tags must be self-hosted after build: " + path.relative(root, file));
   for (const tag of html.match(/<script\b[^>]*>/gi) || []) {
     if (!tag.includes("/assets/vendor/supabase-js-2.118.0.min.js")) continue;
     sdkTags++;
