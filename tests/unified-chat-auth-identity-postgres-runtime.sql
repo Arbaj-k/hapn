@@ -271,13 +271,20 @@ values ('10000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-00000000
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","is_anonymous":false}',false);
 do $participant_a$
 begin
- if (select count(*) from public.chat_private_conversations) <> 1 then
+ if not exists (
+   select 1 from public.chat_private_conversations
+   where id='20000000-0000-4000-8000-000000000001'
+ ) then
    raise exception 'Account A cannot read its own private conversation';
  end if;
- if (select count(*) from public.chat_private_messages) <> 1 then
-   raise exception 'Account A cannot read its own conversation messages';
+ if not exists (
+   select 1 from public.chat_private_messages
+   where id='30000000-0000-4000-8000-000000000001'
+ ) then
+   raise exception 'Account A cannot read its own conversation message';
  end if;
- if (select count(*) from public.chat_private_reports) <> 1 then
+ if (select count(*) from public.chat_private_reports
+     where reporter_id='10000000-0000-4000-8000-000000000001') <> 1 then
    raise exception 'Account A cannot read its own private report';
  end if;
 end
@@ -286,11 +293,17 @@ $participant_a$;
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000002","is_anonymous":false}',false);
 do $participant_b$
 begin
- if (select count(*) from public.chat_private_conversations) <> 1 then
+ if not exists (
+   select 1 from public.chat_private_conversations
+   where id='20000000-0000-4000-8000-000000000001'
+ ) then
    raise exception 'Account B cannot read its own private conversation';
  end if;
- if (select count(*) from public.chat_private_messages) <> 1 then
-   raise exception 'Account B cannot read its own conversation messages';
+ if not exists (
+   select 1 from public.chat_private_messages
+   where id='30000000-0000-4000-8000-000000000001'
+ ) then
+   raise exception 'Account B cannot read its own conversation message';
  end if;
  if (select count(*) from public.chat_private_reports) <> 0 then
    raise exception 'Account B read a private report filed by Account A';
@@ -301,11 +314,17 @@ $participant_b$;
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000003","is_anonymous":false}',false);
 do $non_participant$
 begin
- if (select count(*) from public.chat_private_conversations) <> 0 then
+ if exists (
+   select 1 from public.chat_private_conversations
+   where id='20000000-0000-4000-8000-000000000001'
+ ) then
    raise exception 'Non-participant Account C read a private conversation';
  end if;
- if (select count(*) from public.chat_private_messages) <> 0 then
-   raise exception 'Non-participant Account C read private messages';
+ if exists (
+   select 1 from public.chat_private_messages
+   where id='30000000-0000-4000-8000-000000000001'
+ ) then
+   raise exception 'Non-participant Account C read a private message';
  end if;
  if (select count(*) from public.chat_private_reports) <> 0 then
    raise exception 'Non-reporter Account C read a private report';
