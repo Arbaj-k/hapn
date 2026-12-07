@@ -21,6 +21,7 @@ as $function$
   select c.id, c.name
   from public.colleges c
   where c.is_active = true
+    and public.is_college_feature_enabled('anonchat', c.id)
   order by (pg_catalog.lower(c.name) like '%vgu%') desc, c.name asc;
 $function$;
 revoke all on function public.get_active_anon_chat_colleges() from public;
@@ -234,7 +235,7 @@ begin
     'chat_match_queue','chat_community_posts','chat_community_comments'] loop
     execute format('drop policy if exists hapn_chat_college_scope on public.%I', t);
     execute format(
-      'create policy hapn_chat_college_scope on public.%I as restrictive for all to authenticated using (college_id = public.current_feature_college_id()) with check (college_id = public.current_feature_college_id())',
+      'create policy hapn_chat_college_scope on public.%I as restrictive for all to authenticated using (college_id = public.current_feature_college_id() or public.is_chat_moderator()) with check (college_id = public.current_feature_college_id() or public.is_chat_moderator())',
       t
     );
   end loop;
@@ -244,11 +245,11 @@ $policies$;
 -- Reports are scoped through their parent message/conversation, not client-supplied college IDs.
 drop policy if exists hapn_chat_report_college_scope on public.chat_reports;
 create policy hapn_chat_report_college_scope on public.chat_reports as restrictive for all to authenticated
-using (exists (select 1 from public.chat_messages m where m.id = chat_reports.message_id and m.college_id = public.current_feature_college_id()))
+using (exists (select 1 from public.chat_messages m where m.id = chat_reports.message_id and (m.college_id = public.current_feature_college_id() or public.is_chat_moderator())))
 with check (exists (select 1 from public.chat_messages m where m.id = chat_reports.message_id and m.college_id = public.current_feature_college_id()));
 drop policy if exists hapn_chat_private_report_college_scope on public.chat_private_reports;
 create policy hapn_chat_private_report_college_scope on public.chat_private_reports as restrictive for all to authenticated
-using (exists (select 1 from public.chat_private_messages m where m.id = chat_private_reports.message_id and m.college_id = public.current_feature_college_id()))
+using (exists (select 1 from public.chat_private_messages m where m.id = chat_private_reports.message_id and (m.college_id = public.current_feature_college_id() or public.is_chat_moderator())))
 with check (exists (select 1 from public.chat_private_messages m where m.id = chat_private_reports.message_id and m.college_id = public.current_feature_college_id()));
 
 -- Matchmaking is now explicitly college-local. Existing rate limits and block checks remain.
