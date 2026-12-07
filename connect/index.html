@@ -43,75 +43,26 @@ Continue with Google
 'use strict';
 const status=(message,error)=>{const el=document.getElementById('status');el.textContent=message;el.className='status'+(error?' error':'');el.style.display='block';};
 const button=document.getElementById('google-login');
-// Preserve safe Share N Care deep links across the Google OAuth round-trip.
-const isSafeBoardPath=value=>{try{const u=new URL(value,location.origin);return u.origin===location.origin&&u.pathname.startsWith('/connect/board/')&&!u.pathname.startsWith('//')?u.pathname+u.search+u.hash:'';}catch(e){return'';}};
-let storedNext='';try{storedNext=sessionStorage.getItem('hapn-connect-next')||'';}catch(e){}
-const requestedNext=new URL(location.href).searchParams.get('next');
-const oauthCallback=new URL(location.href).searchParams.has('code')||location.hash.includes('access_token=')||new URL(location.href).searchParams.has('error')||location.hash.includes('error=');
-if(!requestedNext&&!storedNext&&!oauthCallback){location.replace('/connect/board/');return;}
-const nextPath=isSafeBoardPath(requestedNext)||isSafeBoardPath(storedNext)||'/connect/board/';
-const cleanUrl=new URL(location.href);
-if(cleanUrl.searchParams.has('next')){cleanUrl.searchParams.delete('next');history.replaceState(null,document.title,cleanUrl.pathname+(cleanUrl.search?'?'+cleanUrl.searchParams.toString():'')+cleanUrl.hash);}
-async function completeGoogleLogin(){
- const url=new URL(location.href),code=url.searchParams.get('code');
- const hashParams=new URLSearchParams(location.hash.replace(/^#/,''));
- const accessToken=hashParams.get('access_token');
- const refreshToken=hashParams.get('refresh_token');
- const oauthError=url.searchParams.get('error_description')||url.searchParams.get('error')||hashParams.get('error_description')||hashParams.get('error');
- if(oauthError)throw new Error(oauthError);
- if(code){
-  const {error}=await sb.auth.exchangeCodeForSession(code);
-  if(error)throw error;
-  history.replaceState({},document.title,'/connect/');
- }else if(accessToken){
-  if(!refreshToken)throw new Error('Google sign-in returned an incomplete session. Please try again.');
-  const {error}=await sb.auth.setSession({access_token:accessToken,refresh_token:refreshToken});
-  if(error)throw error;
-  history.replaceState({},document.title,'/connect/');
- }
- const {data:{session},error:sessionError}=await sb.auth.getSession();
- if(sessionError)throw sessionError;
- if(!session){
-  if(code||accessToken||url.searchParams.has('error')||hashParams.has('error'))throw new Error('Google sign-in could not establish a session. Please try again.');
-  return;
- }
- const email=String(session.user.email||'').trim().toLowerCase();
- if(!email||session.user.email_confirmed_at==null){
-  await sb.auth.signOut();throw new Error('Please verify your Hapn account email first.');
- }
- const {data:profile,error:profileError}=await sb.from('profiles').select('role,is_active,college_id,college_email_verified').eq('user_id',session.user.id).maybeSingle();
- if(profileError){
-  console.warn('[connect] student profile lookup failed:',profileError.code||'unknown');
-  throw new Error('We could not load your student profile right now. Please refresh once. Your sign-in has not been removed.');
- }
- if(!profile){
-  location.replace('/profile/?next='+encodeURIComponent(nextPath));
-  return;
- }
- if(profile.role!=='student'||!profile.is_active){
-  throw new Error('This Hapn account is not an active student account. Please contact Hapn support.');
- }
- if(!profile.college_email_verified||!profile.college_id){
-  location.replace('/profile/?next='+encodeURIComponent(nextPath));
-  return;
- }
- const {data:member,error:memberError}=await sb.rpc('ensure_campus_member');
- if(memberError||!member){throw new Error(memberError?.message||'Could not verify your campus membership. Please check your student profile.');}
- try{sessionStorage.removeItem('hapn-connect-next');}catch(e){}
- location.replace(nextPath);
+function safeBoardPath(value){
+ try{const u=new URL(value||'/connect/board/',location.origin);return u.origin===location.origin&&u.pathname.startsWith('/connect/board/')&&!u.pathname.startsWith('//')?u.pathname+u.search+u.hash:'/connect/board/';}
+ catch(_){return '/connect/board/';}
 }
+const nextPath=safeBoardPath(new URL(location.href).searchParams.get('next'));
 button.addEventListener('click',async()=>{
  if(!window.sb){status(window.CE?.setupProblem?.()||'Could not connect to Hapn.',true);return;}
  button.disabled=true;button.textContent='Connecting to Google…';
  try{
-  try{sessionStorage.setItem('hapn-connect-next',nextPath);}catch(e){}
-  const {error}=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+'/connect/',skipBrowserRedirect:false}});
+  const redirectTo=location.origin+'/auth/callback/?next='+encodeURIComponent(nextPath);
+  const {error}=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo}});
   if(error)throw error;
  }catch(error){status(error.message||'Google sign-in could not start.',true);button.disabled=false;button.textContent='Continue with Google';}
 });
 document.addEventListener('DOMContentLoaded',async()=>{
  if(!window.sb){status(window.CE?.setupProblem?.()||'Could not connect to Hapn.',true);button.disabled=true;return;}
- try{await completeGoogleLogin();}catch(error){status(error.message||'Could not verify your account.',true);}
+ try{
+  const {data,error}=await sb.auth.getSession();if(error)throw error;
+  if(data?.session)location.replace('/login/?next='+encodeURIComponent(nextPath));
+ }catch(error){status('We could not verify your saved session. Please sign in again.',true);}
 });
 })();
 </script>
