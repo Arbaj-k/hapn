@@ -1,4 +1,5 @@
 name: DB-02 Forward Inbox Moderation PostgreSQL Runtime
+# Re-run after audit trigger fix and Super Admin Inbox UI wiring.
 
 on:
   push:
