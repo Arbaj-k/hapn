@@ -26,9 +26,9 @@ for n in 1 2 3 4; do
 done
 
 wait || true
-successes="$(grep -l '^success$' "$tmp"/*.result 2>/dev/null | wc -l | tr -d ' ')"
-limited="$(grep -l '^limited$' "$tmp"/*.result 2>/dev/null | wc -l | tr -d ' ')"
-unexpected="$(grep -l '^unexpected$' "$tmp"/*.result 2>/dev/null | wc -l | tr -d ' ')"
+successes="$(awk '$0 == "success" { count++ } END { print count+0 }' "$tmp"/*.result)"
+limited="$(awk '$0 == "limited" { count++ } END { print count+0 }' "$tmp"/*.result)"
+unexpected="$(awk '$0 == "unexpected" { count++ } END { print count+0 }' "$tmp"/*.result)"
 
 if [[ "$successes" != "3" || "$limited" != "1" || "$unexpected" != "0" ]]; then
   echo "FAIL: expected 3 successful inserts and 1 rate-limited insert; got success=$successes limited=$limited unexpected=$unexpected"
