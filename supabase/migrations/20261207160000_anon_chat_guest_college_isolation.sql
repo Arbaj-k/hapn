@@ -269,8 +269,8 @@ declare
   v_rate public.chat_match_rate_limits%rowtype;
   v_has_queue boolean := false;
 begin
-  if v_uid is null or not coalesce(((select auth.jwt())->>'is_anonymous')::boolean, false) then
-    raise exception 'Anonymous guest session required' using errcode = '42501';
+  if v_uid is null then
+    raise exception 'Authenticated chat session required' using errcode = '42501';
   end if;
   if v_college is null or not public.is_college_feature_enabled('anonchat',v_college) then
     raise exception 'Anonymous Chat is currently disabled for your selected college' using errcode = '42501';
