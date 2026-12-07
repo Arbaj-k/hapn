@@ -28,7 +28,7 @@ The sampled HTML responses also returned `Access-Control-Allow-Origin: *`. These
 - Free GitHub Actions Pages build and WEB-01 tests passed: run `47813031843` (build and deploy jobs successful). The Cloudflare Worker smoke workflow also passed: run `47813031931`.
 - The build generated SHA-384 SRI `sha384-UagCvVPT5XXA0Hx+nJYUAGBFseHT9zBgpJMSebsAxl9lciTwbT+39j5VfRjdP5Tp` from the committed local SDK bytes.
 - Live checks after deployment covered `/`, `/submit-event/`, `/profile/`, `/chat/`, `/connect/board/`, `/send-message/`, `/admin/login.html`, a 404 route, `www.hapn.info`, and the vendored SDK asset. All sampled Hapn-host responses had CSP, HSTS and `nosniff`; wildcard CORS headers were absent. The SDK asset returned HTTP 200 as JavaScript, and live HTML used the local SDK with the same SRI hash.
-- Cloudflare Worker `college-event-site` was updated on 2026-12-07. Live responses no longer expose the sampled wildcard CORS header. Fastly debug headers from the report were not present in current sampled responses.
+- Cloudflare Worker `college-event-site` was updated on 2026-12-07 (latest Worker upload at 11:50:53Z). Live responses no longer expose the sampled wildcard CORS header and now include `X-Permitted-Cross-Domain-Policies: none`. Fastly debug headers from the report were not present in current sampled responses.
 
 ## Residual compatibility decisions
 
@@ -36,7 +36,7 @@ The sampled HTML responses also returned `Access-Control-Allow-Origin: *`. These
 - The PDF handoff does not list the exact ZAP-02 URLs. Wildcard CORS was removed from Hapn-host responses; public Supabase API CORS must be assessed separately because the browser app calls Supabase directly. Do not remove those API headers without endpoint-specific evidence.
 - Google Tag Manager is dynamic and was not pinned with a brittle SRI hash. Cloudflare Insights already has SRI.
 - No HSTS `includeSubDomains` or preload: complete subdomain readiness was not established.
-- No COEP/COOP/CORP isolation headers: compatibility with Google/Firebase/OneSignal and embedded third-party resources has not been established. The lower-priority `X-Permitted-Cross-Domain-Policies` header remains absent.
+- No COEP/COOP/CORP isolation headers: compatibility with Google/Firebase/OneSignal and embedded third-party resources has not been established. The lower-priority `X-Permitted-Cross-Domain-Policies: none` header was added to the Worker and confirmed on live responses.
 - No blanket restriction on external images or connections was introduced.
 
 ## Status
