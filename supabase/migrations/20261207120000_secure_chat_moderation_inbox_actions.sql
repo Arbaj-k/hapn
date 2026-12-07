@@ -43,6 +43,40 @@ $function$;
 revoke all on function public.is_chat_moderator() from public, anon;
 grant execute on function public.is_chat_moderator() to authenticated;
 
+-- Replace the previous broad Super Admin branch with the live-session/AAL2
+-- moderator predicate. College Admins retain only their non-chat college scope.
+drop policy if exists "Hapn admins read routed inbox" on public.hapn_inbox;
+create policy "Hapn admins read routed inbox"
+  on public.hapn_inbox for select to authenticated
+  using (
+    public.is_chat_moderator()
+    or (
+      coalesce(source_type, '') <> all (array['chat_report','private_chat_report'])
+      and public.is_college_admin()
+      and college_id = public.current_college_id()
+    )
+  );
+
+drop policy if exists "Hapn admins update routed inbox" on public.hapn_inbox;
+create policy "Hapn admins update routed inbox"
+  on public.hapn_inbox for update to authenticated
+  using (
+    public.is_chat_moderator()
+    or (
+      coalesce(source_type, '') <> all (array['chat_report','private_chat_report'])
+      and public.is_college_admin()
+      and college_id = public.current_college_id()
+    )
+  )
+  with check (
+    public.is_chat_moderator()
+    or (
+      coalesce(source_type, '') <> all (array['chat_report','private_chat_report'])
+      and public.is_college_admin()
+      and college_id = public.current_college_id()
+    )
+  );
+
 create table if not exists public.chat_moderation_audit (
   id bigint generated always as identity primary key,
   actor_id uuid,
