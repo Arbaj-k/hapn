@@ -3,7 +3,6 @@
 const cfg=window.CE_CONFIG;
 if(!cfg||!cfg.SUPABASE_URL||!cfg.SUPABASE_ANON_KEY){const n=document.getElementById("connectionNotice");if(n)n.textContent="Chat configuration did not load. Check js/config.js.";throw new Error("Hapn chat config missing");}
 if(!window.supabase||typeof window.supabase.createClient!=="function"){const n=document.getElementById("connectionNotice");if(n)n.textContent="Chat library failed to load. Check your connection and reload.";throw new Error("Supabase JS library missing");}
-const legacyChatClient=window.supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY,{auth:{storageKey:'hapn-chat-preview-auth-v1',persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
 let supabase=window.sb||null;
 let currentUser=null, nickname="", currentRoom="campus", channel=null, sending=false, privateConversation=null, matchTimer=null, privateEndTimer=null, matching=false, isSearching=false, typingTimer=null, typingHideTimer=null, replyTo=null;
 const blockedUsers=new Set();
@@ -205,18 +204,12 @@ form.addEventListener('submit',async e=>{e.preventDefault();if(currentRoom==='he
   supabase=window.sb;
   currentUser=primary.data.session.user;
  }else{
-  // Compatibility only: continue an already-existing legacy anonymous session.
-  // New anonymous Auth users are never created by this page.
-  const legacy=await legacyChatClient.auth.getSession();
-  if(legacy.error)throw legacy.error;
-  if(legacy.data&&legacy.data.session&&legacy.data.session.user&&legacy.data.session.user.is_anonymous===true){
-   supabase=legacyChatClient;
-   currentUser=legacy.data.session.user;
-  }else{
-   const next=location.pathname+location.search;
-   location.replace('/login/?next='+encodeURIComponent(next));
-   return;
-  }
+  // Anonymous Auth sessions have no trusted college membership mapping.
+  // Require the shared Hapn account session so the college feature gate
+  // evaluates the student's real, database-backed college.
+  const next=location.pathname+location.search;
+  location.replace('/login/?next='+encodeURIComponent(next));
+  return;
  }
  const featureAccess=await supabase.rpc('is_my_college_feature_enabled',{p_feature_key:'anonchat'});
  if(featureAccess.error)throw featureAccess.error;
