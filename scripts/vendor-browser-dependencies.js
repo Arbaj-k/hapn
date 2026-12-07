@@ -32,7 +32,7 @@ function vendorSupabaseScripts(root = ROOT) {
       if (!srcMatch) return tag;
       const url = srcMatch[2];
       const version = url.slice(REMOTE_PREFIX.length).split(/[/?#]/, 1)[0];
-      if (version !== "2" && !/^2\\.\\d+\\.\\d+$/.test(version)) {
+      if (version !== "2" && !/^2\.\d+\.\d+$/.test(version)) {
         throw new Error("Unsupported Supabase JS major/version in " + file + ": " + url);
       }
       let next = tag.replace(srcMatch[0], 'src="' + LOCAL_SRC + '"');
