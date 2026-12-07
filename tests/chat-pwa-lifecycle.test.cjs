@@ -23,8 +23,8 @@ for (const page of [canonicalChat, roomChat]) {
   assert.match(page, /anonymous-chat-v3\.js\?v=29-college-feature-gate/);
   assert.ok(page.indexOf('/js/supabase.js') < page.indexOf('anonymous-chat-v3.js'));
 }
-assert.doesNotMatch(chatClient, /legacyChatClient|is_anonymous/);
-assert.match(chatClient, /Anonymous Auth sessions have no trusted college membership mapping/);
+assert.doesNotMatch(chatClient, /legacyChatClient/);
+assert.match(chatClient, /get_active_anon_chat_colleges/);
 assert.match(chatClient, /signInAnonymously\(\)/);
 
 console.log('Chat route, college-linked auth and PWA update lifecycle checks passed.');
