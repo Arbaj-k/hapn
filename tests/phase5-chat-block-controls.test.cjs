@@ -38,7 +38,7 @@ assert.match(chat, /get_or_create_chat_nickname/);
 assert.doesNotMatch(chat, /signInAnonymously\(\)/, 'Chat must not create new anonymous Auth identities');
 assert.match(chat, /window\.sb\.auth\.getSession\(\)/);
 assert.match(chat, /Anonymous Auth sessions have no trusted college membership mapping/);
-assert.match(chat, /location\.replace\('\/login\/?next='/, 'Guests must sign in before entering chat');
+assert.ok(chat.includes("location.replace('/login/?next='"), 'Guests must sign in before entering chat');
 assert.match(chatHome, /id="manageBlocks"/);
 assert.match(chatRoom, /id="manageBlocks"/);
 assert.match(studentHeader, /\['Anonchat','\/chat\/'\]/, 'Campus Board student menu must link to Anonchat');
