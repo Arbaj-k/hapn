@@ -152,6 +152,8 @@ do $super_admin_allowed$
 begin
  if not public.is_chat_moderator() then raise exception 'Valid Super Admin session rejected'; end if;
  if (select count(*) from public.hapn_inbox) <> 2 then raise exception 'Super Admin cannot review routed chat reports'; end if;
+ update public.chat_reports set status='resolved' where id='50000000-0000-4000-8000-000000000001';
+ update public.chat_private_reports set status='resolved' where id='60000000-0000-4000-8000-000000000001';
  if not public.hide_reported_chat_message('70000000-0000-4000-8000-000000000001') then raise exception 'Public report action failed'; end if;
  if not public.hide_reported_chat_message('70000000-0000-4000-8000-000000000002') then raise exception 'Private report action failed'; end if;
 end
@@ -172,14 +174,26 @@ begin
  if (select deleted_at from public.chat_private_messages where id='30000000-0000-4000-8000-000000000002') is not null then
    raise exception 'Unreported private message was hidden';
  end if;
- if (select count(*) from public.chat_moderation_audit where actor_id='10000000-0000-4000-8000-000000000002') <> 2 then
-   raise exception 'Expected exactly two audited message-hide events';
+ if (select count(*) from public.chat_moderation_audit where actor_id='10000000-0000-4000-8000-000000000002') <> 4 then
+   raise exception 'Expected two report-status and two message-hide audit events';
+ end if;
+ if (select count(*) from public.chat_moderation_audit where actor_id='10000000-0000-4000-8000-000000000002' and event_type in ('public_report_status_changed','private_report_status_changed')) <> 2 then
+   raise exception 'Report-status trigger events were not recorded';
+ end if;
+ if (select count(*) from public.chat_moderation_audit where actor_id='10000000-0000-4000-8000-000000000002' and event_type in ('public_message_hidden','private_message_hidden')) <> 2 then
+   raise exception 'Message-hide trigger events were not recorded';
  end if;
  begin
    update public.chat_moderation_audit set actor_role='tampered';
-   raise exception 'Audit log mutation was allowed';
+   raise exception 'Audit log UPDATE was allowed';
  exception when others then
-   if sqlerrm = 'Audit log mutation was allowed' then raise; end if;
+   if sqlerrm = 'Audit log UPDATE was allowed' then raise; end if;
+ end;
+ begin
+   delete from public.chat_moderation_audit;
+   raise exception 'Audit log DELETE was allowed';
+ exception when others then
+   if sqlerrm = 'Audit log DELETE was allowed' then raise; end if;
  end;
 end
 $final_assertions$;
