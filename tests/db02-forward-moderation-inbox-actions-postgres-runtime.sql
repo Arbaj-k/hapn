@@ -10,7 +10,7 @@ $roles$;
 
 create schema auth;
 create table auth.users(id uuid primary key);
-create table auth.sessions(id uuid primary key, user_id uuid not null references auth.users(id));
+create table auth.sessions(id uuid primary key, user_id uuid not null references auth.users(id), aal text not null default 'aal1', not_after timestamptz);
 create or replace function auth.jwt() returns jsonb language sql stable as $$
   select coalesce(nullif(current_setting('request.jwt.claims',true),''),'{}')::jsonb
 $$;
@@ -57,9 +57,9 @@ insert into auth.users values
  ('10000000-0000-4000-8000-000000000001'),
  ('10000000-0000-4000-8000-000000000002'),
  ('10000000-0000-4000-8000-000000000003');
-insert into auth.sessions values
- ('11000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000002'),
- ('11000000-0000-4000-8000-000000000003','10000000-0000-4000-8000-000000000003');
+insert into auth.sessions(id,user_id,aal) values
+ ('11000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000002','aal2'),
+ ('11000000-0000-4000-8000-000000000003','10000000-0000-4000-8000-000000000003','aal2');
 insert into public.profiles values
  ('10000000-0000-4000-8000-000000000001','student',true),
  ('10000000-0000-4000-8000-000000000002','super_admin',true),
@@ -196,6 +196,12 @@ begin
    raise exception 'Audit log DELETE was allowed';
  exception when others then
    if sqlerrm = 'Audit log DELETE was allowed' then raise; end if;
+ end;
+ begin
+   truncate public.chat_moderation_audit;
+   raise exception 'Audit log TRUNCATE was allowed';
+ exception when others then
+   if sqlerrm = 'Audit log TRUNCATE was allowed' then raise; end if;
  end;
 end
 $final_assertions$;
