@@ -118,10 +118,10 @@ assert.equal((profile.match(/Manual verification request submitted\. Your assign
 assert.match(header, /sb\.auth\.signOut/);
 assert.match(confirm, /action:'confirm'/);
 assert.match(confirm, /return_path/);
-assert.match(connect, /from\('profiles'\)/);
+assert.match(connect, /Create your Hapn account with any confirmed email/);
+assert.match(connect, /Add your name and college in My Profile/);
 assert.match(connect, /hapn-account-signup/);
-assert.match(connect, /college_email_verified/);
-assert.match(connect, /rpc\('ensure_campus_member'\)/);
+assert.match(connect, /href="\/signup\/?next=%2Fconnect%2Fboard%2F"/);
 assert.ok(!connect.includes("session.user.app_metadata?.provider!=='google'"), 'Campus Board must accept the unified Hapn Auth identity');
 assert.match(profilePage, /id="account-settings"/);
 assert.match(adminPage, /College verification/);
