@@ -1,4 +1,5 @@
 name: DB-04 Event Submission Rate Limit PostgreSQL Runtime
+# Free GitHub Actions PostgreSQL 16 regression suite.
 
 on:
   push:
