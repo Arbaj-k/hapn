@@ -199,7 +199,18 @@ async function run() {
       await rolePage.locator('#email').fill(scenario.role+'@example.test');
       await rolePage.locator('#password').fill('test-password-123');
       await rolePage.locator('#login-submit').click();
-      await rolePage.waitForURL('**'+scenario.expected);
+      try {
+        await rolePage.waitForURL('**'+scenario.expected,{timeout:10000});
+      } catch (error) {
+        const state=await rolePage.evaluate(()=>({
+          href:location.href,
+          notice:document.querySelector('#account-notice')?.textContent||'',
+          calls:window.__phase4Calls||[],
+          session:localStorage.getItem('phase4-browser-session'),
+          role:localStorage.getItem('phase4-browser-role')
+        })).catch(()=>({href:rolePage.url(),evaluationFailed:true}));
+        throw new Error('Role redirect diagnostic for '+scenario.role+': '+JSON.stringify(state)+'; original='+error.message);
+      }
       assert.equal(new URL(rolePage.url()).pathname,scenario.expected,
         scenario.role+' must not enter the Student Profile');
       await rolePage.close();
