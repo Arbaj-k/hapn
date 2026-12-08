@@ -28,6 +28,7 @@ const server=http.createServer((req,res)=>{
     await page.route('**/js/config.js',route=>route.fulfill({status:200,contentType:'text/javascript',body:''}));
     await page.route('**/js/common.js*',route=>route.fulfill({status:200,contentType:'text/javascript',body:`
       window.CE={CATEGORIES:['Technical','Workshop','Hackathon','Cultural','Sports','Career','Other'],
+        setupProblem:()=>'',
         auth:{requireAdmin:async()=>{document.getElementById('gate').hidden=true;document.getElementById('admin-content').hidden=false;return {id:'99999999-9999-4999-8999-999999999999'};}},
         esc:v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),
         posterSrc:v=>v||'',toast:()=>{},showNotice:(el,msg)=>{el.textContent=msg;el.hidden=false;}};
