@@ -27,7 +27,7 @@ const server=http.createServer((req,res)=>{
     await page.route('**/qrcode@1.5.4/build/qrcode.min.js',route=>route.fulfill({status:200,contentType:'text/javascript',body:'window.QRCode={toCanvas:async()=>{}};'}));
     await page.route('**/js/config.js',route=>route.fulfill({status:200,contentType:'text/javascript',body:''}));
     await page.route('**/js/common.js*',route=>route.fulfill({status:200,contentType:'text/javascript',body:`
-      window.CE={CATEGORIES:['Technical','Workshop','Hackathon','Cultural','Sports','Career','Other'],
+      window.CE={CATEGORIES:['Technical','Workshop','Hackathon','Cultural','Sports','Career','Other'],\n        currentProfile:{role:'college_admin',college_id:'cccccccc-cccc-4ccc-8ccc-cccccccccccc'},
         setupProblem:()=>'',
         auth:{requireAdmin:async()=>{document.getElementById('gate').hidden=true;document.getElementById('admin-content').hidden=false;return {id:'99999999-9999-4999-8999-999999999999'};}},
         esc:v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),
@@ -42,7 +42,7 @@ const server=http.createServer((req,res)=>{
         internal_registration_deadline:'${eventDate}T12:00:00+05:30'};
       window.sb={
         auth:{getSession:async()=>({data:{session:{user:{id:'99999999-9999-4999-8999-999999999999'}}},error:null}),getUser:async()=>({data:{user:{id:'99999999-9999-4999-8999-999999999999'}},error:null})},
-        from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:event,error:null})})})}),
+        from:(table)=>{window.__fromCalls=window.__fromCalls||[];window.__fromCalls.push(table);return {select:()=>({eq:()=>({maybeSingle:async()=>({data:table==='events'?event:null,error:null})})})};},
         rpc:async(name)=>{window.__rpcCalls=window.__rpcCalls||[];window.__rpcCalls.push(name);
           if(name==='college_event_registration_roster')return {data:[],error:null};
           if(name==='college_event_attendance_session_status')return {data:sessionOpen?[{session_id:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',opened_at:'${sessionOpenedAt}'}]:[],error:null};
@@ -59,7 +59,7 @@ const server=http.createServer((req,res)=>{
     const errors=[];const consoleMessages=[];page.on('pageerror',error=>errors.push(error.message));
     page.on('console',msg=>{if(msg.type()==='error'||msg.type()==='warning')consoleMessages.push(msg.type()+': '+msg.text());});
     await page.goto('http://127.0.0.1:'+server.address().port+'/admin/add-event.html?id=aaaaaaaa-0000-4000-8000-000000000001',{waitUntil:'networkidle'});
-    try { await page.getByText('Attendance is open').waitFor({timeout:10000}); }
+    try {\n      await page.getByText('Edit event',{exact:true}).waitFor({timeout:5000});\n      await page.waitForFunction(()=>document.getElementById('registration_mode')?.value==='internal',{timeout:5000});\n      await page.getByText('Attendance is open').waitFor({timeout:10000});\n    }
     catch (error) {
       const diagnostic=await page.evaluate(()=>({
         page:document.body.getAttribute('data-page'),
@@ -68,7 +68,7 @@ const server=http.createServer((req,res)=>{
         adminHidden:document.getElementById('admin-content')?.hidden,
         registrationMode:document.getElementById('registration_mode')?.value,
         category:Array.from(document.querySelectorAll('input[name=\"event-category\"]:checked')).map(el=>el.value),
-        rpcCalls:window.__rpcCalls||[]
+        rpcCalls:window.__rpcCalls||[],fromCalls:window.__fromCalls||[]
       }));
       throw new Error('Attendance panel diagnostic: '+JSON.stringify({diagnostic,errors,consoleMessages})+'; original: '+error.message);
     }
