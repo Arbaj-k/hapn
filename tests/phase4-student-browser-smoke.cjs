@@ -206,6 +206,8 @@ async function run() {
       {role:'super_admin', expected:'/admin/super-admin.html'}
     ]) {
       const rolePage=await browser.newPage();
+      const navigationHistory=[];
+      rolePage.on('framenavigated',frame=>{if(frame===rolePage.mainFrame())navigationHistory.push(frame.url());});
       await rolePage.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0',route=>route.fulfill({status:200,contentType:'application/javascript',body:mockSupabase}));
       await rolePage.addInitScript(role=>localStorage.setItem('phase4-browser-role',role),scenario.role);
       await rolePage.goto(base+'/login/');
@@ -215,13 +217,8 @@ async function run() {
       try {
         await rolePage.waitForURL(url=>url.pathname===scenario.expected,{timeout:10000});
       } catch(error) {
-        const diagnostic=await rolePage.evaluate(()=>({
-          href:location.href,
-          notice:document.querySelector('#account-notice')?.textContent||'',
-          profileLookups:window.__phase4ProfileLookups||[],
-          authCalls:window.__phase4Calls.filter(call=>call[0]==='signInWithPassword')
-        }));
-        throw new Error(scenario.role+' role redirect failed: '+JSON.stringify(diagnostic)+'; '+error.message);
+        throw new Error(scenario.role+' role redirect failed; current URL: '+rolePage.url()+
+          '; navigation history: '+JSON.stringify(navigationHistory)+'; '+error.message);
       }
       assert.equal(new URL(rolePage.url()).pathname,scenario.expected,
         scenario.role+' must not enter the Student Profile');
