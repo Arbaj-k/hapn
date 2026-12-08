@@ -114,6 +114,12 @@ assert.ok(publicEventsJs.includes('event-poster-card'), 'Spotlight slides must u
 assert.ok(publicEventsJs.includes('featured-poster'), 'Spotlight cards must render the event poster');
 assert.ok(publicEventsJs.includes("Boolean(String(ev.poster_url || '').trim())"), 'Events without posters must be excluded');
 assert.ok(publicEventsJs.includes("box.hidden = true"), 'Empty Spotlight must be hidden');
+assert.ok(publicEventsJs.includes('past-events-toggle') && publicEventsJs.includes("state.showPast ? 'Hide' : 'Show'") && publicEventsJs.includes('state.showPast ? past : []'), 'Past events must be collapsed behind a visible control by default');
+assert.ok(publicEventsJs.includes('carousel-dots'), 'Campus Spotlight must render pagination dots');
+assert.ok(publicEventsJs.includes("dot.addEventListener('click'"), 'Campus Spotlight pagination dots must navigate');
+assert.ok(home.includes('fest-carousel-section section') && home.includes('aria-labelledby="fest-carousel-title" hidden'), 'Empty College Fests section must remain hidden until content is loaded');
+const festCarouselJs = read('js/fest-carousel.js');
+assert.ok(festCarouselJs.includes('if(section)section.hidden=false'), 'College Fests section must only become visible when published fests exist');
 assert.ok(publicEventsJs.includes("matchMedia('(prefers-reduced-motion: reduce)')"), 'Spotlight autoplay must respect reduced-motion preferences');
 assert.ok(campusBoard.includes('mark_sharencare_opened'));
 assert.ok(campusBoard.includes('params.get(\'post\')'));
