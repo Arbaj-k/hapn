@@ -9,7 +9,7 @@
   const CE = window.CE;
   const publicDb = window.sbPublic || window.sb;
   const LIST_COLUMNS = 'id,title,poster_url,date,time,end_date,end_time,venue,category,short_description,registration_deadline,registration_link,registration_mode,registration_capacity,internal_registration_deadline,is_featured,is_pinned,college_id,visibility_scope';
-  const state = { events: [], colleges: [], category: 'All', query: '', selectedDate: '', college: '' };
+  const state = { events: [], colleges: [], category: 'All', query: '', selectedDate: '', college: '', showPast: false };
   let shareCareCache = { key: '', at: 0, data: null, error: false };
   let shareCarePending = null;
   let shareCareAutoTimer = null;
@@ -112,6 +112,8 @@
     const grid = document.getElementById('events-grid');
     const count = document.getElementById('results-count');
     const list = filtered();
+    const upcoming = list.filter((ev) => CE.eventStatus(ev) === 'upcoming');
+    const past = list.filter((ev) => CE.eventStatus(ev) !== 'upcoming');
     grid.setAttribute('aria-busy', 'false');
 
     if (!list.length) {
@@ -120,8 +122,13 @@
       count.textContent = '';
       return;
     }
-    grid.innerHTML = list.map(cardHtml).join('');
-    count.textContent = list.length + (list.length === 1 ? ' event' : ' events');
+    const visible = upcoming.concat(state.showPast ? past : []);
+    grid.innerHTML = visible.map(cardHtml).join('') +
+      (past.length ? '<div class="past-events-toggle-wrap"><button type="button" class="past-events-toggle" aria-expanded="' + state.showPast + '">' +
+        (state.showPast ? 'Hide' : 'Show') + ' past events (' + past.length + ')</button></div>' : '');
+    count.textContent = upcoming.length + (upcoming.length === 1 ? ' upcoming event' : ' upcoming events');
+    const toggle = grid.querySelector('.past-events-toggle');
+    if (toggle) toggle.addEventListener('click', () => { state.showPast = !state.showPast; renderList(); });
   }
 
   function renderChips() {
@@ -287,7 +294,10 @@
     box.innerHTML = '<div class="featured-head"><div class="featured-heading-copy"><span class="ticket-label">Campus Spotlight</span><p class="featured-subtitle">' +
       count + (count === 1 ? ' upcoming event poster' : ' upcoming event posters') +
       ' · swipe to explore</p></div><div class="carousel-controls"><button type="button" class="carousel-prev" aria-label="Previous poster">‹</button><button type="button" class="carousel-next" aria-label="Next poster">›</button></div></div>' +
-      '<div class="featured-carousel" role="region" aria-label="Upcoming event posters" tabindex="0">' + slides.join('') + '</div>';
+      '<div class="featured-carousel" role="region" aria-label="Upcoming event posters" tabindex="0">' + slides.join('') + '</div>' +
+      (count > 1 ? '<div class="carousel-dots" role="group" aria-label="Choose event poster">' + posters.map((ev, i) =>
+        '<button type="button" class="carousel-dot' + (i === 0 ? ' is-active' : '') + '" data-slide="' + i + '" aria-label="Show poster ' + (i + 1) + ' of ' + count + '" aria-pressed="' + (i === 0) + '"></button>'
+      ).join('') + '</div>' : '');
 
     const rail = box.querySelector('.featured-carousel');
     const allCards = rail ? Array.from(rail.querySelectorAll('.featured-card')) : [];
@@ -303,12 +313,17 @@
       if (!renderedCount) return;
       activeIndex = Math.max(0, Math.min(renderedCount - 1, Number(index) || 0));
       allCards.forEach((card, i) => {
-        card.classList.toggle('is-active', i === index);
-        card.classList.toggle('stack-next', i === (index + 1) % renderedCount);
-        card.classList.toggle('stack-next-2', i === (index + 2) % renderedCount && count > 2);
-        card.classList.toggle('stack-prev', i === (index - 1 + count) % renderedCount && count > 1);
-        card.classList.toggle('stack-prev-2', i === (index - 2 + count) % renderedCount && count > 3);
-        card.setAttribute('aria-hidden', String(i !== index));
+        card.classList.toggle('is-active', i === activeIndex);
+        card.classList.toggle('stack-next', i === (activeIndex + 1) % renderedCount);
+        card.classList.toggle('stack-next-2', i === (activeIndex + 2) % renderedCount && count > 2);
+        card.classList.toggle('stack-prev', i === (activeIndex - 1 + count) % renderedCount && count > 1);
+        card.classList.toggle('stack-prev-2', i === (activeIndex - 2 + count) % renderedCount && count > 3);
+        card.setAttribute('aria-hidden', String(i !== activeIndex));
+      });
+      box.querySelectorAll('.carousel-dot').forEach((dot, i) => {
+        const active = i === activeIndex;
+        dot.classList.toggle('is-active', active);
+        dot.setAttribute('aria-pressed', String(active));
       });
     };
     const goTo = (index, behavior) => {
@@ -364,6 +379,10 @@
     });
     box.querySelector('.carousel-prev').addEventListener('click', () => goTo(activeIndex - 1));
     box.querySelector('.carousel-next').addEventListener('click', () => goTo(activeIndex + 1));
+    box.querySelectorAll('.carousel-dot').forEach((dot) => {
+      dot.addEventListener('click', () => goTo(Number(dot.dataset.slide)));
+    });
+    if (renderedCount < 2) box.querySelector('.carousel-controls').hidden = true;
 
     let autoplay = null;
     let paused = false;
