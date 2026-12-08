@@ -10,6 +10,7 @@
   'use strict';
 
   const CE = (window.CE = window.CE || {});
+  const DENIED_MESSAGE = 'Access Denied — You do not have administrator permission.';
   // Defense in depth: end an unattended admin session after 15 minutes.
   // This does not replace server-side authorization or protect against active XSS.
   const IDLE_TIMEOUT_MS = 15 * 60 * 1000;
