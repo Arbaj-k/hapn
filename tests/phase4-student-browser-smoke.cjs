@@ -23,6 +23,7 @@ const mockSupabase = `(() => {
   let session = JSON.parse(localStorage.getItem('phase4-browser-session') || 'null');
   let manualPending = false;
   window.__phase4Calls = JSON.parse(localStorage.getItem('phase4-browser-calls') || '[]');
+  window.__phase4ProfileLookups = [];
   const record = entry => { window.__phase4Calls.push(entry); localStorage.setItem('phase4-browser-calls',JSON.stringify(window.__phase4Calls)); };
   const saveSession = value => { session=value; if(value)localStorage.setItem('phase4-browser-session',JSON.stringify(value)); else localStorage.removeItem('phase4-browser-session'); };
   const ok = data => ({data,error:null});
@@ -45,11 +46,23 @@ const mockSupabase = `(() => {
     const q = {
       select(){return q;},
       eq(){return q;},
-      maybeSingle: async () => ok(table==='profiles' ? {
-        user_id:user.id,email:user.email,full_name:'Browser Student',role:(session?.user?.email?.startsWith('college_admin@')?'college_admin':session?.user?.email?.startsWith('super_admin@')?'super_admin':(localStorage.getItem('phase4-browser-role')||'student')),is_active:true,
-        college_id:'college-test',phone:null,department:null,graduation_year:null,bio:null,avatar_path:null,
-        college_email:null,college_email_verified:false,verified_campus_badge:false
-      } : null),
+      maybeSingle: async () => {
+        const currentUser=session?.user || user;
+        // The browser fixture explicitly seeds a database role for role-routing
+        // cases. Prefer that value so the mocked profile remains deterministic,
+        // and make its user_id/email match the active Auth session.
+        const simulatedRole=localStorage.getItem('phase4-browser-role');
+        const inferredRole=currentUser.email?.startsWith('college_admin@')?'college_admin'
+          :currentUser.email?.startsWith('super_admin@')?'super_admin':'student';
+        const profile=table==='profiles' ? {
+          user_id:currentUser.id,email:currentUser.email,full_name:'Browser Student',
+          role:simulatedRole || inferredRole,is_active:true,
+          college_id:'college-test',phone:null,department:null,graduation_year:null,bio:null,avatar_path:null,
+          college_email:null,college_email_verified:false,verified_campus_badge:false
+        } : null;
+        if(table==='profiles')window.__phase4ProfileLookups.push({userId:currentUser.id,role:profile.role});
+        return ok(profile);
+      },
       order: async () => ok([{id:'college-test',name:'Test College'}])
     };
     return q;
@@ -187,32 +200,39 @@ async function run() {
     assert.match(page.url(),/login\/\?next=/);
 
     // Role isolation: the same shared Supabase Auth identity system must
-    // route each database role to its own entry point after password login.
+    // route each database role to its own authenticated destination after password login.
     for (const scenario of [
-      {role:'college_admin', expected:'/admin/login.html'},
-      {role:'super_admin', expected:'/admin/super-admin-login.html'}
+      {role:'college_admin', expected:'/admin/dashboard.html'},
+      {role:'super_admin', expected:'/admin/super-admin.html'}
     ]) {
       const rolePage=await browser.newPage();
-      await rolePage.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0',route=>route.fulfill({status:200,contentType:'application/javascript',body:mockSupabase}));
+      const navigationHistory=[];
+      rolePage.on('framenavigated',frame=>{if(frame===rolePage.mainFrame())navigationHistory.push(frame.url());});
+      await rolePage.route(/^https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@/,route=>route.fulfill({status:200,contentType:'application/javascript',body:mockSupabase}));
       await rolePage.addInitScript(role=>localStorage.setItem('phase4-browser-role',role),scenario.role);
       await rolePage.goto(base+'/login/');
       await rolePage.locator('#email').fill(scenario.role+'@example.test');
       await rolePage.locator('#password').fill('test-password-123');
       await rolePage.locator('#login-submit').click();
-      await rolePage.waitForURL('**'+scenario.expected);
+      try {
+        await rolePage.waitForURL(url=>url.pathname===scenario.expected,{timeout:10000});
+      } catch(error) {
+        throw new Error(scenario.role+' role redirect failed; current URL: '+rolePage.url()+
+          '; navigation history: '+JSON.stringify(navigationHistory)+'; '+error.message);
+      }
       assert.equal(new URL(rolePage.url()).pathname,scenario.expected,
         scenario.role+' must not enter the Student Profile');
       await rolePage.close();
     }
 
     // Even a manually opened Student Profile must redirect active admins
-    // before the profile shell becomes visible.
+    // to their own authenticated destination before the profile shell appears.
     for (const scenario of [
-      {role:'college_admin', expected:'/admin/login.html'},
-      {role:'super_admin', expected:'/admin/super-admin-login.html'}
+      {role:'college_admin', expected:'/admin/dashboard.html'},
+      {role:'super_admin', expected:'/admin/super-admin.html'}
     ]) {
       const rolePage=await browser.newPage();
-      await rolePage.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0',route=>route.fulfill({status:200,contentType:'application/javascript',body:mockSupabase}));
+      await rolePage.route(/^https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@/,route=>route.fulfill({status:200,contentType:'application/javascript',body:mockSupabase}));
       await rolePage.addInitScript(role=>{
         localStorage.setItem('phase4-browser-role',role);
         localStorage.setItem('phase4-browser-session',JSON.stringify({
