@@ -287,7 +287,7 @@ jobs:
       - name: Install isolated Chromium browser test dependency
         run: |
           npm install --no-save playwright@1.58.2
-          npx playwright install --with-deps chromium
+          npx playwright install chromium
       - name: Exercise admin MFA and role-routing pages in Chromium
         run: node tests/admin-mfa-browser-smoke.cjs
       - name: Exercise Phase 2 unified Auth foundation in Chromium
@@ -324,6 +324,6 @@ jobs:
       - name: Install isolated Chromium browser test dependency
         run: |
           npm install --no-save playwright@1.58.2
-          npx playwright install --with-deps chromium
+          npx playwright install chromium
       - name: Exercise Anonymous Chat guest onboarding in Chromium
         run: node tests/anon-chat-guest-college-isolation-browser-smoke.cjs
