@@ -539,7 +539,8 @@ p { margin: 0 0 1rem; }
   .featured-poster { aspect-ratio:16 / 9; }
   .featured-copy { padding:1rem; }
   .featured-copy h3 { font-size:1.08rem; }
-  .carousel-controls { display:none; }
+  #next-up .carousel-controls { display:flex; }
+  #next-up .carousel-controls button { width:2.25rem; height:2.25rem; }
 }
 
 
@@ -2514,8 +2515,16 @@ body[data-page="home"] .home-calendar {
   font-weight:700;
   text-decoration:none;
 }
-/* No pagination dots are rendered; keep the rail free of their old reserved space. */
+/* Campus Spotlight pagination and active/past event controls. */
 #next-up .featured-carousel { padding-bottom:8px; }
+#next-up .carousel-dots { padding:4px 0 10px; }
+#next-up .carousel-dot { background:rgba(255,255,255,.42); }
+#next-up .carousel-dot.is-active { background:#fff; }
+#next-up .carousel-controls button { display:grid; place-items:center; }
+.past-events-toggle-wrap { grid-column:1/-1; display:flex; justify-content:center; padding:8px 0 4px; }
+.past-events-toggle { border:1px solid var(--line); border-radius:999px; padding:10px 16px; background:#fff; color:var(--ink); font:inherit; font-weight:700; cursor:pointer; }
+.past-events-toggle:hover { border-color:var(--blue); }
+.fest-carousel-section[hidden] { display:none!important; }
 
 /* Use the same five primary links on desktop and mobile. */
 .site-header .nav a:not(.mobile-primary-link) { display:none !important; }
