@@ -1,18 +1,15 @@
 /*
  * Admin authentication.
- *  - Login page: signs in with Supabase Auth, then checks the "admins" table.
- *  - Admin pages: CE.auth.requireAdmin() blocks the page unless the signed-in
- *    user's ID is in the "admins" table with role = 'admin'.
- *
- * NOTE: this is only the friendly front door. The real protection is Row Level
- * Security in the database (supabase/schema.sql): even if someone bypasses this
- * file, the database refuses inserts, updates and deletes from non-admins.
+ *  - Login and protected admin pages resolve the signed-in user's role from
+ *    the profiles table and enforce active-account, college-scope and MFA checks.
+ *  - CE.auth.requireAdmin() is a browser-side navigation gate, not the security
+ *    boundary; Supabase Row Level Security and protected database functions are.
+
  */
 (function () {
   'use strict';
 
   const CE = (window.CE = window.CE || {});
-  const DENIED_MESSAGE = 'Access Denied — You do not have administrator permission.';
   // Defense in depth: end an unattended admin session after 15 minutes.
   // This does not replace server-side authorization or protect against active XSS.
   const IDLE_TIMEOUT_MS = 15 * 60 * 1000;
