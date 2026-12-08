@@ -70,7 +70,7 @@ async function run() {
   const browser=await chromium.launch({headless:true});
   try {
     const page=await browser.newPage();
-    await page.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0',route=>route.fulfill({status:200,contentType:'application/javascript',body:mockSupabase}));
+    await page.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@*',route=>route.fulfill({status:200,contentType:'application/javascript',body:mockSupabase}));
 
     await page.goto(base+'/signup/');
     await page.locator('#full-name').fill('Browser Student');
@@ -195,7 +195,7 @@ async function run() {
       {role:'super_admin', expected:'/admin/super-admin.html'}
     ]) {
       const rolePage=await browser.newPage();
-      await rolePage.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0',route=>route.fulfill({status:200,contentType:'application/javascript',body:mockSupabase}));
+      await rolePage.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@*',route=>route.fulfill({status:200,contentType:'application/javascript',body:mockSupabase}));
       await rolePage.addInitScript(role=>localStorage.setItem('phase4-browser-role',role),scenario.role);
       await rolePage.goto(base+'/login/');
       await rolePage.locator('#email').fill(scenario.role+'@example.test');
@@ -225,7 +225,7 @@ async function run() {
       {role:'super_admin', expected:'/admin/super-admin.html'}
     ]) {
       const rolePage=await browser.newPage();
-      await rolePage.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0',route=>route.fulfill({status:200,contentType:'application/javascript',body:mockSupabase}));
+      await rolePage.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@*',route=>route.fulfill({status:200,contentType:'application/javascript',body:mockSupabase}));
       await rolePage.addInitScript(role=>{
         localStorage.setItem('phase4-browser-role',role);
         localStorage.setItem('phase4-browser-session',JSON.stringify({
