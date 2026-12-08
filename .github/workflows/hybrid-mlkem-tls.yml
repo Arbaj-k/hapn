@@ -111,7 +111,7 @@ jobs:
         run: |
           {
             echo "## Hybrid ML-KEM TLS check"
-            echo "- Browser-facing Cloudflare endpoint: `hapn.info:443`"
+            echo "- Browser-facing Cloudflare endpoint: hapn.info:443"
             echo "- Hybrid-only TLS 1.3 probe: ${HYBRID_RESULT:-not-run}"
             echo "- TLS 1.2 fallback: see preceding step"
             echo "- Cloudflare-to-origin negotiated group: not observable from this external client probe; requires Cloudflare origin telemetry or an origin-side controlled endpoint."
