@@ -187,10 +187,12 @@ async function run() {
     assert.match(page.url(),/login\/\?next=/);
 
     // Role isolation: the same shared Supabase Auth identity system must
-    // route each database role to its own entry point after password login.
+    // route each database role to its own authenticated landing page after password login.
+    // The admin login pages intentionally detect the fresh session and immediately
+    // redirect active College Admins/Super Admins to their respective dashboards.
     for (const scenario of [
-      {role:'college_admin', expected:'/admin/login.html'},
-      {role:'super_admin', expected:'/admin/super-admin-login.html'}
+      {role:'college_admin', expected:'/admin/dashboard.html'},
+      {role:'super_admin', expected:'/admin/super-admin.html'}
     ]) {
       const rolePage=await browser.newPage();
       await rolePage.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0',route=>route.fulfill({status:200,contentType:'application/javascript',body:mockSupabase}));
@@ -219,8 +221,8 @@ async function run() {
     // Even a manually opened Student Profile must redirect active admins
     // before the profile shell becomes visible.
     for (const scenario of [
-      {role:'college_admin', expected:'/admin/login.html'},
-      {role:'super_admin', expected:'/admin/super-admin-login.html'}
+      {role:'college_admin', expected:'/admin/dashboard.html'},
+      {role:'super_admin', expected:'/admin/super-admin.html'}
     ]) {
       const rolePage=await browser.newPage();
       await rolePage.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0',route=>route.fulfill({status:200,contentType:'application/javascript',body:mockSupabase}));
