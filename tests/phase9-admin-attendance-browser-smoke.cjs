@@ -33,7 +33,7 @@ const server=http.createServer((req,res)=>{
         esc:v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),
         posterSrc:v=>v||'',toast:()=>{},showNotice:(el,msg)=>{el.textContent=msg;el.hidden=false;}};
     `}));
-    await page.route('**/js/supabase.js',route=>route.fulfill({status:200,contentType:'text/javascript',body:`
+    await page.route('**/js/supabase.js*',route=>route.fulfill({status:200,contentType:'text/javascript',body:`
       let sessionOpen=true;
       const event={id:'aaaaaaaa-0000-4000-8000-000000000001',title:'Hapn Campus Hackathon',
         date:'${eventDate}',time:'12:00',end_date:'${eventDate}',end_time:'18:00',
@@ -55,7 +55,7 @@ const server=http.createServer((req,res)=>{
         }
       };
     `}));
-    await page.route('**/js/auth.js',route=>route.fulfill({status:200,contentType:'text/javascript',body:''}));
+    await page.route('**/js/auth.js*',route=>route.fulfill({status:200,contentType:'text/javascript',body:''}));
     const errors=[];const consoleMessages=[];page.on('pageerror',error=>errors.push(error.message));
     page.on('console',msg=>{if(msg.type()==='error'||msg.type()==='warning')consoleMessages.push(msg.type()+': '+msg.text());});
     await page.goto('http://127.0.0.1:'+server.address().port+'/admin/add-event.html?id=aaaaaaaa-0000-4000-8000-000000000001',{waitUntil:'networkidle'});
