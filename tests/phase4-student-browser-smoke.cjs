@@ -45,11 +45,23 @@ const mockSupabase = `(() => {
     const q = {
       select(){return q;},
       eq(){return q;},
-      maybeSingle: async () => ok(table==='profiles' ? {
-        user_id:user.id,email:user.email,full_name:'Browser Student',role:(session?.user?.email?.startsWith('college_admin@')?'college_admin':session?.user?.email?.startsWith('super_admin@')?'super_admin':(localStorage.getItem('phase4-browser-role')||'student')),is_active:true,
-        college_id:'college-test',phone:null,department:null,graduation_year:null,bio:null,avatar_path:null,
-        college_email:null,college_email_verified:false,verified_campus_badge:false
-      } : null),
+      maybeSingle: async () => {
+        const currentUser=session?.user || user;
+        // The browser fixture explicitly seeds a database role for role-routing
+        // cases. Prefer that value so the mocked profile remains deterministic,
+        // and make its user_id/email match the active Auth session.
+        const simulatedRole=localStorage.getItem('phase4-browser-role');
+        const inferredRole=currentUser.email?.startsWith('college_admin@')?'college_admin'
+          :currentUser.email?.startsWith('super_admin@')?'super_admin':'student';
+        const profile=table==='profiles' ? {
+          user_id:currentUser.id,email:currentUser.email,full_name:'Browser Student',
+          role:simulatedRole || inferredRole,is_active:true,
+          college_id:'college-test',phone:null,department:null,graduation_year:null,bio:null,avatar_path:null,
+          college_email:null,college_email_verified:false,verified_campus_badge:false
+        } : null;
+        if(table==='profiles')record(['profileLookup',currentUser.id,profile.role]);
+        return ok(profile);
+      },
       order: async () => ok([{id:'college-test',name:'Test College'}])
     };
     return q;
@@ -199,7 +211,17 @@ async function run() {
       await rolePage.locator('#email').fill(scenario.role+'@example.test');
       await rolePage.locator('#password').fill('test-password-123');
       await rolePage.locator('#login-submit').click();
-      await rolePage.waitForURL('**'+scenario.expected);
+      try {
+        await rolePage.waitForURL(url=>url.pathname===scenario.expected,{timeout:10000});
+      } catch(error) {
+        const diagnostic=await rolePage.evaluate(()=>({
+          href:location.href,
+          notice:document.querySelector('#account-notice')?.textContent||'',
+          profileLookups:window.__phase4Calls.filter(call=>call[0]==='profileLookup'),
+          authCalls:window.__phase4Calls.filter(call=>call[0]==='signInWithPassword')
+        }));
+        throw new Error(scenario.role+' role redirect failed: '+JSON.stringify(diagnostic)+'; '+error.message);
+      }
       assert.equal(new URL(rolePage.url()).pathname,scenario.expected,
         scenario.role+' must not enter the Student Profile');
       await rolePage.close();
