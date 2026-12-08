@@ -41,6 +41,7 @@ const server=http.createServer((req,res)=>{
         visibility_scope:'college',registration_mode:'internal',registration_capacity:100,
         internal_registration_deadline:'${eventDate}T12:00:00+05:30'};
       window.sb={
+        auth:{getSession:async()=>({data:{session:{user:{id:'99999999-9999-4999-8999-999999999999'}}},error:null}),getUser:async()=>({data:{user:{id:'99999999-9999-4999-8999-999999999999'}},error:null})},
         from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:event,error:null})})})}),
         rpc:async(name)=>{window.__rpcCalls=window.__rpcCalls||[];window.__rpcCalls.push(name);
           if(name==='college_event_registration_roster')return {data:[],error:null};
