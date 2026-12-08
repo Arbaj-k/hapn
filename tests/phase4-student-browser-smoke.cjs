@@ -23,6 +23,7 @@ const mockSupabase = `(() => {
   let session = JSON.parse(localStorage.getItem('phase4-browser-session') || 'null');
   let manualPending = false;
   window.__phase4Calls = JSON.parse(localStorage.getItem('phase4-browser-calls') || '[]');
+  window.__phase4ProfileLookups = [];
   const record = entry => { window.__phase4Calls.push(entry); localStorage.setItem('phase4-browser-calls',JSON.stringify(window.__phase4Calls)); };
   const saveSession = value => { session=value; if(value)localStorage.setItem('phase4-browser-session',JSON.stringify(value)); else localStorage.removeItem('phase4-browser-session'); };
   const ok = data => ({data,error:null});
@@ -59,7 +60,7 @@ const mockSupabase = `(() => {
           college_id:'college-test',phone:null,department:null,graduation_year:null,bio:null,avatar_path:null,
           college_email:null,college_email_verified:false,verified_campus_badge:false
         } : null;
-        if(table==='profiles')record(['profileLookup',currentUser.id,profile.role]);
+        if(table==='profiles')window.__phase4ProfileLookups.push({userId:currentUser.id,role:profile.role});
         return ok(profile);
       },
       order: async () => ok([{id:'college-test',name:'Test College'}])
@@ -217,7 +218,7 @@ async function run() {
         const diagnostic=await rolePage.evaluate(()=>({
           href:location.href,
           notice:document.querySelector('#account-notice')?.textContent||'',
-          profileLookups:window.__phase4Calls.filter(call=>call[0]==='profileLookup'),
+          profileLookups:window.__phase4ProfileLookups,
           authCalls:window.__phase4Calls.filter(call=>call[0]==='signInWithPassword')
         }));
         throw new Error(scenario.role+' role redirect failed: '+JSON.stringify(diagnostic)+'; '+error.message);
