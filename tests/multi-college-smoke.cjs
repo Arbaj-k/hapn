@@ -104,7 +104,7 @@ assert.ok(studentAuth.includes("location.replace(next)"), 'Shared login callback
 assert.ok(campusBoard.includes("from('campus_posts')"));
 assert.ok(campusBoard.includes("ensure_campus_member"));
 assert.ok(home.includes('class="campus-board-card"'));
-assert.ok(home.includes('href="/connect/"'));
+assert.ok(home.includes('class="campus-board-card" href="/connect/board/"'), 'Campus Board card must open the board directly');
 const shareCareMigration = read('supabase/migrations/20261115190000_sharencare_home_carousel.sql');
 assert.ok(shareCareMigration.includes('get_sharencare_home_preview'));
 assert.ok(shareCareMigration.includes('mark_sharencare_opened'));
