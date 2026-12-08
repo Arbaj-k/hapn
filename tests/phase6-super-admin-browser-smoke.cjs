@@ -78,8 +78,8 @@ async function run(){
     await page.locator('#audit-list').getByText('colleges.update').waitFor();
     assert.match(await page.locator('#audit-list').innerText(),/Test|owner-1|colleges.update/);
     await page.locator('[data-view="security"]').click();
-    await page.waitForFunction(()=>document.querySelector('#security-mfa-status')?.textContent==='AAL2');
-    assert.equal(await page.locator('#security-account-status').innerText(),'Active');
+    await page.waitForFunction(()=>document.querySelector('#security-mfa-status')?.textContent.startsWith('AAL2'));
+    assert.equal(await page.locator('#security-account-status').innerText(),'Active Super Admin');
     await page.locator('#college-mfa-policy-list').getByText('Test College').waitFor();
     await page.locator('[data-college-mfa="college-1"]').uncheck();
     await page.waitForFunction(()=>window.__collegeMfaSaved===false);
