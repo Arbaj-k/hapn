@@ -1,0 +1,95 @@
+name: Hybrid ML-KEM TLS Compatibility
+
+on:
+  workflow_dispatch:
+    inputs:
+      supabase_host:
+        description: "Optional Supabase API hostname (for example project-ref.supabase.co)"
+        required: false
+        type: string
+  schedule:
+    - cron: "23 4 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hybrid-mlkem-tls
+  cancel-in-progress: false
+
+jobs:
+  tls-compatibility:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Record runner TLS tooling
+        run: |
+          set -euo pipefail
+          openssl version -a
+          curl --version
+
+      - name: Check TLS 1.3 hybrid ML-KEM offer and negotiation
+        id: hybrid
+        continue-on-error: true
+        env:
+          HOST: hapn.info
+        run: |
+          set -uo pipefail
+          echo "Testing TLS 1.3 with X25519MLKEM768 offered as the only supported group."
+          set +e
+          timeout 20 openssl s_client -connect "${HOST}:443" -servername "${HOST}" \
+            -tls1_3 -groups X25519MLKEM768 -brief </dev/null > hybrid.txt 2>&1
+          rc=$?
+          set -e
+          cat hybrid.txt
+          if [ "$rc" -eq 0 ] && grep -q "CONNECTION ESTABLISHED" hybrid.txt; then
+            echo "result=pass" >> "$GITHUB_OUTPUT"
+          elif grep -Eqi "unknown|unsupported|invalid command|no such group" hybrid.txt; then
+            echo "::warning::Runner OpenSSL does not support X25519MLKEM768; hybrid test is inconclusive."
+            echo "result=runner-unsupported" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Hybrid-only handshake did not complete. This is not proof the server lacks PQ support; inspect runner and endpoint capabilities."
+            echo "result=not-negotiated" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Verify classical TLS 1.2 fallback
+        env:
+          HOST: hapn.info
+        run: |
+          set -euo pipefail
+          timeout 20 openssl s_client -connect "${HOST}:443" -servername "${HOST}" \
+            -tls1_2 -brief </dev/null 2>&1 | tee tls12.txt
+          grep -q "CONNECTION ESTABLISHED" tls12.txt
+
+      - name: Check optional Supabase TLS endpoints
+        if: inputs.supabase_host != ''
+        env:
+          HOST: ${{ inputs.supabase_host }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$HOST" =~ ^[A-Za-z0-9.-]+$ ]]; then
+            echo "Invalid hostname; supply only the hostname, without scheme or path."
+            exit 2
+          fi
+          echo "Supabase API endpoint: $HOST"
+          timeout 20 openssl s_client -connect "${HOST}:443" -servername "${HOST}" \
+            -tls1_3 -brief </dev/null 2>&1 | tee supabase-tls13.txt
+          grep -q "CONNECTION ESTABLISHED" supabase-tls13.txt
+          timeout 20 openssl s_client -connect "${HOST}:443" -servername "${HOST}" \
+            -tls1_2 -brief </dev/null 2>&1 | tee supabase-tls12.txt
+          grep -q "CONNECTION ESTABLISHED" supabase-tls12.txt
+
+      - name: Publish compatibility summary
+        if: always()
+        env:
+          HYBRID_RESULT: ${{ steps.hybrid.outputs.result }}
+        run: |
+          {
+            echo "## Hybrid ML-KEM TLS check"
+            echo "- Browser-facing Cloudflare endpoint: `hapn.info:443`"
+            echo "- Hybrid-only TLS 1.3 probe: ${HYBRID_RESULT:-not-run}"
+            echo "- TLS 1.2 fallback: see preceding step"
+            echo "- Cloudflare-to-origin negotiated group: not observable from this external client probe; requires Cloudflare origin telemetry or an origin-side controlled endpoint."
+            echo "- Browser-level negotiated group: not proven by OpenSSL; requires a browser with TLS key-share diagnostics."
+            echo "- Supabase: checked only when a hostname is supplied at workflow dispatch."
+          } >> "$GITHUB_STEP_SUMMARY"
