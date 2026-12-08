@@ -59,6 +59,34 @@ jobs:
             -tls1_2 -brief </dev/null 2>&1 | tee tls12.txt
           grep -q "CONNECTION ESTABLISHED" tls12.txt
 
+      - name: Probe GitHub Pages origin directly (bypass Cloudflare)
+        env:
+          HOST: hapn.info
+          ORIGIN_IPS: "185.199.108.153 185.199.109.153 185.199.110.153 185.199.111.153"
+        run: |
+          set -uo pipefail
+          echo "Direct-origin probes use GitHub Pages IPs with SNI=$HOST; these do not represent Cloudflare's own origin connection."
+          for ip in $ORIGIN_IPS; do
+            echo "::group::Origin $ip hybrid-only TLS 1.3"
+            set +e
+            timeout 20 openssl s_client -connect "${ip}:443" -servername "$HOST" \
+              -tls1_3 -groups X25519MLKEM768 -brief </dev/null > "origin-${ip}-hybrid.txt" 2>&1
+            rc=$?
+            set -e
+            cat "origin-${ip}-hybrid.txt"
+            if [ "$rc" -eq 0 ] && grep -q "CONNECTION ESTABLISHED" "origin-${ip}-hybrid.txt"; then
+              echo "Hybrid-only TLS 1.3 accepted by $ip"
+            else
+              echo "::notice::Hybrid-only TLS 1.3 not accepted or not supported by runner at $ip; inspect output. This does not prove Cloudflare-origin negotiation."
+            fi
+            echo "::endgroup::"
+            echo "::group::Origin $ip TLS 1.2 fallback"
+            timeout 20 openssl s_client -connect "${ip}:443" -servername "$HOST" \
+              -tls1_2 -brief </dev/null 2>&1 | tee "origin-${ip}-tls12.txt"
+            grep -q "CONNECTION ESTABLISHED" "origin-${ip}-tls12.txt"
+            echo "::endgroup::"
+          done
+
       - name: Check Hapn Supabase TLS endpoints
         env:
           HOST: xeablvxtlxdwuiiawsgq.supabase.co
