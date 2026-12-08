@@ -59,7 +59,11 @@ const server=http.createServer((req,res)=>{
     const errors=[];const consoleMessages=[];page.on('pageerror',error=>errors.push(error.message));
     page.on('console',msg=>{if(msg.type()==='error'||msg.type()==='warning')consoleMessages.push(msg.type()+': '+msg.text());});
     await page.goto('http://127.0.0.1:'+server.address().port+'/admin/add-event.html?id=aaaaaaaa-0000-4000-8000-000000000001',{waitUntil:'networkidle'});
-    try {\n      await page.getByText('Edit event',{exact:true}).waitFor({timeout:5000});\n      await page.waitForFunction(()=>document.getElementById('registration_mode')?.value==='internal',{timeout:5000});\n      await page.getByText('Attendance is open').waitFor({timeout:10000});\n    }
+    try {
+      await page.getByText('Edit event',{exact:true}).waitFor({timeout:5000});
+      await page.waitForFunction(()=>document.getElementById('registration_mode')?.value==='internal',{timeout:5000});
+      await page.getByText('Attendance is open').waitFor({timeout:10000});
+    }
     catch (error) {
       const diagnostic=await page.evaluate(()=>({
         page:document.body.getAttribute('data-page'),
