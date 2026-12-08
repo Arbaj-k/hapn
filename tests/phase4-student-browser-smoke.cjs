@@ -218,7 +218,7 @@ async function run() {
         const diagnostic=await rolePage.evaluate(()=>({
           href:location.href,
           notice:document.querySelector('#account-notice')?.textContent||'',
-          profileLookups:window.__phase4ProfileLookups,
+          profileLookups:window.__phase4ProfileLookups||[],
           authCalls:window.__phase4Calls.filter(call=>call[0]==='signInWithPassword')
         }));
         throw new Error(scenario.role+' role redirect failed: '+JSON.stringify(diagnostic)+'; '+error.message);
