@@ -70,7 +70,7 @@ async function run() {
   const browser=await chromium.launch({headless:true});
   try {
     const page=await browser.newPage();
-    await page.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0',route=>route.fulfill({status:200,contentType:'application/javascript',body:mockSupabase}));
+    await page.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@*',route=>route.fulfill({status:200,contentType:'application/javascript',body:mockSupabase}));
 
     await page.goto(base+'/signup/');
     await page.locator('#full-name').fill('Browser Student');
@@ -187,19 +187,32 @@ async function run() {
     assert.match(page.url(),/login\/\?next=/);
 
     // Role isolation: the same shared Supabase Auth identity system must
-    // route each database role to its own entry point after password login.
+    // route each database role to its own authenticated landing page after password login.
+    // The admin login pages intentionally detect the fresh session and immediately
+    // redirect active College Admins/Super Admins to their respective dashboards.
     for (const scenario of [
-      {role:'college_admin', expected:'/admin/login.html'},
-      {role:'super_admin', expected:'/admin/super-admin-login.html'}
+      {role:'college_admin', expected:'/admin/dashboard.html'},
+      {role:'super_admin', expected:'/admin/super-admin.html'}
     ]) {
       const rolePage=await browser.newPage();
-      await rolePage.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0',route=>route.fulfill({status:200,contentType:'application/javascript',body:mockSupabase}));
+      await rolePage.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@*',route=>route.fulfill({status:200,contentType:'application/javascript',body:mockSupabase}));
       await rolePage.addInitScript(role=>localStorage.setItem('phase4-browser-role',role),scenario.role);
       await rolePage.goto(base+'/login/');
       await rolePage.locator('#email').fill(scenario.role+'@example.test');
       await rolePage.locator('#password').fill('test-password-123');
       await rolePage.locator('#login-submit').click();
-      await rolePage.waitForURL('**'+scenario.expected);
+      try {
+        await rolePage.waitForURL('**'+scenario.expected,{timeout:10000});
+      } catch (error) {
+        const state=await rolePage.evaluate(()=>({
+          href:location.href,
+          notice:document.querySelector('#account-notice')?.textContent||'',
+          calls:window.__phase4Calls||[],
+          session:localStorage.getItem('phase4-browser-session'),
+          role:localStorage.getItem('phase4-browser-role')
+        })).catch(()=>({href:rolePage.url(),evaluationFailed:true}));
+        throw new Error('Role redirect diagnostic for '+scenario.role+': '+JSON.stringify(state)+'; original='+error.message);
+      }
       assert.equal(new URL(rolePage.url()).pathname,scenario.expected,
         scenario.role+' must not enter the Student Profile');
       await rolePage.close();
@@ -208,11 +221,11 @@ async function run() {
     // Even a manually opened Student Profile must redirect active admins
     // before the profile shell becomes visible.
     for (const scenario of [
-      {role:'college_admin', expected:'/admin/login.html'},
-      {role:'super_admin', expected:'/admin/super-admin-login.html'}
+      {role:'college_admin', expected:'/admin/dashboard.html'},
+      {role:'super_admin', expected:'/admin/super-admin.html'}
     ]) {
       const rolePage=await browser.newPage();
-      await rolePage.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0',route=>route.fulfill({status:200,contentType:'application/javascript',body:mockSupabase}));
+      await rolePage.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@*',route=>route.fulfill({status:200,contentType:'application/javascript',body:mockSupabase}));
       await rolePage.addInitScript(role=>{
         localStorage.setItem('phase4-browser-role',role);
         localStorage.setItem('phase4-browser-session',JSON.stringify({
