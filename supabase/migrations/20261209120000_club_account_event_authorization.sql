@@ -94,6 +94,35 @@ $fn$;
 revoke all on function public.is_live_club_account_for_club(uuid) from public,anon;
 grant execute on function public.is_live_club_account_for_club(uuid) to authenticated;
 
+-- A false-returning AAL2 guard avoids throwing for non-admin club accounts when
+-- PostgreSQL evaluates the College Admin clubs policy alongside public-read policy.
+create or replace function public.is_live_college_admin_for_club_scope(p_college_id uuid)
+returns boolean
+language sql stable security definer set search_path=''
+as $fn$
+  select auth.uid() is not null
+    and coalesce(auth.jwt()->>'aal','')='aal2'
+    and exists (
+      select 1 from auth.sessions s
+      where s.id=nullif(auth.jwt()->>'session_id','')
+        and s.user_id=auth.uid()
+    )
+    and exists (
+      select 1 from public.profiles p
+      join public.colleges co on co.id=p.college_id and co.is_active=true
+      where p.user_id=auth.uid() and p.college_id=p_college_id
+        and p.role='college_admin' and p.is_active=true
+    );
+$fn$;
+revoke all on function public.is_live_college_admin_for_club_scope(uuid) from public,anon;
+grant execute on function public.is_live_college_admin_for_club_scope(uuid) to authenticated;
+
+drop policy if exists "College Admins manage their clubs" on public.clubs;
+create policy "College Admins manage their clubs" on public.clubs
+for all to authenticated
+using (public.is_live_college_admin_for_club_scope(college_id))
+with check (public.is_live_college_admin_for_club_scope(college_id));
+
 create or replace function public.my_club_accounts()
 returns table(club_id uuid,club_name text,college_id uuid)
 language sql stable security definer set search_path=''
