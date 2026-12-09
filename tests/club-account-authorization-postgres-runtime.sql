@@ -237,6 +237,34 @@ do $club_invite_email_binding$ begin
 end $club_invite_email_binding$;
 reset role;
 
+-- A replacement invitation activates one new login and revokes the old login.
+reset role;
+update auth.users set email='replacement.manager@personal.test',email_confirmed_at=now()
+  where id='55555555-5555-4555-8555-555555555555';
+insert into auth.sessions values('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','55555555-5555-4555-8555-555555555555');
+insert into public.club_account_invitations(
+  club_id,email,token_hash,status,invited_by,expires_at
+)
+select c.id,'replacement.manager@personal.test',repeat('a',64),'pending',
+  '22222222-2222-4222-8222-222222222222',now()+interval '7 days'
+from public.clubs c where c.slug='college-b-club';
+select set_config('request.jwt.claim.sub','55555555-5555-4555-8555-555555555555',false);
+select set_config('request.jwt.claims','{"sub":"55555555-5555-4555-8555-555555555555","aal":"aal1","session_id":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"}',false);
+set role authenticated;
+select public.accept_club_account_invitation(repeat('a',64));
+do $club_single_active_login$ begin
+  if (select count(*) from public.club_accounts where club_id=(select id from public.clubs where slug='college-b-club') and status='active') <> 1 then
+    raise exception 'FAIL: club has more than one active login';
+  end if;
+  if not exists(select 1 from public.club_accounts where user_id='44444444-4444-4444-8444-444444444444' and status='revoked') then
+    raise exception 'FAIL: previous club login was not revoked after replacement acceptance';
+  end if;
+  if (select count(*) from public.my_club_accounts()) <> 1 then
+    raise exception 'FAIL: replacement club login did not receive its single club assignment';
+  end if;
+end $club_single_active_login$;
+reset role;
+
 select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',false);
 select set_config('request.jwt.claims','{"sub":"22222222-2222-4222-8222-222222222222","aal":"aal2","session_id":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"}',false);
 set role authenticated;
