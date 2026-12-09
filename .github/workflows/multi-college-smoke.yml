@@ -125,6 +125,8 @@ jobs:
         run: node tests/phase6-super-admin-dashboard.test.cjs
       - name: Run Phase 7 college staff and Clubs checks
         run: node tests/phase7-college-staff-clubs.test.cjs
+      - name: Run Phase 7 staff invitation schema repair checks
+        run: node tests/phase7-staff-invitation-schema-repair.test.cjs
       - name: Run club event publishing permission checks
         run: node tests/club-event-publishing.test.cjs
       - name: Run Phase 8 event registration checks
@@ -184,6 +186,8 @@ jobs:
           psql -h 127.0.0.1 -U postgres -d hapn_chat_report_lifecycle_runtime -v ON_ERROR_STOP=1 -f tests/chat-report-lifecycle-postgres-runtime.sql
           createdb -h 127.0.0.1 -U postgres hapn_phase7_runtime
           psql -h 127.0.0.1 -U postgres -d hapn_phase7_runtime -v ON_ERROR_STOP=1 -f tests/phase7-college-staff-clubs-postgres-runtime.sql
+          createdb -h 127.0.0.1 -U postgres hapn_phase7_staff_repair_runtime
+          psql -h 127.0.0.1 -U postgres -d hapn_phase7_staff_repair_runtime -v ON_ERROR_STOP=1 -f tests/phase7-staff-invitation-repair-postgres-runtime.sql
           createdb -h 127.0.0.1 -U postgres hapn_phase8_runtime
           psql -h 127.0.0.1 -U postgres -d hapn_phase8_runtime -v ON_ERROR_STOP=1 -f tests/phase8-event-registration-postgres-runtime.sql
           createdb -h 127.0.0.1 -U postgres hapn_phase9_runtime
