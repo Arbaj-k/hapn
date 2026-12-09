@@ -180,8 +180,8 @@
         short_description: null,
         registration_link: link || null, poster_url: posterUrl,
         category: editingEvent && editingEvent.category ? editingEvent.category : 'General',
-        visibility_scope: 'college', college_id: selectedClub.college_id,
-        club_id: selectedClub.club_id, is_published: false,
+        visibility_scope: 'college', is_featured: false, is_pinned: false,
+        college_id: selectedClub.college_id, club_id: selectedClub.club_id, is_published: false,
         club_review_status: 'pending', club_review_note: null
       };
       const result = editingEvent
