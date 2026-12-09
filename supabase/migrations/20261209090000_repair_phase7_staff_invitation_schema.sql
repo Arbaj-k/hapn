@@ -190,4 +190,80 @@ grant execute on function public.set_college_staff_status(uuid,text) to authenti
 grant execute on function public.list_college_staff_management() to authenticated;
 grant execute on function public.accept_college_staff_invitation(text) to authenticated;
 
+
+-- Restore the delegated-staff authorization helpers used by Clubs policies and UI.
+-- Every management permission check requires a live AAL2 session.
+create or replace function public.current_college_staff_has_permission_for_college(
+  p_college_id uuid,
+  p_permission text
+)
+returns boolean
+language sql stable security definer
+set search_path = ''
+as $staff_aal2_scope$
+  select coalesce(auth.jwt()->>'aal','') = 'aal2'
+    and exists (
+      select 1 from auth.sessions s
+      where s.id = nullif(auth.jwt()->>'session_id','')::uuid
+        and s.user_id = (select auth.uid())
+    )
+    and exists (
+      select 1 from public.college_staff s
+      join public.colleges c on c.id=s.college_id and c.is_active=true
+      join public.profiles p on p.user_id=s.user_id and p.is_active=true
+      where s.user_id=(select auth.uid())
+        and s.college_id=p_college_id
+        and s.status='active'
+        and p_permission=any(s.permissions)
+    );
+$staff_aal2_scope$;
+revoke all on function public.current_college_staff_has_permission_for_college(uuid,text) from public,anon;
+grant execute on function public.current_college_staff_has_permission_for_college(uuid,text) to authenticated;
+
+create or replace function public.current_college_staff_has_permission(p_permission text)
+returns boolean
+language sql stable security definer
+set search_path = ''
+as $staff_aal2_any_scope$
+  select coalesce(auth.jwt()->>'aal','') = 'aal2'
+    and exists (
+      select 1 from auth.sessions s
+      where s.id = nullif(auth.jwt()->>'session_id','')::uuid
+        and s.user_id = (select auth.uid())
+    )
+    and exists (
+      select 1 from public.college_staff s
+      join public.colleges c on c.id=s.college_id and c.is_active=true
+      join public.profiles p on p.user_id=s.user_id and p.is_active=true
+      where s.user_id=(select auth.uid())
+        and s.status='active'
+        and p_permission=any(s.permissions)
+    );
+$staff_aal2_any_scope$;
+revoke all on function public.current_college_staff_has_permission(text) from public,anon;
+grant execute on function public.current_college_staff_has_permission(text) to authenticated;
+
+create or replace function public.current_college_staff_clubs_context()
+returns jsonb
+language sql stable security definer
+set search_path = ''
+as $staff_clubs_context$
+  select jsonb_build_object('college_id',s.college_id,'permission','clubs_manage')
+  from public.college_staff s
+  join public.colleges c on c.id=s.college_id and c.is_active=true
+  join public.profiles p on p.user_id=s.user_id and p.is_active=true
+  where s.user_id=(select auth.uid()) and s.status='active'
+    and 'clubs_manage'=any(s.permissions)
+    and coalesce(auth.jwt()->>'aal','')='aal2'
+    and exists (
+      select 1 from auth.sessions live_session
+      where live_session.id=nullif(auth.jwt()->>'session_id','')::uuid
+        and live_session.user_id=(select auth.uid())
+    )
+  limit 1;
+$staff_clubs_context$;
+revoke all on function public.current_college_staff_clubs_context() from public,anon;
+grant execute on function public.current_college_staff_clubs_context() to authenticated;
+
+
 commit;
