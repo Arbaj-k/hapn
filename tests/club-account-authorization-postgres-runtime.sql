@@ -19,6 +19,8 @@ create table public.events (
   registration_deadline date,
   registration_link text,
   is_published boolean not null default true,
+  is_featured boolean not null default false,
+  is_pinned boolean not null default false,
   visibility_scope text not null default 'college',
   college_id uuid not null references public.colleges(id),
   created_at timestamptz not null default now(),
