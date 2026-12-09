@@ -256,3 +256,14 @@ Required next steps:
 ## Important
 
 This report supersedes the inventory counts in the older `PRODUCTION_MIGRATION_RECONCILIATION_2026-11-30.md` for the 9 December snapshot. That older report contains useful historical source recovery and dependency analysis; retain it as historical evidence and do not overwrite it.
+
+### Additional Phase 3 and later-phase catalog check (9 December)
+
+A follow-up read-only catalog query confirmed:
+- `public.require_admin_aal2_for_sensitive_writes()` is present.
+- `public.require_live_admin_session_for_sensitive_writes()` and `public.is_live_auth_session(uuid,uuid)` were not returned by the catalog query.
+- No public `platform_settings` or QR attendance session/challenge/record tables were found.
+- `public.chat_user_blocks`, `public.chat_moderation_audit`, `public.clubs`, `public.club_memberships`, and `public.club_event_publish_policies` were found.
+- The earlier read-only query also found the Phase 4 verification request/token tables and `public.event_registrations`.
+
+This mixed state means a phase label or one helper function is not sufficient evidence that a complete migration chain is activated. In particular, do not infer that the full Phase 3 live-session chain is installed merely because the AAL2 helper exists. Re-check every trigger, ACL, helper body, and dependent Edge Function before activation.
