@@ -28,6 +28,7 @@ jobs:
           node --check js/admin.js
           node --check js/my-registrations.js
           node --check js/admin-clubs.js
+          node --check js/club-account.js
           node --check js/clubs.js
           node --check js/admin-mfa.js
           node --check js/accept-staff-invite.js
@@ -184,6 +185,7 @@ jobs:
           psql -h 127.0.0.1 -U postgres -d hapn_chat_report_lifecycle_runtime -v ON_ERROR_STOP=1 -f tests/chat-report-lifecycle-postgres-runtime.sql
           createdb -h 127.0.0.1 -U postgres hapn_phase7_runtime
           psql -h 127.0.0.1 -U postgres -d hapn_phase7_runtime -v ON_ERROR_STOP=1 -f tests/phase7-college-staff-clubs-postgres-runtime.sql
+          psql -h 127.0.0.1 -U postgres -d hapn_phase7_runtime -v ON_ERROR_STOP=1 -f tests/club-account-authorization-postgres-runtime.sql
           createdb -h 127.0.0.1 -U postgres hapn_phase8_runtime
           psql -h 127.0.0.1 -U postgres -d hapn_phase8_runtime -v ON_ERROR_STOP=1 -f tests/phase8-event-registration-postgres-runtime.sql
           createdb -h 127.0.0.1 -U postgres hapn_phase9_runtime
@@ -274,6 +276,7 @@ jobs:
           deno check --no-lock supabase/functions/submit-hapn-inbox/index.ts
           deno check --no-lock supabase/functions/college-verification/index.ts
           deno check --no-lock supabase/functions/college-staff/index.ts
+          deno check --no-lock supabase/functions/club-account/index.ts
 
   admin-mfa-browser-runtime:
     # Playwright 1.58 currently supports Ubuntu 24.04 on GitHub-hosted runners.

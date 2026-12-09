@@ -356,3 +356,5 @@ do $staff_reactivate$ begin
  end if;
 end $staff_reactivate$;
 reset role;
+
+\i tests/club-account-authorization-postgres-runtime.sql

@@ -4,7 +4,6 @@
   const form = $('club-form');
   const notice = $('clubs-notice');
   const list = $('clubs-list');
-  const membershipList = $('club-memberships-list');
   let currentUser = null;
   let currentCollegeId = null;
   let isCollegeAdmin = false;
@@ -57,52 +56,62 @@
       });
       const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'btn btn-outline'; remove.textContent = 'Delete';
       remove.addEventListener('click', async () => {
-        if (!window.confirm('Delete "' + club.name + '" and its membership records?')) return;
+        if (!window.confirm('Delete "' + club.name + '"? This also revokes its club login assignments.')) return;
         const { error: deleteError } = await sb.from('clubs').delete().eq('id', club.id);
         if (deleteError) { show('Could not delete this club. Check its status and try again.', 'warn'); return; }
         show('Club deleted.', 'success'); await loadClubs();
       });
-      actions.append(edit, remove); article.append(heading, meta, desc, actions); list.append(article);
+      actions.append(edit, remove);
+      article.append(heading, meta, desc, actions);
+      if (isCollegeAdmin && club.status === 'approved') {
+        const inviteForm = document.createElement('form');
+        inviteForm.className = 'form-grid';
+        inviteForm.style.marginTop = '1rem';
+        const emailField = document.createElement('div'); emailField.className = 'field';
+        const emailLabel = document.createElement('label'); emailLabel.textContent = 'Club login email';
+        const emailInput = document.createElement('input'); emailInput.type = 'email'; emailInput.required = true;
+        emailInput.maxLength = 254; emailInput.autocomplete = 'email';
+        emailInput.placeholder = 'club.manager@example.com';
+        emailInput.setAttribute('aria-label', 'Club login email for ' + club.name);
+        emailLabel.append(emailInput); emailField.append(emailLabel);
+        const inviteButton = document.createElement('button'); inviteButton.type = 'submit';
+        inviteButton.className = 'btn btn-primary'; inviteButton.textContent = 'Send club invitation';
+        inviteForm.append(emailField, inviteButton);
+        inviteForm.addEventListener('submit', async (event) => {
+          event.preventDefault();
+          const email = emailInput.value.trim().toLowerCase();
+          inviteButton.disabled = true; inviteButton.textContent = 'Sending…';
+          try {
+            const { data: result, error } = await sb.functions.invoke('club-account', {
+              body: { action: 'invite', club_id: club.id, email }
+            });
+            if (error || !result || result.sent !== true) {
+              let message = result && result.error;
+              const context = error && error.context;
+              if (!message && context && typeof context.clone === 'function') {
+                try { const payload = await context.clone().json(); message = payload && payload.error; } catch (_) {}
+              }
+              throw new Error(message || 'Could not send the club invitation. Check your AAL2 session and email configuration.');
+            }
+            inviteForm.reset();
+            show('Club invitation sent to ' + email + '. It expires in 7 days.', 'success');
+          } catch (error) {
+            show(error && error.message ? error.message : 'Could not send the club invitation.', 'warn');
+          } finally { inviteButton.disabled = false; inviteButton.textContent = 'Send club invitation'; }
+        });
+        article.append(inviteForm);
+      } else if (isCollegeAdmin) {
+        const hint = document.createElement('p'); hint.className = 'hint';
+        hint.textContent = 'Approve this club before sending its login invitation.';
+        article.append(hint);
+      }
+      list.append(article);
     });
   }
   async function loadClubEventControls() {
     if (!isCollegeAdmin) return;
-    const policyList = $('club-event-policy-list');
     const reviewList = $('club-event-review-list');
     $('club-event-controls').hidden = false;
-    policyList.textContent = 'Loading club permissions…';
-    const { data: policies, error: policyError } = await sb.rpc('list_college_club_event_policies');
-    if (policyError) {
-      policyList.textContent = 'Publishing permissions are unavailable until the club event migration is activated.';
-    } else {
-      policyList.replaceChildren();
-      (policies || []).forEach((policy) => {
-        const item = document.createElement('article'); item.className = 'card';
-        const title = document.createElement('h3'); title.textContent = policy.club_name;
-        const label = document.createElement('label'); label.className = 'check';
-        const select = document.createElement('select');
-        select.setAttribute('aria-label', 'Publishing permission for ' + policy.club_name);
-        [['false','Submit for College Admin approval'],['true','Allow direct publishing']].forEach(([value,text]) => {
-          const option = document.createElement('option'); option.value=value; option.textContent=text;
-          option.selected = String(policy.direct_publish) === value; select.append(option);
-        });
-        label.append(select);
-        const save = document.createElement('button'); save.type='button'; save.className='btn btn-outline';
-        save.textContent='Save permission';
-        save.addEventListener('click', async () => {
-          save.disabled=true;
-          const { error } = await sb.rpc('set_club_event_publish_policy', {
-            p_club_id: policy.club_id, p_direct_publish: select.value === 'true'
-          });
-          save.disabled=false;
-          if (error) { show('Could not save this club publishing permission. Check your AAL2 session.', 'warn'); return; }
-          show('Publishing permission updated for ' + policy.club_name + '.', 'success');
-        });
-        item.append(title,label,save); policyList.append(item);
-      });
-      if (!(policies || []).length) policyList.textContent='Create a club first to configure its event publishing permission.';
-    }
-
     reviewList.textContent = 'Loading pending events…';
     const { data: pending, error: pendingError } = await sb.from('events')
       .select('id,title,date,clubs(name)')
@@ -135,66 +144,6 @@
     });
   }
 
-  async function loadMemberships() {
-    membershipList.textContent = 'Loading membership requests…';
-    const { data, error } = await sb.from('club_memberships')
-      .select('id,user_id,status,club_role,created_at,clubs(name)')
-      .order('created_at', { ascending: false });
-    if (error) {
-      membershipList.textContent = 'Membership requests are unavailable.';
-      return;
-    }
-    membershipList.replaceChildren();
-    if (!data || !data.length) {
-      const empty = document.createElement('p');
-      empty.className = 'muted'; empty.textContent = 'No membership requests yet.';
-      membershipList.append(empty); return;
-    }
-    data.forEach((membership) => {
-      const item = document.createElement('article');
-      item.className = 'card';
-      const title = document.createElement('h3');
-      title.textContent = membership.clubs && membership.clubs.name ? membership.clubs.name : 'Club membership';
-      const detail = document.createElement('p');
-      detail.className = 'hint';
-      detail.textContent = 'Student ID: ' + membership.user_id.slice(0, 8) + '… · ' + membership.status + ' · ' + membership.club_role;
-      const actions = document.createElement('div');
-      actions.className = 'row-actions';
-      if (membership.status === 'pending') {
-        const approve = document.createElement('button');
-        approve.type = 'button'; approve.className = 'btn btn-primary'; approve.textContent = 'Approve';
-        approve.addEventListener('click', () => updateMembership(membership, { status: 'active' }));
-        const reject = document.createElement('button');
-        reject.type = 'button'; reject.className = 'btn btn-outline'; reject.textContent = 'Reject';
-        reject.addEventListener('click', () => updateMembership(membership, { status: 'rejected' }));
-        actions.append(approve, reject);
-      }
-      if (membership.status === 'active') {
-        const role = document.createElement('select');
-        role.setAttribute('aria-label', 'Club role for ' + membership.user_id.slice(0, 8));
-        ['member', 'officer', 'lead'].forEach((value) => {
-          const option = document.createElement('option'); option.value = value;
-          option.textContent = value.charAt(0).toUpperCase() + value.slice(1);
-          option.selected = value === membership.club_role; role.append(option);
-        });
-        role.addEventListener('change', () => updateMembership(membership, { club_role: role.value }));
-        actions.append(role);
-      }
-      if (membership.status !== 'removed' && membership.status !== 'left') {
-        const remove = document.createElement('button');
-        remove.type = 'button'; remove.className = 'btn btn-outline'; remove.textContent = 'Remove';
-        remove.addEventListener('click', () => updateMembership(membership, { status: 'removed' }));
-        actions.append(remove);
-      }
-      item.append(title, detail, actions); membershipList.append(item);
-    });
-  }
-  async function updateMembership(membership, changes) {
-    const { error } = await sb.from('club_memberships').update(changes).eq('id', membership.id);
-    if (error) { show('Could not update this membership. Your access has not changed.', 'warn'); return; }
-    show('Membership updated.', 'success');
-    await loadMemberships();
-  }
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     const id = $('club-id').value;
@@ -373,7 +322,6 @@
 
     $('gate').hidden = true; $('admin-content').hidden = false;
     await loadClubs();
-    await loadMemberships();
     await loadClubEventControls();
   });
 })();
