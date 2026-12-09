@@ -15,12 +15,15 @@ for (const rpc of [
   'set_college_staff_status',
   'list_college_staff_management',
   'accept_college_staff_invitation',
+  'current_college_staff_has_permission',
+  'current_college_staff_has_permission_for_college',
+  'current_college_staff_clubs_context',
 ]) {
   assert.match(sql, new RegExp('create or replace function public\\.' + rpc + '\\b'));
   assert.match(sql, new RegExp('grant execute on function public\\.' + rpc));
   assert.match(sql, new RegExp('revoke all on function public\\.' + rpc));
 }
-assert.match(sql, /public\.require_live_college_admin_aal2\(\)/);
+assert.match(sql, /public\.require_live_college_admin_aal2\(\)/);\nassert.match(sql, /college_staff_one_active_college_per_user_idx/);\nassert.match(sql, /auth\.sessions/);\nassert.match(sql, /auth\.jwt\(\)->>'aal',[ ]*\) = 'aal2'/);
 assert.match(sql, /token_hash text not null unique/);
 assert.match(sql, /where status='pending'/);
 assert.doesNotMatch(sql, /drop table|truncate |delete from public\./i);
