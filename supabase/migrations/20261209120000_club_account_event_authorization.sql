@@ -228,6 +228,10 @@ with check (
   club_id is not null
   and is_published=false
   and club_review_status='pending'
+  and club_review_note is null
+  and visibility_scope='college'
+  and is_featured=false
+  and is_pinned=false
   and exists (
     select 1 from public.clubs c
     where c.id=events.club_id
