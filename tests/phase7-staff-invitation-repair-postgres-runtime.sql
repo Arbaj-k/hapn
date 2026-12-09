@@ -1,4 +1,4 @@
-\\set ON_ERROR_STOP on
+\set ON_ERROR_STOP on
 
 do $roles$ begin
   if not exists (select 1 from pg_roles where rolname='anon') then create role anon nologin; end if;
@@ -73,7 +73,7 @@ $$;
 revoke all on function public.require_live_college_admin_aal2() from public,anon;
 grant execute on function public.require_live_college_admin_aal2() to authenticated;
 
-\\i supabase/migrations/20261209090000_repair_phase7_staff_invitation_schema.sql
+\i supabase/migrations/20261209090000_repair_phase7_staff_invitation_schema.sql
 
 select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
 select set_config('request.jwt.claims','{"sub":"11111111-1111-4111-8111-111111111111","aal":"aal2","session_id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"}',false);
