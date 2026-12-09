@@ -86,10 +86,14 @@ select set_config('request.jwt.claims','{"sub":"44444444-4444-4444-8444-44444444
 set role authenticated;
 
 select public.accept_club_account_invitation(repeat('d',64));
-do $club_invite_accept$ begin
+reset role;
+do $club_profile_absence$ begin
   if exists(select 1 from public.profiles where user_id='44444444-4444-4444-8444-444444444444') then
     raise exception 'FAIL: club account fixture unexpectedly has a student/admin profile';
   end if;
+end $club_profile_absence$;
+set role authenticated;
+do $club_invite_accept$ begin
   if (select count(*) from public.my_club_accounts()) <> 1 then
     raise exception 'FAIL: accepted club account did not receive exactly one scoped club';
   end if;
