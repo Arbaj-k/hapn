@@ -21,7 +21,7 @@ const supabaseMock = [
   '(() => {',
   'const rows=window.__phase7Rows;',
   'function query(table){let filters=[],operation="select",payload=null;',
-  'const q={select(){return q;},order(){return q;},eq(k,v){filters.push(row=>row[k]===v);return q;},',
+  'const q={select(){return q;},order(){return q;},not(){return q;},eq(k,v){filters.push(row=>row[k]===v);return q;},',
   'insert(v){operation="insert";payload=v;return q;},update(v){operation="update";payload=v;return q;},delete(){operation="delete";return q;},',
   'then(resolve,reject){try{const list=rows[table]||[];let result;',
   'if(operation==="insert"){const values=Array.isArray(payload)?payload:[payload];values.forEach(v=>list.push({...v,id:v.id||table+"-"+(list.length+1)}));result={data:values,error:null};}',
