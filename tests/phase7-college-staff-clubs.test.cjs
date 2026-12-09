@@ -63,5 +63,5 @@ assert.doesNotMatch(adminClubsJs, /club_memberships|loadMemberships|membershipLi
 assert.doesNotMatch(publicClubsHtml, /request to join|membership requests/i);
 assert.doesNotMatch(publicClubsJs, /club_memberships|requestJoin|Request to join/);
 assert.match(publicClubsHtml, /Club account login/);
-assert.match(publicClubsJs, /Explore events/);
+assert.match(publicClubsJs, /Browse events/);
 console.log('Club-account invitation, approval-only event flow, membership-free directory, and College Staff isolation checks passed.');
