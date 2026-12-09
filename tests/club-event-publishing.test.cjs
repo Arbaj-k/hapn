@@ -51,6 +51,7 @@ assert.match(clubFunction, /college email is not required/i);
 assert.match(clubScript, /my_club_accounts/);
 assert.match(clubScript, /club_review_status: 'pending'/);
 assert.match(clubScript, /is_published: false/);
+assert.match(clubScript, /is_featured: false, is_pinned: false/);
 assert.ok(clubScript.includes("selectedClub.college_id + '/' + selectedClub.club_id"));
 assert.match(clubScript, /Editing an approved event sends it for review again|pending/);
 assert.doesNotMatch(adminClubs, /club_memberships|loadMemberships|membershipList|direct_publish|set_club_event_publish_policy/);
