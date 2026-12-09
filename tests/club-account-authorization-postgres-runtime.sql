@@ -187,6 +187,26 @@ do $club_privilege_boundary$ begin
 end $club_privilege_boundary$;
 reset role;
 
+-- Expired invitations are rejected even when the invited email matches.
+reset role;
+insert into public.club_account_invitations(
+  club_id,email,token_hash,status,invited_by,expires_at
+)
+select c.id,'club.manager@personal.test',repeat('e',64),'pending',
+  '22222222-2222-4222-8222-222222222222',now()-interval '1 minute'
+from public.clubs c where c.slug='college-b-club';
+select set_config('request.jwt.claim.sub','44444444-4444-4444-8444-444444444444',false);
+select set_config('request.jwt.claims','{"sub":"44444444-4444-4444-8444-444444444444","aal":"aal1","session_id":"dddddddd-dddd-4ddd-8ddd-dddddddddddd"}',false);
+set role authenticated;
+do $club_invite_expired$ begin
+  begin
+    perform public.accept_club_account_invitation(repeat('e',64));
+    raise exception 'FAIL: expired club invitation was accepted';
+  exception when sqlstate '22023' then null;
+  end;
+end $club_invite_expired$;
+reset role;
+
 -- The same verified user cannot replay the invitation or accept a mismatched email.
 select set_config('request.jwt.claim.sub','44444444-4444-4444-8444-444444444444',false);
 select set_config('request.jwt.claims','{"sub":"44444444-4444-4444-8444-444444444444","aal":"aal1","session_id":"dddddddd-dddd-4ddd-8ddd-dddddddddddd"}',false);
