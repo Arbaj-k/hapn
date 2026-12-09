@@ -23,7 +23,6 @@ for (const file of [
   'admin/inbox.js',
   'admin/notifications.js',
   'js/super-admin.js',
-  'js/super-admin-login.js',
   'js/auth.js',
 ]) {
   const source = read(file);
