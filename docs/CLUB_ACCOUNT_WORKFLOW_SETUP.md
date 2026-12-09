@@ -7,7 +7,7 @@ This workflow is implemented separately from College Staff and does not use stud
 1. A College Admin creates a club and marks it approved.
 2. The College Admin sends an invitation to any syntactically valid email address. A college-domain email is not required.
 3. The invitee creates a Hapn account or signs in with the invited email, verifies the email, and accepts the one-time invitation.
-4. The account receives a scoped assignment in `public.club_accounts`; it does not receive College Admin or College Staff privileges.
+4. The account receives a scoped assignment in `public.club_accounts`; it does not need a student profile, college email, College Admin role, or College Staff privileges.
 5. The club account can create and edit events only for its assigned club. New and edited events are unpublished and pending.
 6. The College Admin approves or rejects each pending event. Only approved events are published.
 
