@@ -61,6 +61,8 @@ assert.match(clubDashboard, /data-club-page="dashboard"/);
 assert.match(clubDashboard, /Submit for approval/);
 assert.match(phase7Runtime, /\\i tests\\/club-account-authorization-postgres-runtime\\.sql/);
 assert.match(clubRuntime, /personal\\.test/);
+assert.match(clubRuntime, /delete from public\\.profiles/);
+assert.match(clubRuntime, /unexpectedly has a student\/admin profile/);
 assert.match(clubRuntime, /Cross-college event/);
 assert.match(clubRuntime, /club account read another club event/);
 assert.match(clubRuntime, /College Admin approval did not publish/);
