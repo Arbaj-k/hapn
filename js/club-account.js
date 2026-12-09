@@ -170,7 +170,7 @@
         posterUrl = sb.storage.from(BUCKET).getPublicUrl(uploadedPath).data.publicUrl;
       }
       const payload = {
-        title, date: $('club-event-date').value || null, time: null,
+        title, date: $('club-event-date').value || null, time: $('club-event-time').value || null,
         venue: $('club-event-venue').value.trim() || null,
         organizer: $('club-event-organizer').value.trim() || selectedClub.club_name,
         description: $('club-event-description').value.trim() || null,
