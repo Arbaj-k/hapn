@@ -21,6 +21,8 @@ create table if not exists public.club_accounts (
 );
 create index if not exists club_accounts_user_status_idx
   on public.club_accounts(user_id,status);
+create unique index if not exists club_accounts_one_active_per_club_idx
+  on public.club_accounts(club_id) where status='active';
 create index if not exists club_accounts_club_status_idx
   on public.club_accounts(club_id,status);
 
@@ -164,6 +166,10 @@ begin
   ) then
     raise exception 'Inviting College Admin is no longer active' using errcode='42501';
   end if;
+
+  update public.club_accounts
+    set status='revoked',updated_at=now()
+    where club_id=v_invite.club_id and status='active' and user_id<>v_uid;
 
   insert into public.club_accounts(club_id,user_id,invited_email,status,invited_by)
   values(v_invite.club_id,v_uid,v_email,'active',v_invite.invited_by)
