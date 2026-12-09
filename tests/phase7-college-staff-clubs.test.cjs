@@ -26,7 +26,7 @@ const phase7Runtime = read('tests/phase7-college-staff-clubs-postgres-runtime.sq
 assert.match(phase7, /create table if not exists public\.clubs/);
 assert.match(phase7, /create table if not exists public\.club_memberships/);
 assert.match(staffMigration, /issue_college_staff_invitation/);
-assert.match(staffMigration, /accept_college_staff_invitation/);
+assert.match(phase7, /accept_college_staff_invitation/);
 assert.match(staffFunction, /action === "invite"/);
 assert.match(staffFunction, /action === "accept"/);
 assert.ok(staffPage.includes('accept-staff-invite.js'));
