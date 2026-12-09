@@ -115,7 +115,7 @@
     const list = $('club-events-list');
     list.textContent = 'Loading events…';
     const { data, error } = await sb.from('events')
-      .select('id,title,date,venue,poster_url,club_review_status,is_published,created_at')
+      .select('id,title,date,venue,poster_url,description,registration_link,club_review_status,is_published,created_at')
       .eq('club_id', selectedClub.club_id)
       .order('created_at', { ascending: false });
     if (error) { list.textContent = 'Could not load this club\'s events. Refresh and try again.'; return; }
