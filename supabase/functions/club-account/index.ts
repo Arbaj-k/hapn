@@ -68,7 +68,7 @@ Deno.serve(async (req: Request) => {
       if (!serviceKey) return response({ error: "Club invitation service is not configured." }, 503, origin);
       const { data: claimsData, error: claimsError } = await client.auth.getClaims(bearer);
       if (claimsError || claimsData?.claims?.aal !== "aal2") return response({ error: "Two-step verification is required to invite a club account." }, 403, origin);
-      const { data: collegeId, error: adminError } = await client.rpc("require_live_college_admin_aal2");
+      const { data: collegeId, error: adminError } = await client.rpc("club_invitation_college_id");
       if (adminError || typeof collegeId !== "string") return response({ error: "College Admin access could not be verified." }, 403, origin);
 
       const clubId = typeof body.club_id === "string" ? body.club_id : "";
