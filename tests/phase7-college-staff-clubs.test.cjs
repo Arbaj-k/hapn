@@ -7,6 +7,7 @@ const migration = fs.readFileSync(path.join(root, 'supabase/migrations/202611302
 const staffMigration = fs.readFileSync(path.join(root, 'supabase/migrations/20261130260000_phase7_staff_invitation_management.sql'), 'utf8');
 const verifiedClubMigration = fs.readFileSync(path.join(root, 'supabase/migrations/20261130270000_phase7_verified_student_club_join_requests.sql'), 'utf8');
 const clubRejectionMigration = fs.readFileSync(path.join(root, 'supabase/migrations/20261130280000_phase7_club_membership_rejections.sql'), 'utf8');
+const clubPolicyGrant = fs.readFileSync(path.join(root, 'supabase/migrations/20261209120000_grant_club_policy_helper_to_authenticated.sql'), 'utf8');
 const staffFunction = fs.readFileSync(path.join(root, 'supabase/functions/college-staff/index.ts'), 'utf8');
 const acceptPage = fs.readFileSync(path.join(root, 'admin/accept-staff-invite.html'), 'utf8');
 const acceptScript = fs.readFileSync(path.join(root, 'js/accept-staff-invite.js'), 'utf8');
@@ -27,6 +28,8 @@ assert.match(migration, /permissions <@ array\['clubs_manage'\]::text\[\]/);
 assert.match(migration, /current_college_staff_has_permission/);
 assert.match(migration, /current_user_is_college_admin_for_college/);
 assert.match(migration, /require_live_college_admin_aal2/);
+assert.match(clubPolicyGrant, /grant execute on function public\\.require_live_college_admin_aal2\\(\\) to authenticated/i);
+assert.doesNotMatch(clubPolicyGrant, /to\\s+(public|anon)\\b/i);
 assert.match(migration, /status = 'approved'/);
 assert.match(migration, /user_id = \(select auth\.uid\(\)\)/);
 assert.match(migration, /unique \(college_id, slug\)/);
