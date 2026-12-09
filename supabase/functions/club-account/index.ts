@@ -115,15 +115,19 @@ Deno.serve(async (req: Request) => {
           signal: AbortSignal.timeout(10000),
         });
       } catch (mailError) {
-        await admin.from("club_account_invitations").update({ status: "revoked" }).eq("id", invitation.id);
+        const { error: cancelError } = await admin.from("club_account_invitations").update({ status: "revoked" }).eq("id", invitation.id);
         console.error("[club-account] Email transport failed.", mailError instanceof Error ? mailError.name : "unknown");
-        return response({ error: "The invitation email could not be delivered. The invitation was cancelled; you can try again." }, 502, origin);
+        return response({ error: cancelError
+          ? "Email delivery failed and invitation cancellation could not be confirmed. Ask the College Admin to check the invitation before retrying."
+          : "The invitation email could not be delivered. The invitation was cancelled; you can try again." }, 502, origin);
       }
       const mailResult = await mailResponse.json().catch(() => ({}));
       if (!mailResponse.ok || !mailResult.id) {
-        await admin.from("club_account_invitations").update({ status: "revoked" }).eq("id", invitation.id);
+        const { error: cancelError } = await admin.from("club_account_invitations").update({ status: "revoked" }).eq("id", invitation.id);
         console.error("[club-account] Email delivery rejected.", mailResponse.status);
-        return response({ error: "The invitation email could not be delivered. The invitation was cancelled; you can try again." }, 502, origin);
+        return response({ error: cancelError
+          ? "Email delivery failed and invitation cancellation could not be confirmed. Ask the College Admin to check the invitation before retrying."
+          : "The invitation email could not be delivered. The invitation was cancelled; you can try again." }, 502, origin);
       }
       return response({ sent: true, expires_in_days: 7 }, 200, origin);
     }
