@@ -8,10 +8,7 @@ const { chromium } = require('playwright');
 const root = process.cwd();
 const mime = { '.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.svg':'image/svg+xml' };
 const rows = {
-  clubs: [],
-  club_memberships: [
-    { id:'membership-1', user_id:'student-12345678', status:'pending', club_role:'member', created_at:'2026-11-30T10:00:00Z', club_id:'club-1' }
-  ]
+  clubs: []
 };
 const server = http.createServer((req,res)=>{
   const pathname=decodeURIComponent(new URL(req.url,'http://127.0.0.1').pathname);
@@ -60,13 +57,14 @@ async function run(){
     await page.locator('#club-slug').fill('robotics-club');
     await page.locator('#club-category').fill('Technology');
     await page.locator('#club-description').fill('Build, learn and compete together.');
+    await page.locator('#club-status').selectOption('approved');
     await page.locator('#club-form button[type="submit"]').click();
     await page.getByText('Club created.').waitFor();
     await page.locator('#clubs-list').getByText('Robotics Club').waitFor();
-    await page.locator('#club-memberships-list').getByText('student-…').waitFor();
-    await page.locator('#club-memberships-list').getByRole('button',{name:'Approve'}).click();
-    await page.getByText('Membership updated.').waitFor();
-    await page.locator('#club-memberships-list').getByText('active').waitFor();
+    const clubInvite = page.locator('#clubs-list form').first();
+    await clubInvite.locator('input[type="email"]').fill('club.manager@example.test');
+    await clubInvite.getByRole('button',{name:'Send club invitation'}).click();
+    await page.getByText(/Club invitation sent/).waitFor();
     const staffPage = await browser.newPage();
     const staffRows = {...rows, clubs:[{id:'club-1',college_id:'college-1',name:'Robotics Club',slug:'robotics-club',description:'Build and learn.',category:'Technology',status:'pending',created_by:'admin-1'}]};
     await staffPage.addInitScript({content:'window.__phase7Rows='+JSON.stringify(staffRows)+';'});
@@ -80,22 +78,11 @@ async function run(){
     assert.equal(await staffPage.locator('#staff-management').isHidden(),true);
     await staffPage.locator('#clubs-list').getByText('Robotics Club').waitFor();
     const studentPage = await browser.newPage();
-    const studentRows = { clubs:[{id:'club-1',college_id:'college-1',name:'Robotics Club',slug:'robotics',description:'Build and learn together.',category:'Technology',logo_url:null,status:'approved'}], club_memberships:[], profiles:[{user_id:'student-1',role:'student',is_active:true,college_id:'college-1',college_email_verified:true}] };
+    const studentRows = { clubs:[{id:'club-1',college_id:'college-1',name:'Robotics Club',slug:'robotics',description:'Build and learn together.',category:'Technology',logo_url:null,status:'approved'}] };
     const studentMock = `(() => {
       const rows=${JSON.stringify(studentRows)};
-      function client(){
-        function from(table){let filters=[],operation='select',payload=null,single=false;
-          const q={select(){return q;},eq(k,v){filters.push(row=>row[k]===v);return q;},order(){return q;},maybeSingle(){single=true;return q;},insert(v){operation='insert';payload=v;return q;},
-            then(resolve,reject){try{const list=rows[table]||[];let data;
-              if(operation==='insert'){const values=Array.isArray(payload)?payload:[payload];values.forEach(v=>list.push({...v,id:'membership-'+(list.length+1)}));data=values;}
-              else data=list.filter(row=>filters.every(test=>test(row)));
-              return Promise.resolve({data:single?(data[0]||null):data,error:null}).then(resolve,reject);
-            }catch(error){return Promise.reject(error).then(resolve,reject);}}
-          };return q;
-        }
-        return {from,auth:{getUser:async()=>({data:{user:{id:'student-1',email:'student@example.test'}},error:null})}};
-      }
-      window.sb=client();window.sbPublic=client();window.__studentRows=rows;
+      function from(table){let filters=[];const q={select(){return q;},eq(k,v){filters.push(row=>row[k]===v);return q;},order(){return q;},then(resolve,reject){return Promise.resolve({data:(rows[table]||[]).filter(row=>filters.every(test=>test(row))),error:null}).then(resolve,reject);}};return q;}
+      window.sbPublic={from};window.sb={from}; 
     })();`;
     await studentPage.route('https://cdn.jsdelivr.net/**',route=>route.fulfill({status:200,contentType:'application/javascript',body:''}));
     await studentPage.route('**/js/config.js',route=>route.fulfill({status:200,contentType:'application/javascript',body:'window.CE_CONFIG={};'}));
@@ -104,11 +91,9 @@ async function run(){
     await studentPage.route('**/js/college-selection.js*',route=>route.fulfill({status:200,contentType:'application/javascript',body:"window.HapnCollegeSelection={ready:Promise.resolve(),get:()=> 'college-1',getName:()=> 'College One',set:()=>true};"}));
     await studentPage.goto(base+'/clubs/');
     await studentPage.getByRole('heading',{name:'Robotics Club'}).waitFor();
-    await studentPage.getByRole('button',{name:'Request to join'}).click();
-    await studentPage.getByText(/Request sent/).waitFor();
-    assert.equal(await studentPage.evaluate(()=>window.__studentRows.club_memberships.length),1);
-    assert.equal(await studentPage.evaluate(()=>window.__studentRows.club_memberships[0].user_id),'student-1');
-    console.log('Phase 7 Chromium smoke passed: College Admin, delegated staff and student Clubs discovery/join request flows.');
+    await studentPage.getByRole('link',{name:'Browse events'}).waitFor();
+    assert.equal(await studentPage.getByRole('button',{name:/Request to join/}).count(),0);
+    console.log('Club account Chromium smoke passed: College Admin club invitation, delegated staff separation, and membership-free public directory.');
   } finally { await browser.close(); server.close(); }
 }
 run().catch(error=>{console.error(error);process.exitCode=1;server.close();});
