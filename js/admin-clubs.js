@@ -168,108 +168,6 @@
     } finally { $('club-save').disabled = false; }
   });
   $('club-reset').addEventListener('click', reset);
-  async function loadStaffManagement() {
-    const staffList = $('college-staff-list');
-    const inviteList = $('staff-invitations-list');
-    const { data, error } = await sb.rpc('list_college_staff_management');
-    if (error || !data) {
-      staffList.textContent = 'Staff access details are unavailable.';
-      inviteList.textContent = 'Invitation details are unavailable.';
-      return;
-    }
-    staffList.replaceChildren();
-    const staff = Array.isArray(data.staff) ? data.staff : [];
-    if (!staff.length) {
-      const empty = document.createElement('p'); empty.className = 'muted';
-      empty.textContent = 'No staff members have accepted an invitation yet.'; staffList.append(empty);
-    }
-    staff.forEach((person) => {
-      const item = document.createElement('article'); item.className = 'card';
-      const title = document.createElement('h3'); title.textContent = person.email || 'Hapn staff member';
-      const meta = document.createElement('p'); meta.className = 'hint';
-      meta.textContent = person.status + ' · Clubs management';
-      const actions = document.createElement('div'); actions.className = 'row-actions';
-      if (person.status !== 'revoked') {
-        const toggle = document.createElement('button'); toggle.type = 'button'; toggle.className = 'btn btn-outline';
-        toggle.textContent = person.status === 'active' ? 'Suspend access' : 'Reactivate access';
-        toggle.addEventListener('click', () => updateStaffStatus(person.id, person.status === 'active' ? 'suspended' : 'active'));
-        actions.append(toggle);
-        const revoke = document.createElement('button'); revoke.type = 'button'; revoke.className = 'btn btn-outline';
-        revoke.textContent = 'Revoke permanently';
-        revoke.addEventListener('click', () => {
-          if (window.confirm('Permanently revoke Clubs access for ' + (person.email || 'this staff member') + '?')) updateStaffStatus(person.id, 'revoked');
-        });
-        actions.append(revoke);
-      }
-      item.append(title, meta, actions); staffList.append(item);
-    });
-
-    inviteList.replaceChildren();
-    const invites = Array.isArray(data.invitations) ? data.invitations : [];
-    if (!invites.length) {
-      const empty = document.createElement('p'); empty.className = 'muted';
-      empty.textContent = 'No recent invitations.'; inviteList.append(empty);
-    }
-    invites.forEach((invite) => {
-      const item = document.createElement('article'); item.className = 'card';
-      const title = document.createElement('h3'); title.textContent = invite.email;
-      const meta = document.createElement('p'); meta.className = 'hint';
-      meta.textContent = invite.status + (invite.status === 'pending' && invite.expires_at ? ' · Expires ' + new Date(invite.expires_at).toLocaleString() : '');
-      const actions = document.createElement('div'); actions.className = 'row-actions';
-      if (invite.status === 'pending') {
-        const revoke = document.createElement('button'); revoke.type = 'button'; revoke.className = 'btn btn-outline';
-        revoke.textContent = 'Cancel invitation';
-        revoke.addEventListener('click', async () => {
-          if (!window.confirm('Cancel the invitation for ' + invite.email + '?')) return;
-          const { data: revokeData, error: revokeError } = await sb.functions.invoke('college-staff', { body: { action: 'revoke_invitation', invitation_id: invite.id } });
-          if (revokeError || !revokeData || revokeData.revoked !== true) { show(await staffFunctionErrorMessage(revokeError, revokeData), 'warn'); return; }
-          show('Invitation cancelled.', 'success'); await loadStaffManagement();
-        });
-        actions.append(revoke);
-      }
-      item.append(title, meta, actions); inviteList.append(item);
-    });
-  }
-
-  async function updateStaffStatus(id, status) {
-    const { error } = await sb.functions.invoke('college-staff', { body: { action: 'set_status', staff_id: id, status } });
-    if (error) { show('Could not update staff access. Refresh and try again.', 'warn'); return; }
-    show(status === 'revoked' ? 'Staff access permanently revoked.' : 'Staff access updated.', 'success');
-    await loadStaffManagement();
-  }
-
-  async function staffFunctionErrorMessage(error, data) {
-    if (data && typeof data.error === 'string' && data.error.trim()) return data.error.trim();
-    const response = error && error.context;
-    if (response && typeof response.clone === 'function') {
-      try {
-        const payload = await response.clone().json();
-        if (payload && typeof payload.error === 'string' && payload.error.trim()) return payload.error.trim();
-      } catch (_) { /* The response may not contain JSON. */ }
-      if (response.status) return 'Invitation request failed (HTTP ' + response.status + '). Please retry or contact Hapn support.';
-    }
-    const message = error && typeof error.message === 'string' ? error.message : '';
-    if (/fetch|network|failed to send/i.test(message)) return 'Hapn could not reach the invitation service. Check your connection and retry.';
-    return message && message.length <= 180 ? message : 'Invitation request failed. Please retry or contact Hapn support.';
-  }
-
-  $('staff-invite-form').addEventListener('submit', async (event) => {
-    event.preventDefault();
-    const email = $('staff-invite-email').value.trim().toLowerCase();
-    const button = $('staff-invite-submit');
-    if (!email) return;
-    button.disabled = true; button.textContent = 'Sending…';
-    try {
-      const { data, error } = await sb.functions.invoke('college-staff', { body: { action: 'invite', email } });
-      if (error || !data || data.sent !== true) throw error || new Error('Invitation was not sent');
-      $('staff-invite-form').reset();
-      show('Invitation sent. It expires in 7 days and can be accepted once by the matching verified account.', 'success');
-      await loadStaffManagement();
-    } catch (error) {
-      show(await staffFunctionErrorMessage(error), 'warn');
-    } finally { button.disabled = false; button.textContent = 'Send invitation'; }
-  });
-
   document.addEventListener('DOMContentLoaded', async () => {
     const { data: authData, error: authError } = await sb.auth.getUser();
     if (authError || !authData.user) { location.replace('login.html'); return; }
@@ -291,33 +189,9 @@
         $('gate').hidden = true; $('admin-content').hidden = false; form.hidden = true; return;
       }
       currentCollegeId = collegeResult.data;
-      await loadStaffManagement();
     } else {
-      const { data: assurance, error: assuranceError } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
-      if (assuranceError || assurance.currentLevel !== 'aal2') {
-        $('gate').textContent = 'Two-step verification (MFA) is required before delegated staff can manage Clubs. Sign in with an AAL2 session after enabling MFA.';
-        return;
-      }
-      const { data: staffContext, error: staffError } = await sb.rpc('current_college_staff_clubs_context');
-      if (staffError || !staffContext || !staffContext.college_id) {
-        $('gate').textContent = 'You do not have active Clubs management access for a college.';
-        return;
-      }
-      currentCollegeId = staffContext.college_id;
-      $('staff-management').hidden = true;
-      const email = $('admin-email'); if (email) email.textContent = currentUser.email || '';
-      document.querySelectorAll('.brand, .back-link, a[href="dashboard.html"]').forEach((link) => { link.href = '../index.html'; });
-      const logout = $('logout-btn');
-      const signOutStaff = async () => { await sb.auth.signOut(); location.replace('../index.html'); };
-      if (logout) logout.addEventListener('click', signOutStaff);
-      let idleTimer = null;
-      const refreshIdleTimer = () => {
-        if (idleTimer) clearTimeout(idleTimer);
-        idleTimer = setTimeout(signOutStaff, 15 * 60 * 1000);
-      };
-      ['pointerdown','keydown','scroll','touchstart'].forEach((eventName) => document.addEventListener(eventName, refreshIdleTimer, { passive: true }));
-      document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshIdleTimer(); });
-      refreshIdleTimer();
+      $('gate').textContent = 'Only College Admins can manage college clubs. Club accounts should use the club login page.';
+      return;
     }
 
     $('gate').hidden = true; $('admin-content').hidden = false;
