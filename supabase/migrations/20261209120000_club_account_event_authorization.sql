@@ -346,4 +346,5 @@ revoke all on function public.college_event_registration_roster(uuid) from publi
 grant execute on function public.college_event_registration_roster(uuid) to authenticated;
 
 drop policy if exists "Club leads delete own club events" on public.events;
-\ncommit;
+
+commit;
