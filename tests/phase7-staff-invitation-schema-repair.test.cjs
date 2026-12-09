@@ -26,7 +26,7 @@ for (const rpc of [
 assert.match(sql, /public\.require_live_college_admin_aal2\(\)/);
 assert.match(sql, /college_staff_one_active_college_per_user_idx/);
 assert.match(sql, /auth\.sessions/);
-assert.match(sql, /auth\.jwt\(\)->>'aal'\s*=\s*'aal2'/);
+assert.match(sql, /auth\.jwt\(\)->>'aal'\s*=\s*'aal2'/);\nassert.match(sql, /auth\.sessions/);
 assert.match(sql, /token_hash text not null unique/);
 assert.match(sql, /where status='pending'/);
 assert.doesNotMatch(sql, /drop table|truncate |delete from public\./i);
