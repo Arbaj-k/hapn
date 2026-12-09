@@ -119,7 +119,7 @@ async function run(){
     await clubPage.locator('#club-email').fill('club.manager@example.test');
     await clubPage.locator('#club-password').fill('strong-password');
     await clubPage.locator('#club-login-button').click();
-    await clubPage.getByRole('heading',{name:'Club events'}).waitFor();
+    await clubPage.getByRole('heading',{name:'Club events',exact:true}).waitFor();
     await clubPage.locator('#club-account-picker').selectOption('club-1');
     await clubPage.getByText('No events yet. Submit your first event above.').waitFor();
 
