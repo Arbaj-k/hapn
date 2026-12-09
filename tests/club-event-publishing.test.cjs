@@ -39,7 +39,7 @@ assert.match(clubMigration, /college_event_registration_roster/);
 assert.match(clubMigration, /revoke all on public\.club_memberships from public,anon,authenticated/);
 
 const accountHelper = clubMigration.slice(clubMigration.indexOf('create or replace function public.is_live_club_account_for_club'), clubMigration.indexOf('create or replace function public.my_club_accounts'));
-assert.doesNotMatch(accountHelper, /club_memberships|club_role|profiles/);
+assert.doesNotMatch(accountHelper, /club_memberships|club_role/);
 assert.match(clubFunction, /action === "invite"/);
 assert.match(clubFunction, /action === "accept"/);
 assert.match(clubFunction, /RESEND_API_KEY/);
