@@ -115,7 +115,7 @@
     const list = $('club-events-list');
     list.textContent = 'Loading events…';
     const { data, error } = await sb.from('events')
-      .select('id,title,date,venue,poster_url,description,registration_link,club_review_status,is_published,created_at')
+      .select('id,title,date,time,venue,organizer,category,poster_url,description,registration_link,club_review_status,is_published,created_at')
       .eq('club_id', selectedClub.club_id)
       .order('created_at', { ascending: false });
     if (error) { list.textContent = 'Could not load this club\'s events. Refresh and try again.'; return; }
@@ -136,7 +136,9 @@
         $('club-event-id').value = ev.id;
         $('club-event-title').value = ev.title || '';
         $('club-event-date').value = ev.date || '';
+        $('club-event-time').value = ev.time || '';
         $('club-event-venue').value = ev.venue || '';
+        $('club-event-organizer').value = ev.organizer || '';
         $('club-event-poster').value = '';
         $('club-event-description').value = ev.description || '';
         $('club-event-link').value = ev.registration_link || '';
@@ -176,6 +178,7 @@
         description: $('club-event-description').value.trim() || null,
         short_description: null, category: 'General',
         registration_link: link || null, poster_url: posterUrl,
+        category: editingEvent && editingEvent.category ? editingEvent.category : 'General',
         visibility_scope: 'college', college_id: selectedClub.college_id,
         club_id: selectedClub.club_id, is_published: false,
         club_review_status: 'pending', club_review_note: null
@@ -195,6 +198,8 @@
 
   function resetEventForm() {
     $('club-event-form').reset();
+    const picker = $('club-account-picker');
+    if (picker && selectedClub) picker.value = selectedClub.club_id;
     $('club-event-id').value = '';
     $('club-form-title').textContent = 'Add an event';
     $('club-event-save').textContent = 'Submit for approval';
