@@ -37,6 +37,8 @@ assert.match(adminClubsJs, /functions\.invoke\('college-staff'/);
 
 assert.match(clubMigration, /create table if not exists public\.club_accounts/);
 assert.match(clubMigration, /create table if not exists public\.club_account_invitations/);
+assert.match(clubMigration, /club_accounts_one_active_per_club_idx/);
+assert.match(clubMigration, /user_id<>v_uid/);
 assert.match(clubMigration, /club_invitation_college_id/);
 assert.match(clubMigration, /accept_club_account_invitation/);
 assert.match(clubMigration, /is_live_club_account_for_club/);
