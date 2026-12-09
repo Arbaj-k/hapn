@@ -27,6 +27,7 @@ The College Staff invitation function remains independent and is not used by clu
 ## Required verification before production activation
 
 - Reconcile the hosted Supabase migration ledger with repository migrations first. Hapn has a known migration-history divergence; do not use `db push --include-all`, migration repair, or a blind production push.
+- Verify the hosted `on_auth_user_created_campus_member` trigger uses the Phase 4 handler that permits any confirmed login-email domain. The older legacy handler rejects email domains that are not mapped to a college; if it is still active, personal-email club-account signup will fail. Do not enable club invitations until this prerequisite is confirmed.
 - Apply the new migration only after a trusted staging dry run and review of the exact SQL plan.
 - Verify a non-college email invitation, email verification, one-time acceptance, expiry, resend/revocation behavior, and delivery-failure cleanup.
 - Verify Club A cannot read, update, or upload posters for Club B, including clubs in another college.
