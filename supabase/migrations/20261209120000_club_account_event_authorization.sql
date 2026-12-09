@@ -104,7 +104,7 @@ as $fn$
     and coalesce(auth.jwt()->>'aal','')='aal2'
     and exists (
       select 1 from auth.sessions s
-      where s.id=nullif(auth.jwt()->>'session_id','')
+      where s.id=nullif(auth.jwt()->>'session_id','')::uuid
         and s.user_id=auth.uid()
     )
     and exists (
