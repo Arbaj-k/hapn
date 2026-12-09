@@ -117,8 +117,8 @@ $fn$;
 revoke all on function public.is_live_college_admin_for_club_scope(uuid) from public,anon;
 grant execute on function public.is_live_college_admin_for_club_scope(uuid) to authenticated;
 
-drop policy if exists "College Admins manage their clubs" on public.clubs;
-create policy "College Admins manage their clubs" on public.clubs
+drop policy if exists "College admins manage their clubs" on public.clubs;
+create policy "College admins manage their clubs" on public.clubs
 for all to authenticated
 using (public.is_live_college_admin_for_club_scope(college_id))
 with check (public.is_live_college_admin_for_club_scope(college_id));
