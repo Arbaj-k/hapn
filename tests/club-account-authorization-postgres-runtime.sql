@@ -68,8 +68,9 @@ $folder$;
 \i supabase/migrations/20261206120000_enforce_college_admin_mfa_for_club_management.sql
 \i supabase/migrations/20261209120000_club_account_event_authorization.sql
 
--- An invited personal email is valid even though the account is not a college email.
+-- Club accounts are independent from student profiles and accept personal email domains.
 reset role;
+delete from public.profiles where user_id='44444444-4444-4444-8444-444444444444';
 update auth.users
   set email='club.manager@personal.test',email_confirmed_at='2026-12-09T08:00:00Z'
   where id='44444444-4444-4444-8444-444444444444';
@@ -86,6 +87,9 @@ set role authenticated;
 
 select public.accept_club_account_invitation(repeat('d',64));
 do $club_invite_accept$ begin
+  if exists(select 1 from public.profiles where user_id='44444444-4444-4444-8444-444444444444') then
+    raise exception 'FAIL: club account fixture unexpectedly has a student/admin profile';
+  end if;
   if (select count(*) from public.my_club_accounts()) <> 1 then
     raise exception 'FAIL: accepted club account did not receive exactly one scoped club';
   end if;
