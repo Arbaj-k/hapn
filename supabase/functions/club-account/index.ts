@@ -88,8 +88,12 @@ Deno.serve(async (req: Request) => {
       const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
       const rawToken = hex(crypto.getRandomValues(new Uint8Array(32)));
       const tokenHash = await sha256(rawToken);
-      await admin.from("club_account_invitations").update({ status: "revoked" })
+      const { error: revokePreviousError } = await admin.from("club_account_invitations").update({ status: "revoked" })
         .eq("club_id", clubId).eq("email", email).eq("status", "pending");
+      if (revokePreviousError) {
+        console.error("[club-account] Previous invitation cleanup failed.", revokePreviousError.code || "unknown");
+        return response({ error: "The previous invitation could not be safely replaced. Check the club's invitation state before retrying." }, 503, origin);
+      }
       const { data: invitation, error: insertError } = await admin.from("club_account_invitations").insert({
         club_id: clubId, email, token_hash: tokenHash, invited_by: userData.user.id,
         expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
