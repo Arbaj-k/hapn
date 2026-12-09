@@ -258,6 +258,9 @@ select set_config('request.jwt.claim.sub','55555555-5555-4555-8555-555555555555'
 select set_config('request.jwt.claims','{"sub":"55555555-5555-4555-8555-555555555555","aal":"aal1","session_id":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"}',false);
 set role authenticated;
 select public.accept_club_account_invitation(repeat('a',64));
+-- Inspect revoked historical assignments as the database owner; authenticated
+-- RLS intentionally exposes only the current active assignment to the new user.
+reset role;
 do $club_single_active_login$ begin
   if (select count(*) from public.club_accounts where club_id=(select id from public.clubs where slug='college-b-club') and status='active') <> 1 then
     raise exception 'FAIL: club has more than one active login';
