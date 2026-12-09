@@ -272,8 +272,8 @@
         revoke.textContent = 'Cancel invitation';
         revoke.addEventListener('click', async () => {
           if (!window.confirm('Cancel the invitation for ' + invite.email + '?')) return;
-          const { error: revokeError } = await sb.functions.invoke('college-staff', { body: { action: 'revoke_invitation', invitation_id: invite.id } });
-          if (revokeError) { show('Could not cancel this invitation.', 'warn'); return; }
+          const { data: revokeData, error: revokeError } = await sb.functions.invoke('college-staff', { body: { action: 'revoke_invitation', invitation_id: invite.id } });
+          if (revokeError || !revokeData || revokeData.revoked !== true) { show(await staffFunctionErrorMessage(revokeError, revokeData), 'warn'); return; }
           show('Invitation cancelled.', 'success'); await loadStaffManagement();
         });
         actions.append(revoke);
@@ -289,6 +289,21 @@
     await loadStaffManagement();
   }
 
+  async function staffFunctionErrorMessage(error, data) {
+    if (data && typeof data.error === 'string' && data.error.trim()) return data.error.trim();
+    const response = error && error.context;
+    if (response && typeof response.clone === 'function') {
+      try {
+        const payload = await response.clone().json();
+        if (payload && typeof payload.error === 'string' && payload.error.trim()) return payload.error.trim();
+      } catch (_) { /* The response may not contain JSON. */ }
+      if (response.status) return 'Invitation request failed (HTTP ' + response.status + '). Please retry or contact Hapn support.';
+    }
+    const message = error && typeof error.message === 'string' ? error.message : '';
+    if (/fetch|network|failed to send/i.test(message)) return 'Hapn could not reach the invitation service. Check your connection and retry.';
+    return message && message.length <= 180 ? message : 'Invitation request failed. Please retry or contact Hapn support.';
+  }
+
   $('staff-invite-form').addEventListener('submit', async (event) => {
     event.preventDefault();
     const email = $('staff-invite-email').value.trim().toLowerCase();
@@ -301,8 +316,8 @@
       $('staff-invite-form').reset();
       show('Invitation sent. It expires in 7 days and can be accepted once by the matching verified account.', 'success');
       await loadStaffManagement();
-    } catch (_) {
-      show('Could not send the invitation. Check your AAL2 session and email configuration, then try again.', 'warn');
+    } catch (error) {
+      show(await staffFunctionErrorMessage(error), 'warn');
     } finally { button.disabled = false; button.textContent = 'Send invitation'; }
   });
 
