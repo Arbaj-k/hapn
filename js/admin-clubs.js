@@ -63,7 +63,7 @@
       });
       actions.append(edit, remove);
       article.append(heading, meta, desc, actions);
-      if (club.status === 'approved') {
+      if (isCollegeAdmin && club.status === 'approved') {
         const inviteForm = document.createElement('form');
         inviteForm.className = 'form-grid';
         inviteForm.style.marginTop = '1rem';
