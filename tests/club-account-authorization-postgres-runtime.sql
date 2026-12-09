@@ -77,6 +77,9 @@ $folder$;
 \i supabase/migrations/20261209130000_club_account_event_authorization.sql
 
 -- Club accounts are independent from student profiles and accept personal email domains.
+-- Generate a per-run token so fixtures cannot collide with tokens created by prior migration tests.
+create temporary table club_runtime_token(token_hash text not null);
+insert into club_runtime_token values (encode(gen_random_bytes(32),'hex'));
 reset role;
 delete from public.profiles where user_id='44444444-4444-4444-8444-444444444444';
 update auth.users
@@ -85,7 +88,7 @@ update auth.users
 insert into public.club_account_invitations(
   club_id,email,token_hash,status,invited_by,expires_at
 )
-select c.id,'club.manager@personal.test',(md5('club-account-runtime-invitation-token') || md5('club-account-runtime-invitation-token')),'pending',
+select c.id,'club.manager@personal.test',(select token_hash from club_runtime_token),'pending',
   '22222222-2222-4222-8222-222222222222',now()+interval '7 days'
 from public.clubs c where c.slug='college-b-club';
 
