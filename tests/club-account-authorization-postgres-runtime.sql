@@ -85,7 +85,7 @@ update auth.users
 insert into public.club_account_invitations(
   club_id,email,token_hash,status,invited_by,expires_at
 )
-select c.id,'club.manager@personal.test',repeat('9',64),'pending',
+select c.id,'club.manager@personal.test',(md5('club-account-runtime-invitation-token') || md5('club-account-runtime-invitation-token')),'pending',
   '22222222-2222-4222-8222-222222222222',now()+interval '7 days'
 from public.clubs c where c.slug='college-b-club';
 
@@ -93,7 +93,7 @@ select set_config('request.jwt.claim.sub','44444444-4444-4444-8444-444444444444'
 select set_config('request.jwt.claims','{"sub":"44444444-4444-4444-8444-444444444444","aal":"aal1","session_id":"dddddddd-dddd-4ddd-8ddd-dddddddddddd"}',false);
 set role authenticated;
 
-select public.accept_club_account_invitation(repeat('9',64));
+select public.accept_club_account_invitation((md5('club-account-runtime-invitation-token') || md5('club-account-runtime-invitation-token')));
 reset role;
 do $club_profile_absence$ begin
   if exists(select 1 from public.profiles where user_id='44444444-4444-4444-8444-444444444444') then
@@ -227,7 +227,7 @@ select set_config('request.jwt.claims','{"sub":"44444444-4444-4444-8444-44444444
 set role authenticated;
 do $club_invite_replay$ begin
   begin
-    perform public.accept_club_account_invitation(repeat('9',64));
+    perform public.accept_club_account_invitation((md5('club-account-runtime-invitation-token') || md5('club-account-runtime-invitation-token')));
     raise exception 'FAIL: club invitation replay was accepted';
   exception when sqlstate '22023' then null;
   end;
