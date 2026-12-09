@@ -1,17 +1,95 @@
-(function(){
-'use strict';
-const $=id=>document.getElementById(id);
-const state={clubs:[],memberships:new Map(),category:'All',query:'',collegeId:'',user:null,profile:null};
-const publicDb=window.sbPublic||window.sb;
-function notice(message,kind,action){const el=$('clubs-notice');el.hidden=!message;el.className='clubs-notice'+(kind?' '+kind:'');el.replaceChildren();if(!message)return;const copy=document.createElement('span');copy.textContent=message;el.append(copy);if(action){const retry=document.createElement('button');retry.type='button';retry.className='btn btn-outline';retry.textContent='Retry';retry.addEventListener('click',action,{once:true});el.append(retry);}}
-function safeImage(url){try{const u=new URL(url);return u.protocol==='https:'?u.href:'';}catch(_){return '';}}
-function collegeName(){return window.HapnCollegeSelection?.getName?.()||'your college';}
-function renderCategories(){const root=$('clubs-categories');const cats=['All',...new Set(state.clubs.map(c=>String(c.category||'General').trim()).filter(Boolean))];root.replaceChildren();cats.forEach(category=>{const b=document.createElement('button');b.type='button';b.className='chip';b.textContent=category;b.setAttribute('aria-pressed',String(state.category===category));b.addEventListener('click',()=>{state.category=category;renderCategories();renderClubs();});root.append(b);});}
-function filtered(){const q=state.query.trim().toLowerCase();return state.clubs.filter(club=>(state.category==='All'||String(club.category||'General').trim()===state.category)&&(!q||[club.name,club.category,club.description].some(v=>String(v||'').toLowerCase().includes(q))));}
-function renderClubs(){const root=$('clubs-grid'),items=filtered();root.setAttribute('aria-busy','false');$('clubs-count').textContent=state.clubs.length+' approved '+(state.clubs.length===1?'club':'clubs')+' · '+collegeName();root.replaceChildren();if(!items.length){const empty=document.createElement('div');empty.className='clubs-empty';const h=document.createElement('h3');h.textContent=state.clubs.length?'No clubs match your search':'No approved clubs yet';const p=document.createElement('p');p.className='muted';p.textContent=state.clubs.length?'Try another name or category.':'College-approved clubs will appear here when they are published.';empty.append(h,p);root.append(empty);return;}items.forEach(club=>{const card=document.createElement('article');card.className='club-card';const head=document.createElement('div');head.className='club-card-head';const logo=document.createElement('div');logo.className='club-logo';const image=safeImage(club.logo_url);if(image){const img=document.createElement('img');img.src=image;img.alt='';img.loading='lazy';img.referrerPolicy='no-referrer';logo.append(img);}else logo.textContent=String(club.name||'C').trim().charAt(0).toUpperCase();const details=document.createElement('div');const title=document.createElement('h3');title.textContent=club.name;const category=document.createElement('p');category.className='club-category';category.textContent=club.category||'General';details.append(title,category);head.append(logo,details);const description=document.createElement('p');description.className='club-description';description.textContent=club.description||'A student community at '+collegeName()+'.';card.append(head,description);const membership=state.memberships.get(club.id);if(membership){const status=document.createElement('p');status.className='club-membership-state';status.textContent=membership.status==='pending'?'Request pending':membership.status==='active'?'You are a member':membership.status==='rejected'?'Your request was declined':membership.status==='left'?'Membership ended':'Request status: '+membership.status;card.append(status);}const button=document.createElement('button');button.type='button';button.className='btn '+(membership?'btn-outline':'btn-primary');if(membership){button.textContent=membership.status==='pending'?'Awaiting approval':membership.status==='active'?'Joined':membership.status==='rejected'?'Request declined':'Request already submitted';button.disabled=true;}else if(!state.user){button.textContent='Log in to join';button.addEventListener('click',()=>requestJoin(club,button));}else if(!state.profile||state.profile.role!=='student'||state.profile.is_active!==true||state.profile.college_email_verified!==true||!state.profile.college_id){button.textContent=state.profile?.role==='student'&&state.profile?.college_email_verified!==true?'Verify college email':'Student profile required';button.disabled=true;}else if(state.profile.college_id!==club.college_id){button.textContent='Your assigned college only';button.disabled=true;}else{button.textContent='Request to join';button.addEventListener('click',()=>requestJoin(club,button));}card.append(button);root.append(card);});}
-async function loadMemberships(){state.memberships.clear();if(!state.user)return;const {data,error}=await window.sb.from('club_memberships').select('club_id,status,club_role').eq('user_id',state.user.id);if(error){notice('Your membership status could not be loaded. You can still browse clubs.','error');return;} (data||[]).forEach(row=>state.memberships.set(row.club_id,row));}
-async function requestJoin(club,button){if(!state.user){location.href='/login/?next='+encodeURIComponent('/clubs/');return;}if(!state.profile||state.profile.role!=='student'||state.profile.is_active!==true||state.profile.college_email_verified!==true||!state.profile.college_id){notice('Verify your college email and complete your active student profile before requesting membership.','error');return;}if(state.profile.college_id!==club.college_id){notice('You can request membership only in clubs at your assigned college.','error');return;}button.disabled=true;button.textContent='Sending request…';try{const {error}=await window.sb.from('club_memberships').insert({club_id:club.id,user_id:state.user.id,status:'pending',club_role:'member'});if(error){if(error.code==='23505'){notice('You already have a membership record for this club. Refresh to see its status.','error');}else if(error.code==='42501'){notice('Your student profile is not currently eligible to request this club. Check your assigned college and try again.','error');}else throw error;button.disabled=false;button.textContent='Request to join';return;}state.memberships.set(club.id,{club_id:club.id,status:'pending',club_role:'member'});notice('Request sent. The club’s college administrators will review it.','success');renderClubs();}catch(error){notice('Could not send your request. Please refresh and try again.','error');button.disabled=false;button.textContent='Request to join';}}
-async function loadClubs(){const root=$('clubs-grid');root.setAttribute('aria-busy','true');if(!state.collegeId){state.clubs=[];renderCategories();renderClubs();notice('Choose your college above to discover its approved clubs.');return;}notice('');const {data,error}=await publicDb.from('clubs').select('id,college_id,name,slug,description,category,logo_url,created_at').eq('college_id',state.collegeId).eq('status','approved').order('name',{ascending:true});if(error){root.setAttribute('aria-busy','false');root.replaceChildren();const missingSchema=['42P01','PGRST205'].includes(error.code)||/relation .*clubs.* does not exist|table .*clubs.* not found|schema cache.*clubs/i.test(String(error.message||''));const heading=document.createElement('h3');heading.textContent=missingSchema?'Clubs are being set up':'Clubs are temporarily unavailable';const detail=document.createElement('p');detail.className='muted';detail.textContent=missingSchema?'The Clubs database setup is not active yet. Your account and membership data are safe. Please try again later.':'We could not reach the Clubs service. Your account and membership data have not been changed.';root.append(heading,detail);notice(missingSchema?'Clubs setup is not active yet. No account or membership changes were made.':'Could not load clubs. Your account and membership data have not been changed.','error',()=>loadClubs());console.warn('Clubs discovery query failed',error.code||'unknown');return;}state.clubs=data||[];await loadMemberships();renderCategories();renderClubs();}
-async function init(){if(!publicDb){notice(window.CE?.setupProblem?.()||'Hapn is temporarily unavailable.','error');return;}await window.HapnCollegeSelection?.ready;const {data:{user},error:userError}=window.sb?await window.sb.auth.getUser():{data:{user:null},error:null};if(!userError&&user){state.user=user;const {data:profile,error}=await window.sb.from('profiles').select('role,is_active,college_id,college_email_verified').eq('user_id',user.id).maybeSingle();if(!error)state.profile=profile||null;if(state.profile?.role==='student'&&state.profile.is_active===true&&state.profile.college_id){state.collegeId=state.profile.college_id;window.HapnCollegeSelection?.set(state.collegeId);}else{state.collegeId=window.HapnCollegeSelection?.get?.()||'';if(state.profile&&state.profile.role!=='student')notice('Club membership requests are available to active student accounts. You can still browse public clubs.','error');}}else{state.collegeId=window.HapnCollegeSelection?.get?.()||'';}document.addEventListener('hapn:collegechange',async event=>{if(state.profile?.college_id&&state.profile.role==='student'){state.collegeId=state.profile.college_id;if(event.detail?.collegeId!==state.profile.college_id){notice('Your assigned college controls which clubs you can join.','error');window.HapnCollegeSelection?.set(state.profile.college_id);}else{notice('');}return;}state.collegeId=event.detail?.collegeId||'';await loadClubs();});$('club-search').addEventListener('input',event=>{state.query=event.target.value;renderClubs();});await loadClubs();}
-document.addEventListener('DOMContentLoaded',()=>{init().catch(error=>{console.warn('Clubs page initialization failed',error&&error.code||'unknown');notice('Clubs could not be loaded. Please refresh the page.','error');});});
+(function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const state = { clubs: [], category: 'All', query: '', collegeId: '' };
+  const db = window.sbPublic || window.sb;
+  function notice(text, kind, retry) {
+    const node = $('clubs-notice');
+    node.hidden = !text; node.className = 'clubs-notice' + (kind ? ' ' + kind : '');
+    node.replaceChildren();
+    if (!text) return;
+    const copy = document.createElement('span'); copy.textContent = text; node.append(copy);
+    if (retry) { const button = document.createElement('button'); button.type = 'button'; button.className = 'btn btn-outline'; button.textContent = 'Retry'; button.addEventListener('click', retry, { once: true }); node.append(button); }
+  }
+  function safeImage(value) {
+    try { const url = new URL(value); return url.protocol === 'https:' ? url.href : ''; } catch (_) { return ''; }
+  }
+  function collegeName() { return window.HapnCollegeSelection?.getName?.() || 'your college'; }
+  function filtered() {
+    const query = state.query.trim().toLowerCase();
+    return state.clubs.filter(club =>
+      (state.category === 'All' || String(club.category || 'General').trim() === state.category) &&
+      (!query || [club.name, club.category, club.description].some(value => String(value || '').toLowerCase().includes(query)))
+    );
+  }
+  function renderCategories() {
+    const root = $('clubs-categories'); root.replaceChildren();
+    const categories = ['All', ...new Set(state.clubs.map(club => String(club.category || 'General').trim()).filter(Boolean))];
+    categories.forEach(category => {
+      const button = document.createElement('button'); button.type = 'button'; button.className = 'chip';
+      button.textContent = category; button.setAttribute('aria-pressed', String(state.category === category));
+      button.addEventListener('click', () => { state.category = category; renderCategories(); renderClubs(); });
+      root.append(button);
+    });
+  }
+  function renderClubs() {
+    const root = $('clubs-grid'), items = filtered();
+    root.setAttribute('aria-busy', 'false');
+    $('clubs-count').textContent = state.clubs.length + ' approved ' + (state.clubs.length === 1 ? 'club' : 'clubs') + ' · ' + collegeName();
+    root.replaceChildren();
+    if (!items.length) {
+      const empty = document.createElement('div'); empty.className = 'clubs-empty';
+      const heading = document.createElement('h3'); heading.textContent = state.clubs.length ? 'No clubs match your search' : 'No approved clubs yet';
+      const detail = document.createElement('p'); detail.className = 'muted';
+      detail.textContent = state.clubs.length ? 'Try another name or category.' : 'College-approved clubs will appear here when they are published.';
+      empty.append(heading, detail); root.append(empty); return;
+    }
+    items.forEach(club => {
+      const card = document.createElement('article'); card.className = 'club-card';
+      const head = document.createElement('div'); head.className = 'club-card-head';
+      const logo = document.createElement('div'); logo.className = 'club-logo';
+      const imageUrl = safeImage(club.logo_url);
+      if (imageUrl) { const image = document.createElement('img'); image.src = imageUrl; image.alt = ''; image.loading = 'lazy'; image.referrerPolicy = 'no-referrer'; logo.append(image); }
+      else logo.textContent = String(club.name || 'C').trim().charAt(0).toUpperCase();
+      const details = document.createElement('div');
+      const title = document.createElement('h3'); title.textContent = club.name;
+      const category = document.createElement('p'); category.className = 'club-category'; category.textContent = club.category || 'General';
+      details.append(title, category); head.append(logo, details);
+      const description = document.createElement('p'); description.className = 'club-description';
+      description.textContent = club.description || 'A campus community at ' + collegeName() + '.';
+      const eventsLink = document.createElement('a'); eventsLink.className = 'btn btn-outline';
+      eventsLink.href = '/events/?club=' + encodeURIComponent(club.slug); eventsLink.textContent = 'Explore events';
+      card.append(head, description, eventsLink); root.append(card);
+    });
+  }
+  async function loadClubs() {
+    const root = $('clubs-grid'); root.setAttribute('aria-busy', 'true');
+    if (!state.collegeId) {
+      state.clubs = []; renderCategories(); renderClubs();
+      notice('Choose your college above to discover its approved clubs.'); return;
+    }
+    notice('');
+    const { data, error } = await db.from('clubs')
+      .select('id,college_id,name,slug,description,category,logo_url,created_at')
+      .eq('college_id', state.collegeId).eq('status', 'approved').order('name', { ascending: true });
+    if (error) {
+      root.setAttribute('aria-busy', 'false'); root.replaceChildren();
+      const heading = document.createElement('h3'); heading.textContent = 'Clubs are temporarily unavailable';
+      const detail = document.createElement('p'); detail.className = 'muted';
+      detail.textContent = 'We could not reach the Clubs service. Your account has not been changed.';
+      root.append(heading, detail); notice('Could not load clubs. Please retry.', 'error', loadClubs); return;
+    }
+    state.clubs = data || []; renderCategories(); renderClubs();
+  }
+  async function init() {
+    if (!db) { notice(window.CE?.setupProblem?.() || 'Hapn is temporarily unavailable.', 'error'); return; }
+    await window.HapnCollegeSelection?.ready;
+    state.collegeId = window.HapnCollegeSelection?.get?.() || '';
+    document.addEventListener('hapn:collegechange', async event => {
+      state.collegeId = event.detail?.collegeId || ''; await loadClubs();
+    });
+    $('club-search').addEventListener('input', event => { state.query = event.target.value; renderClubs(); });
+    await loadClubs();
+  }
+  document.addEventListener('DOMContentLoaded', () => init().catch(() => notice('Clubs could not be loaded. Please refresh the page.', 'error')));
 })();
