@@ -210,14 +210,6 @@
     return new Date(2000, 0, 1, p[0], p[1] || 0).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
   };
 
-  CE.daysUntil = function (str) {
-    const p = str.split('-').map(Number);
-    const t = new Date();
-    const a = new Date(p[0], p[1] - 1, p[2]);
-    const b = new Date(t.getFullYear(), t.getMonth(), t.getDate());
-    return Math.round((a - b) / 86400000);
-  };
-
   CE.nowLocalParts = function () {
     const d = new Date();
     return { date: CE.todayStr(), time: String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') };
