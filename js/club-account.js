@@ -176,7 +176,7 @@
         venue: $('club-event-venue').value.trim() || null,
         organizer: $('club-event-organizer').value.trim() || selectedClub.club_name,
         description: $('club-event-description').value.trim() || null,
-        short_description: null, category: 'General',
+        short_description: null,
         registration_link: link || null, poster_url: posterUrl,
         category: editingEvent && editingEvent.category ? editingEvent.category : 'General',
         visibility_scope: 'college', college_id: selectedClub.college_id,
