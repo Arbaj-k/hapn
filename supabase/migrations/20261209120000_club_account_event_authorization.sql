@@ -57,6 +57,18 @@ create policy "Club accounts read own assignments"
   on public.club_accounts for select to authenticated
   using (user_id=(select auth.uid()) and status='active');
 
+
+-- Narrow, authenticated wrapper: the underlying MFA/live-session guard is
+-- intentionally not directly executable by browser clients.
+create or replace function public.club_invitation_college_id()
+returns uuid
+language sql stable security definer set search_path=''
+as $fn$
+  select public.require_live_college_admin_aal2();
+$fn$;
+revoke all on function public.club_invitation_college_id() from public,anon;
+grant execute on function public.club_invitation_college_id() to authenticated;
+
 create or replace function public.is_live_club_account_for_club(p_club_id uuid)
 returns boolean
 language sql stable security definer set search_path=''
@@ -132,8 +144,6 @@ begin
     raise exception 'Invitation is invalid or already used' using errcode='22023';
   end if;
   if v_invite.expires_at<=now() then
-    update public.club_account_invitations set status='expired'
-      where id=v_invite.id and status='pending';
     raise exception 'Invitation has expired' using errcode='22023';
   end if;
   if lower(trim(v_invite.email))<>v_email then
