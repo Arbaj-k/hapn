@@ -84,7 +84,6 @@ as $fn$
       from public.club_accounts ca
       join public.clubs c on c.id=ca.club_id and c.status='approved'
       join public.colleges co on co.id=c.college_id and co.is_active=true
-      join public.profiles p on p.user_id=ca.user_id and p.is_active=true
       where ca.user_id=auth.uid()
         and ca.club_id=p_club_id
         and ca.status='active'
@@ -101,7 +100,6 @@ as $fn$
   from public.club_accounts ca
   join public.clubs c on c.id=ca.club_id and c.status='approved'
   join public.colleges co on co.id=c.college_id and co.is_active=true
-  join public.profiles p on p.user_id=ca.user_id and p.is_active=true
   where ca.user_id=auth.uid() and ca.status='active'
     and exists (
       select 1 from auth.sessions s
@@ -133,9 +131,6 @@ begin
   where u.id=v_uid and u.email_confirmed_at is not null;
   if v_email is null then
     raise exception 'Verified email required' using errcode='42501';
-  end if;
-  if not exists(select 1 from public.profiles p where p.user_id=v_uid and p.is_active=true) then
-    raise exception 'Active Hapn account required' using errcode='42501';
   end if;
   if p_token_hash is null or p_token_hash !~ '^[a-f0-9]{64}$' then
     raise exception 'Invalid invitation' using errcode='22023';
