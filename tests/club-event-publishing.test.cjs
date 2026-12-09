@@ -7,7 +7,7 @@ const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 
 const legacyPublishing = read('supabase/migrations/20261205070000_club_event_publishing_permissions.sql');
 const legacyLeadPolicy = read('supabase/migrations/20261205100000_club_event_live_session_helpers.sql');
-const clubMigration = read('supabase/migrations/20261209120000_club_account_event_authorization.sql');
+const clubMigration = read('supabase/migrations/20261209130000_club_account_event_authorization.sql');
 const clubFunction = read('supabase/functions/club-account/index.ts');
 const clubScript = read('js/club-account.js');
 const auth = read('js/auth.js');
