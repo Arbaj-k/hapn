@@ -26,7 +26,7 @@ assert.match(clubMigration, /expires_at timestamptz not null/);
 assert.match(clubMigration, /lower\(trim\(u\.email\)\)/);
 assert.match(clubMigration, /is_live_club_account_for_club/);
 assert.match(clubMigration, /is_live_college_admin_for_club_scope/);
-assert.match(clubMigration, /College Admins manage their clubs/);
+assert.match(clubMigration, /College admins manage their clubs/);
 assert.match(clubMigration, /auth\.sessions/);
 assert.match(clubMigration, /drop policy if exists "Club leads create own club events"/);
 assert.match(clubMigration, /drop policy if exists "Club leads update own club events"/);
