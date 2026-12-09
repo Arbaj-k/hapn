@@ -31,7 +31,7 @@ assert.match(clubMigration, /drop policy if exists "Club leads update own club e
 assert.match(clubMigration, /drop policy if exists "Club leads delete own club events"/);
 assert.match(clubMigration, /is_published=false/);
 assert.match(clubMigration, /club_review_status='pending'/);
-assert.match(clubMigration, /review_club_event/);
+assert.match(legacyPublishing, /review_club_event/);
 assert.match(clubMigration, /college_event_registration_roster/);
 assert.match(clubMigration, /revoke all on public\.club_memberships from public,anon,authenticated/);
 
