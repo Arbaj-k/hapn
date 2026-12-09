@@ -20,6 +20,8 @@ const clubScript = read('js/club-account.js');
 const clubLogin = read('club/index.html');
 const clubAccept = read('club/accept-invite.html');
 const clubDashboard = read('club/dashboard.html');
+const clubRuntime = read('tests/club-account-authorization-postgres-runtime.sql');
+const phase7Runtime = read('tests/phase7-college-staff-clubs-postgres-runtime.sql');
 
 assert.match(phase7, /create table if not exists public\.clubs/);
 assert.match(phase7, /create table if not exists public\.club_memberships/);
@@ -57,6 +59,12 @@ assert.match(clubLogin, /data-club-page="login"/);
 assert.match(clubAccept, /data-club-page="accept"/);
 assert.match(clubDashboard, /data-club-page="dashboard"/);
 assert.match(clubDashboard, /Submit for approval/);
+assert.match(phase7Runtime, /\\i tests\\/club-account-authorization-postgres-runtime\\.sql/);
+assert.match(clubRuntime, /personal\\.test/);
+assert.match(clubRuntime, /Cross-college event/);
+assert.match(clubRuntime, /Club account read another club event/);
+assert.match(clubRuntime, /Club Admin approval did not publish/);
+assert.match(clubRuntime, /club invitation replay was accepted/);
 
 assert.doesNotMatch(adminClubsHtml, /Membership requests|club-memberships-list|club-event-policy-list/);
 assert.doesNotMatch(adminClubsJs, /club_memberships|loadMemberships|membershipList|direct_publish|set_club_event_publish_policy/);
