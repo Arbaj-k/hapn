@@ -277,6 +277,27 @@ with check (
 );
 
 -- Old membership-based Storage policies must no longer authorize uploads.
+-- Storage policies run as the authenticated browser role. Resolve the club's
+-- college folder through a SECURITY DEFINER helper so club accounts do not
+-- depend on College Admin/student visibility policies on public.clubs.
+create or replace function public.is_live_club_account_for_poster(
+  p_club_id uuid,
+  p_college_folder text
+)
+returns boolean
+language sql stable security definer set search_path=''
+as $fn$
+  select public.is_live_club_account_for_club(p_club_id)
+    and exists (
+      select 1 from public.clubs c
+      join public.colleges co on co.id=c.college_id and co.is_active=true
+      where c.id=p_club_id and c.status='approved'
+        and c.college_id::text=p_college_folder
+    );
+$fn$;
+revoke all on function public.is_live_club_account_for_poster(uuid,text) from public,anon;
+grant execute on function public.is_live_club_account_for_poster(uuid,text) to authenticated;
+
 drop policy if exists "Club leads upload own event posters" on storage.objects;
 drop policy if exists "Club leads update own event posters" on storage.objects;
 drop policy if exists "Club leads delete own event posters" on storage.objects;
@@ -285,12 +306,9 @@ create policy "Club accounts upload own event posters" on storage.objects
 for insert to authenticated
 with check (
   bucket_id='event-posters'
-  and public.is_live_club_account_for_club(
-    nullif((storage.foldername(name))[2],'')::uuid
-  )
-  and (storage.foldername(name))[1]=(
-    select c.college_id::text from public.clubs c
-    where c.id=nullif((storage.foldername(name))[2],'')::uuid
+  and public.is_live_club_account_for_poster(
+    nullif((storage.foldername(name))[2],'')::uuid,
+    (storage.foldername(name))[1]
   )
 );
 drop policy if exists "Club accounts update own event posters" on storage.objects;
@@ -298,22 +316,16 @@ create policy "Club accounts update own event posters" on storage.objects
 for update to authenticated
 using (
   bucket_id='event-posters'
-  and public.is_live_club_account_for_club(
-    nullif((storage.foldername(name))[2],'')::uuid
-  )
-  and (storage.foldername(name))[1]=(
-    select c.college_id::text from public.clubs c
-    where c.id=nullif((storage.foldername(name))[2],'')::uuid
+  and public.is_live_club_account_for_poster(
+    nullif((storage.foldername(name))[2],'')::uuid,
+    (storage.foldername(name))[1]
   )
 )
 with check (
   bucket_id='event-posters'
-  and public.is_live_club_account_for_club(
-    nullif((storage.foldername(name))[2],'')::uuid
-  )
-  and (storage.foldername(name))[1]=(
-    select c.college_id::text from public.clubs c
-    where c.id=nullif((storage.foldername(name))[2],'')::uuid
+  and public.is_live_club_account_for_poster(
+    nullif((storage.foldername(name))[2],'')::uuid,
+    (storage.foldername(name))[1]
   )
 );
 drop policy if exists "Club accounts delete own event posters" on storage.objects;
@@ -321,12 +333,9 @@ create policy "Club accounts delete own event posters" on storage.objects
 for delete to authenticated
 using (
   bucket_id='event-posters'
-  and public.is_live_club_account_for_club(
-    nullif((storage.foldername(name))[2],'')::uuid
-  )
-  and (storage.foldername(name))[1]=(
-    select c.college_id::text from public.clubs c
-    where c.id=nullif((storage.foldername(name))[2],'')::uuid
+  and public.is_live_club_account_for_poster(
+    nullif((storage.foldername(name))[2],'')::uuid,
+    (storage.foldername(name))[1]
   )
 );
 
