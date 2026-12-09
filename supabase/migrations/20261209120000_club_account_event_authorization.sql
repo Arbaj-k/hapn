@@ -287,4 +287,63 @@ using (
   )
 );
 
-commit;
+
+-- This product deliberately has no student club-membership workflow. Preserve
+-- historical rows for audit/compatibility, but remove browser access and all
+-- membership-based event authorization surfaces.
+drop policy if exists "Users read their own club memberships" on public.club_memberships;
+drop policy if exists "Super admins manage all club memberships" on public.club_memberships;
+drop policy if exists "Club admins read memberships" on public.club_memberships;
+drop policy if exists "Students request club membership" on public.club_memberships;
+drop policy if exists "Verified students request club membership" on public.club_memberships;
+drop policy if exists "Club admins manage memberships" on public.club_memberships;
+revoke all on public.club_memberships from public,anon,authenticated;
+
+-- Legacy admin routing must not treat student lead-membership rows as admin
+-- credentials. Club accounts use /club/ and my_club_accounts() instead.
+create or replace function public.is_my_club_event_admin()
+returns boolean language sql stable security definer set search_path=''
+as $fn$
+  select false;
+$fn$;
+revoke all on function public.is_my_club_event_admin() from public,anon;
+grant execute on function public.is_my_club_event_admin() to authenticated;
+
+create or replace function public.my_managed_clubs()
+returns table(club_id uuid,club_name text,college_id uuid,direct_publish boolean)
+language sql stable security definer set search_path=''
+as $fn$
+  select null::uuid,null::text,null::uuid,false where false;
+$fn$;
+revoke all on function public.my_managed_clubs() from public,anon;
+grant execute on function public.my_managed_clubs() to authenticated;
+
+-- Registration rosters contain student information and remain College Admin-only.
+create or replace function public.college_event_registration_roster(p_event_id uuid)
+returns table(
+  registration_id uuid,student_name text,department text,registered_at timestamptz,
+  registration_status text,cancelled_at timestamptz
+)
+language plpgsql stable security definer set search_path=''
+as $roster$
+declare
+  v_college uuid;
+begin
+  v_college:=public.require_live_college_admin_aal2();
+  if not exists(select 1 from public.events e where e.id=p_event_id and e.college_id=v_college) then
+    raise exception 'Event not found in your college' using errcode='42501';
+  end if;
+  return query
+    select r.id,coalesce(nullif(p.full_name,''),'Hapn student'),p.department,
+      r.registered_at,r.status,r.cancelled_at
+    from public.event_registrations r
+    join public.profiles p on p.user_id=r.user_id
+    where r.event_id=p_event_id
+    order by r.registered_at desc;
+end;
+$roster$;
+revoke all on function public.college_event_registration_roster(uuid) from public,anon;
+grant execute on function public.college_event_registration_roster(uuid) to authenticated;
+
+drop policy if exists "Club leads delete own club events" on public.events;
+\ncommit;
