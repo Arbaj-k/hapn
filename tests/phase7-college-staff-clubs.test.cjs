@@ -61,7 +61,7 @@ assert.match(clubLogin, /data-club-page="login"/);
 assert.match(clubAccept, /data-club-page="accept"/);
 assert.match(clubDashboard, /data-club-page="dashboard"/);
 assert.match(clubDashboard, /Submit for approval/);
-assert.match(phase7Runtime, /\\i tests\\/club-account-authorization-postgres-runtime\\.sql/);
+assert.ok(phase7Runtime.includes("\\\\i tests/club-account-authorization-postgres-runtime.sql"));
 assert.match(clubRuntime, /personal\\.test/);
 assert.match(clubRuntime, /one active login/);
 assert.match(clubRuntime, /previous club login was not revoked/);
