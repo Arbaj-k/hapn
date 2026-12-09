@@ -100,7 +100,7 @@
           } finally { inviteButton.disabled = false; inviteButton.textContent = 'Send club invitation'; }
         });
         article.append(inviteForm);
-      } else {
+      } else if (isCollegeAdmin) {
         const hint = document.createElement('p'); hint.className = 'hint';
         hint.textContent = 'Approve this club before sending its login invitation.';
         article.append(hint);
