@@ -10,8 +10,10 @@
     message.className = 'notice ' + (kind || '');
     message.textContent = text;
   }
+  let invitationToken = '';
   function tokenFromUrl() {
-    return new URLSearchParams(location.search).get('token') || '';
+    if (!invitationToken) invitationToken = new URLSearchParams(location.search).get('token') || '';
+    return invitationToken;
   }
   async function completeInvitation() {
     const { data, error } = await sb.functions.invoke('club-account', { body: { action: 'accept', token: tokenFromUrl() } });
@@ -49,6 +51,10 @@
     const token = tokenFromUrl();
     if (!/^[a-f0-9]{64}$/.test(token)) { show('This invitation link is invalid or incomplete.', 'warn'); $('club-accept-form').hidden = true; return; }
 
+    // Keep the one-time token only in memory; remove it from browser history and
+    // the address bar before any external resource or user navigation can see it.
+    history.replaceState(null, '', location.pathname);
+
     // Supabase email confirmation returns tokens in the URL fragment. The shared
     // client intentionally disables automatic URL detection, so exchange them here.
     const hash = new URLSearchParams(location.hash.replace(/^#/, ''));
@@ -85,7 +91,7 @@
         }
         const signUp = await sb.auth.signUp({
           email, password,
-          options: { emailRedirectTo: location.origin + location.pathname + location.search }
+          options: { emailRedirectTo: location.origin + location.pathname + '?token=' + encodeURIComponent(tokenFromUrl()) }
         });
         if (signUp.error) {
           throw new Error(/already registered|already been registered|user exists/i.test(signUp.error.message || '')
