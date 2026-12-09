@@ -52,7 +52,7 @@ declare
   v_email text := lower(trim(coalesce(p_email,'')));
   v_id uuid;
 begin
-  if v_email !~ '^[^[:space:]@]+@[^[:space:]@]+\\.[^[:space:]@]+$' or length(v_email)>254 then
+  if v_email !~ '^[^[:space:]@]+@[^[:space:]@]+[.][^[:space:]@]+$' or length(v_email)>254 then
     raise exception 'A valid staff email is required' using errcode='22023';
   end if;
   if p_token_hash is null or p_token_hash !~ '^[a-f0-9]{64}$' then
