@@ -147,12 +147,14 @@ do $club_poster_scope$ declare v_college_a uuid; v_club_a uuid; v_college_b uuid
   values('event-posters',v_college_b::text||'/'||v_club_b::text||'/own.png');
 end $club_poster_scope$;
 
--- Only the College Admin can approve. A later club edit must return to pending.
+-- Only the College Admin can approve. Resolve the fixture event ID as the
+-- database owner first; the pending row is intentionally not public to clients.
 reset role;
+select id as club_b_event_id from public.events where title='Club B account event' \gset
 select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',false);
 select set_config('request.jwt.claims','{"sub":"22222222-2222-4222-8222-222222222222","aal":"aal2","session_id":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"}',false);
 set role authenticated;
-select public.review_club_event((select id from public.events where title='Club B account event'),true,null);
+select public.review_club_event(:'club_b_event_id'::uuid,true,null);
 reset role;
 do $club_review_state$ begin
   if not exists(select 1 from public.events where title='Club B account event' and is_published=true and club_review_status='approved') then
