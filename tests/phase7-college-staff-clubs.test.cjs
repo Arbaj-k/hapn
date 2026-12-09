@@ -62,8 +62,8 @@ assert.match(clubDashboard, /Submit for approval/);
 assert.match(phase7Runtime, /\\i tests\\/club-account-authorization-postgres-runtime\\.sql/);
 assert.match(clubRuntime, /personal\\.test/);
 assert.match(clubRuntime, /Cross-college event/);
-assert.match(clubRuntime, /Club account read another club event/);
-assert.match(clubRuntime, /Club Admin approval did not publish/);
+assert.match(clubRuntime, /club account read another club event/);
+assert.match(clubRuntime, /College Admin approval did not publish/);
 assert.match(clubRuntime, /club invitation replay was accepted/);
 
 assert.doesNotMatch(adminClubsHtml, /Membership requests|club-memberships-list|club-event-policy-list/);
