@@ -5,7 +5,7 @@
 alter table public.profiles add column if not exists full_name text;
 alter table public.profiles add column if not exists department text;
 
-create table public.events (
+create table if not exists public.events (
   id uuid primary key default gen_random_uuid(),
   title text,
   poster_url text,
@@ -26,10 +26,18 @@ create table public.events (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+alter table public.events
+  add column if not exists club_id uuid references public.clubs(id) on delete set null,
+  add column if not exists club_review_status text not null default 'approved',
+  add column if not exists club_review_note text,
+  add column if not exists visibility_scope text not null default 'college',
+  add column if not exists is_published boolean not null default true,
+  add column if not exists is_featured boolean not null default false,
+  add column if not exists is_pinned boolean not null default false;
 alter table public.events enable row level security;
 grant select,insert,update on public.events to authenticated;
 
-create table public.event_registrations (
+create table if not exists public.event_registrations (
   id uuid primary key default gen_random_uuid(),
   event_id uuid not null references public.events(id) on delete restrict,
   user_id uuid not null references auth.users(id) on delete cascade,
@@ -39,7 +47,7 @@ create table public.event_registrations (
 );
 
 create schema if not exists storage;
-create table storage.objects (
+create table if not exists storage.objects (
   id bigint generated always as identity primary key,
   bucket_id text not null,
   name text not null
