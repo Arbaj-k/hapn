@@ -93,6 +93,36 @@ async function run(){
     await studentPage.getByRole('heading',{name:'Robotics Club'}).waitFor();
     await studentPage.getByRole('link',{name:'Browse events'}).waitFor();
     assert.equal(await studentPage.getByRole('button',{name:/Request to join/}).count(),0);
+
+    const clubPage = await browser.newPage();
+    const clubAuthMock = `(() => {
+      let signedIn=false;
+      function from(table){let filters=[];const q={select(){return q;},eq(k,v){filters.push(row=>row[k]===v);return q;},order(){return q;},then(resolve,reject){return Promise.resolve({data:[],error:null}).then(resolve,reject);}};return q;}
+      window.sb={
+        auth:{
+          getSession:async()=>({data:{session:signedIn?{user:{id:'club-user',email:'club.manager@example.test'}}:null},error:null}),
+          signInWithPassword:async()=>{signedIn=true;return {data:{user:{id:'club-user',email:'club.manager@example.test'}},error:null};},
+          getUser:async()=>({data:{user:{id:'club-user',email:'club.manager@example.test'}},error:null}),
+          signOut:async()=>({error:null})
+        },
+        rpc:async(name)=>({data:name==='my_club_accounts'?[{club_id:'club-1',club_name:'Robotics Club',college_id:'college-1'}]:null,error:null}),
+        from,
+        storage:{from:()=>({upload:async()=>({error:null}),getPublicUrl:()=>({data:{publicUrl:'https://example.test/poster.png'}}),remove:async()=>({error:null})})},
+        functions:{invoke:async()=>({data:{accepted:true,club_id:'club-1'},error:null})}
+      };
+    })();`;
+    await clubPage.route('https://cdn.jsdelivr.net/**',route=>route.fulfill({status:200,contentType:'application/javascript',body:''}));
+    await clubPage.route('**/js/config.js',route=>route.fulfill({status:200,contentType:'application/javascript',body:'window.CE_CONFIG={};'}));
+    await clubPage.route('**/js/supabase.js*',route=>route.fulfill({status:200,contentType:'application/javascript',body:clubAuthMock}));
+    await clubPage.goto(base+'/club/');
+    await clubPage.getByRole('heading',{name:'Club account login'}).waitFor();
+    await clubPage.locator('#club-email').fill('club.manager@example.test');
+    await clubPage.locator('#club-password').fill('strong-password');
+    await clubPage.locator('#club-login-button').click();
+    await clubPage.getByRole('heading',{name:'Club events'}).waitFor();
+    await clubPage.locator('#club-account-picker').selectOption('club-1');
+    await clubPage.getByText('No events yet. Submit your first event above.').waitFor();
+
     console.log('Club account Chromium smoke passed: College Admin club invitation, delegated staff separation, and membership-free public directory.');
   } finally { await browser.close(); server.close(); }
 }
