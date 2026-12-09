@@ -10,10 +10,8 @@
     message.className = 'notice ' + (kind || '');
     message.textContent = text;
   }
-  let invitationToken = '';
   function tokenFromUrl() {
-    if (!invitationToken) invitationToken = new URLSearchParams(location.search).get('token') || '';
-    return invitationToken;
+    return new URLSearchParams(location.search).get('token') || '';
   }
   async function completeInvitation() {
     const { data, error } = await sb.functions.invoke('club-account', { body: { action: 'accept', token: tokenFromUrl() } });
@@ -54,12 +52,10 @@
     // Keep the one-time token only in memory; remove it from browser history and
     // the address bar before any external resource or user navigation can see it.
     // Supabase email confirmation returns tokens in the URL fragment. The shared
-    // client intentionally disables automatic URL detection, so read them before
-    // clearing the one-time invitation token and Auth tokens from browser history.
+    // client intentionally disables automatic URL detection, so exchange them here.
     const hash = new URLSearchParams(location.hash.replace(/^#/, ''));
     const accessToken = hash.get('access_token');
     const refreshToken = hash.get('refresh_token');
-    history.replaceState(null, '', location.pathname);
     if (accessToken && refreshToken) {
       const { error } = await sb.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
       if (error) { show('Email confirmation succeeded but the session could not be opened. Please sign in and reopen this invitation.', 'warn'); }
@@ -90,7 +86,7 @@
         }
         const signUp = await sb.auth.signUp({
           email, password,
-          options: { emailRedirectTo: location.origin + location.pathname + '?token=' + encodeURIComponent(tokenFromUrl()) }
+          options: { emailRedirectTo: location.origin + location.pathname + location.search }
         });
         if (signUp.error) {
           throw new Error(/already registered|already been registered|user exists/i.test(signUp.error.message || '')
