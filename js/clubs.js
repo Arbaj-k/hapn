@@ -58,7 +58,7 @@
       const description = document.createElement('p'); description.className = 'club-description';
       description.textContent = club.description || 'A campus community at ' + collegeName() + '.';
       const eventsLink = document.createElement('a'); eventsLink.className = 'btn btn-outline';
-      eventsLink.href = '/events/?club=' + encodeURIComponent(club.slug); eventsLink.textContent = 'Explore events';
+      eventsLink.href = '/events/'; eventsLink.textContent = 'Browse events';
       card.append(head, description, eventsLink); root.append(card);
     });
   }
