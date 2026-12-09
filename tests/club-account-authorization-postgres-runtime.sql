@@ -50,7 +50,7 @@ returns text[]
 language sql immutable set search_path=''
 as $folder$
   select case
-    when pg_catalog.position('/' in name)=0 then array[]::text[]
+    when pg_catalog.strpos(name,'/')=0 then array[]::text[]
     else pg_catalog.string_to_array(pg_catalog.regexp_replace(name,'/[^/]*$',''),'/')
   end;
 $folder$;
@@ -93,8 +93,8 @@ do $club_invite_accept$ begin
   if public.is_my_club_event_admin() is not false then
     raise exception 'FAIL: legacy student lead membership still grants admin routing';
   end if;
-  if (select count(*) from public.my_managed_clubs()) <> 0 then
-    raise exception 'FAIL: legacy managed-club membership helper still returns clubs';
+  if has_function_privilege('authenticated','public.my_managed_clubs()','EXECUTE') then
+    raise exception 'FAIL: legacy managed-club helper remains executable';
   end if;
   if has_table_privilege('authenticated','public.club_memberships','SELECT') then
     raise exception 'FAIL: browser role still has club membership table access';
