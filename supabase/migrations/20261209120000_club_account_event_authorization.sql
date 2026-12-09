@@ -347,4 +347,11 @@ grant execute on function public.college_event_registration_roster(uuid) to auth
 
 drop policy if exists "Club leads delete own club events" on public.events;
 
+-- Disable the superseded lead-membership and direct-publish RPC surface.
+revoke all on function public.is_live_club_lead_for_club(uuid) from public,anon,authenticated;
+revoke all on function public.is_live_club_lead_for_college_folder(text) from public,anon,authenticated;
+revoke all on function public.set_club_event_publish_policy(uuid,boolean) from public,anon,authenticated;
+revoke all on function public.list_college_club_event_policies() from public,anon,authenticated;
+revoke all on function public.my_managed_clubs() from public,anon,authenticated;
+
 commit;
