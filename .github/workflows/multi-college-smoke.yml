@@ -23,7 +23,6 @@ jobs:
           node --check js/pwa.js
           node --check js/attendance.js
           node --check js/super-admin.js
-          node --check js/super-admin-login.js
           node --check js/auth.js
           node --check js/admin.js
           node --check js/my-registrations.js
