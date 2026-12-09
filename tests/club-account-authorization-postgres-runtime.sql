@@ -66,7 +66,7 @@ $folder$;
 \i supabase/migrations/20261205140000_require_active_student_for_club_event_access.sql
 \i supabase/migrations/20261206110000_secure_and_audit_club_membership_updates.sql
 \i supabase/migrations/20261206120000_enforce_college_admin_mfa_for_club_management.sql
-\i supabase/migrations/20261209120000_club_account_event_authorization.sql
+\i supabase/migrations/20261209130000_club_account_event_authorization.sql
 
 -- Club accounts are independent from student profiles and accept personal email domains.
 reset role;
