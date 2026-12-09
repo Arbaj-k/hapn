@@ -88,10 +88,19 @@ Deno.serve(async (req: Request) => {
       if (claimsError || (policy && claimsData?.claims?.aal !== "aal2")) return json({ error: "Two-step verification is required by your college." }, 403, origin);
       const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
       if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: "Enter a valid email address." }, 400, origin);
-      const resendKey = Deno.env.get("RESEND_API_KEY");
-      const from = Deno.env.get("RESEND_FROM_EMAIL");
-      const siteUrl = (Deno.env.get("HAPN_SITE_URL") || "https://hapn.info").replace(/\/$/, "");
-      if (!resendKey || !from || !ALLOWED_ORIGINS.has(siteUrl)) return json({ error: "Staff invitation email is not configured yet." }, 503, origin);
+      const resendKey = Deno.env.get("RESEND_API_KEY")?.trim();
+      const from = Deno.env.get("RESEND_FROM_EMAIL")?.trim();
+      const siteUrl = (Deno.env.get("HAPN_SITE_URL") || "https://hapn.info").trim().replace(/\/$/, "");
+      const missingEmailSettings: string[] = [];
+      if (!resendKey) missingEmailSettings.push("RESEND_API_KEY");
+      if (!from) missingEmailSettings.push("RESEND_FROM_EMAIL");
+      if (!ALLOWED_ORIGINS.has(siteUrl)) missingEmailSettings.push("HAPN_SITE_URL (must be https://hapn.info or https://www.hapn.info)");
+      if (missingEmailSettings.length) {
+        console.error("[college-staff] Invitation email configuration incomplete:", missingEmailSettings.join(", "));
+        return json({
+          error: "Invitation email configuration is incomplete. Missing or invalid: " + missingEmailSettings.join(", ") + ". Configure these names in the production project's Edge Function secrets.",
+        }, 503, origin);
+      }
 
       const rawToken = hex(crypto.getRandomValues(new Uint8Array(32)));
       const tokenHash = await sha256(rawToken);
