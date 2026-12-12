@@ -9,11 +9,7 @@ export type TurnstileCheck =
 export async function classifyTurnstileResponse(response: Response): Promise<TurnstileCheck> {
   if (!response.ok) return { kind: "unavailable" };
   let payload: unknown;
-  try {
-    payload = await response.json();
-  } catch {
-    return { kind: "unavailable" };
-  }
+  try { payload = await response.json(); } catch { return { kind: "unavailable" }; }
   if (!isValidHapnTurnstileVerification(payload)) return { kind: "rejected" };
   return { kind: "valid" };
 }
