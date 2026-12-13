@@ -78,7 +78,8 @@ $folder$;
 
 -- Club accounts are independent from student profiles and accept personal email domains.
 -- Generate a per-run token so fixtures cannot collide with tokens created by prior migration tests.
-select md5(random()::text || clock_timestamp()::text) || md5(random()::text || clock_timestamp()::text) as club_runtime_token_hash \gset
+create temporary table club_runtime_token(token_hash text not null);
+insert into club_runtime_token values (md5(random()::text || clock_timestamp()::text) || md5(random()::text || clock_timestamp()::text));
 reset role;
 delete from public.profiles where user_id='44444444-4444-4444-8444-444444444444';
 update auth.users
@@ -87,7 +88,7 @@ update auth.users
 insert into public.club_account_invitations(
   club_id,email,token_hash,status,invited_by,expires_at
 )
-select c.id,'club.manager@personal.test',:'club_runtime_token_hash','pending',
+select c.id,'club.manager@personal.test',(select token_hash from club_runtime_token),'pending',
   '22222222-2222-4222-8222-222222222222',now()+interval '7 days'
 from public.clubs c where c.slug='college-b-club';
 
@@ -95,7 +96,7 @@ select set_config('request.jwt.claim.sub','44444444-4444-4444-8444-444444444444'
 select set_config('request.jwt.claims','{"sub":"44444444-4444-4444-8444-444444444444","aal":"aal1","session_id":"dddddddd-dddd-4ddd-8ddd-dddddddddddd"}',false);
 set role authenticated;
 
-select public.accept_club_account_invitation(:'club_runtime_token_hash');
+select public.accept_club_account_invitation((select token_hash from club_runtime_token));
 reset role;
 do $club_profile_absence$ begin
   if exists(select 1 from public.profiles where user_id='44444444-4444-4444-8444-444444444444') then
@@ -229,7 +230,7 @@ select set_config('request.jwt.claims','{"sub":"44444444-4444-4444-8444-44444444
 set role authenticated;
 do $club_invite_replay$ begin
   begin
-    perform public.accept_club_account_invitation(:'club_runtime_token_hash');
+    perform public.accept_club_account_invitation((select token_hash from club_runtime_token));
     raise exception 'FAIL: club invitation replay was accepted';
   exception when sqlstate '22023' then null;
   end;
