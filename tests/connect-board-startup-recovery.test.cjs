@@ -16,4 +16,13 @@ assert.match(board, /This Hapn feature has been disabled for your college/);
 assert.match(board, /is_my_college_feature_enabled/);
 assert.match(board, /is_college_feature_enabled/);
 
+
+const inlineScripts = [...board.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi)]
+  .map((match) => match[1])
+  .filter((source) => source.trim());
+assert.ok(inlineScripts.length > 0, 'Board page must contain inline application scripts');
+for (const [index, source] of inlineScripts.entries()) {
+  assert.doesNotThrow(() => new Function(source), `Inline board script ${index + 1} must parse`);
+}
+
 console.log('Connect board startup recovery checks passed.');
