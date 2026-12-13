@@ -18,7 +18,7 @@ const contentTypes = {
 async function main() {
   const server = http.createServer((req, res) => {
     const pathname = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname);
-    const relative = pathname.replace(/^\\/+/, '');
+    const relative = pathname.replace(/^\/+/, '');
     let file = path.join(root, relative);
     if (pathname.endsWith('/')) file = path.join(file, 'index.html');
     if (!file.startsWith(root + path.sep)) {
