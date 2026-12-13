@@ -41,7 +41,6 @@
       ? (error.message || error.reason?.message || error.reason)
       : 'Unexpected browser error';
     return String(raw)
-      .replace(/https?:\\/\\/[^\\s]+/g, '[service URL]')
       .replace(/(?:sb_secret_[A-Za-z0-9_-]+|eyJ[A-Za-z0-9._-]{20,})/g, '[redacted]')
       .slice(0, 220);
   }
@@ -295,7 +294,7 @@ const ic = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[n]||''}</svg>
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $ = (s, r = document) => r.querySelector(s);
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
-const initials = (n) => n.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
+const initials = (n) => String(n || '').trim().split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
 function ago(ts) {
   const s = Math.max(1, Math.floor((Date.now() - ts) / 1000));
   if (s < 60) return 'Just now';
@@ -765,6 +764,7 @@ async function load() {
   S.selectedCollegeId = window.HapnCollegeSelection?.get?.() || '';
   S.selectedCollegeName = window.HapnCollegeSelection?.getName?.() || ''; S.error = ''; S.member = null; S.me = null; S.publicMode = false; DB = window.sb; render();
   try {
+    if (!window.sb?.auth || !window.sbPublic?.rpc) throw new Error(window.CE?.setupProblem?.() || 'Hapn account service could not initialize. Check your connection and reload.');
     S.me = await api.me();
     const sessionResult = await window.sb.auth.getSession();
     if(sessionResult.error) throw sessionResult.error;
@@ -908,8 +908,11 @@ function requireCampusLogin(){const next=location.pathname+location.search+locat
 function openStudentProfile(){const next=location.pathname+location.search+location.hash;location.href='/profile/?next='+encodeURIComponent(next);}
 
 /* Init */
-load().then(() => {
-  });
+load().catch(error => {
+  S.loading = false;
+  S.error = error?.message || 'Hapn Connect could not finish loading.';
+  try { render(); } catch (renderError) { window.__hapnConnectShowError?.(renderError); }
+});
 </script>
 </body>
 </html>
