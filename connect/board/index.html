@@ -37,9 +37,9 @@
 /* Keep the board recoverable when an inline script or async render fails. */
 (function () {
   function safeErrorMessage(error) {
-    const raw = error && (error.message || error.reason?.message || error.reason)
-      ? (error.message || error.reason?.message || error.reason)
-      : 'Unexpected browser error';
+    const raw = typeof error === 'string'
+      ? error
+      : (error?.message || error?.reason?.message || error?.reason || 'Unexpected browser error');
     return String(raw)
       .replace(/(?:sb_secret_[A-Za-z0-9_-]+|eyJ[A-Za-z0-9._-]{20,})/g, '[redacted]')
       .slice(0, 220);
@@ -764,7 +764,7 @@ async function load() {
   S.selectedCollegeId = window.HapnCollegeSelection?.get?.() || '';
   S.selectedCollegeName = window.HapnCollegeSelection?.getName?.() || ''; S.error = ''; S.member = null; S.me = null; S.publicMode = false; DB = window.sb; render();
   try {
-    if (!window.sb?.auth || !window.sbPublic?.rpc) throw new Error(window.CE?.setupProblem?.() || 'Hapn account service could not initialize. Check your connection and reload.');
+    if (!window.sb?.auth || !(window.sbPublic || window.sb)?.rpc) throw new Error(window.CE?.setupProblem?.() || 'Hapn account service could not initialize. Check your connection and reload.');
     S.me = await api.me();
     const sessionResult = await window.sb.auth.getSession();
     if(sessionResult.error) throw sessionResult.error;
