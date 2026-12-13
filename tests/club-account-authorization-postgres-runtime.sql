@@ -78,7 +78,7 @@ $folder$;
 
 -- Club accounts are independent from student profiles and accept personal email domains.
 -- Generate a per-run token so fixtures cannot collide with tokens created by prior migration tests.
-select md5(random()::text || clock_timestamp()::text) || md5(random()::text || clock_timestamp()::text) as club_runtime_token_hash \\gset
+select md5(random()::text || clock_timestamp()::text) || md5(random()::text || clock_timestamp()::text) as club_runtime_token_hash \gset
 reset role;
 delete from public.profiles where user_id='44444444-4444-4444-8444-444444444444';
 update auth.users
