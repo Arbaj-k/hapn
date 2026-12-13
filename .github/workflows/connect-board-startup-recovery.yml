@@ -6,6 +6,7 @@ on:
     paths:
       - "connect/board/index.html"
       - "tests/connect-board-startup-recovery.test.cjs"
+      - "tests/connect-board-browser-smoke.cjs"
       - ".github/workflows/connect-board-startup-recovery.yml"
   pull_request:
     paths:
@@ -26,3 +27,9 @@ jobs:
           node-version: 22
       - name: Check Connect board startup and script recovery
         run: node tests/connect-board-startup-recovery.test.cjs
+      - name: Install Playwright Chromium
+        run: |
+          npm install --no-save playwright@1.57.0
+          npx playwright install --with-deps chromium
+      - name: Verify Connect board on desktop and mobile viewports
+        run: node tests/connect-board-browser-smoke.cjs
