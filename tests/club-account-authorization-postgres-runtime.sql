@@ -80,6 +80,9 @@ $folder$;
 -- Generate a per-run token so fixtures cannot collide with tokens created by prior migration tests.
 create temporary table club_runtime_token(token_hash text not null);
 insert into club_runtime_token values (md5(random()::text || clock_timestamp()::text) || md5(random()::text || clock_timestamp()::text));
+-- The test switches to the authenticated role to exercise the invitation RPC;
+-- allow that role to read only this per-session fixture token.
+grant select on club_runtime_token to authenticated;
 reset role;
 delete from public.profiles where user_id='44444444-4444-4444-8444-444444444444';
 update auth.users
