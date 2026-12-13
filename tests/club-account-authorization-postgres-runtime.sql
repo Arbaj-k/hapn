@@ -80,6 +80,9 @@ $folder$;
 -- Generate a per-run token so fixtures cannot collide with tokens created by prior migration tests.
 create temporary table club_runtime_token(token_hash text not null);
 insert into club_runtime_token values (md5(random()::text || clock_timestamp()::text) || md5(random()::text || clock_timestamp()::text));
+-- The test switches to the authenticated role to exercise the invitation RPC;
+-- allow that role to read only this per-session fixture token.
+grant select on club_runtime_token to authenticated;
 reset role;
 delete from public.profiles where user_id='44444444-4444-4444-8444-444444444444';
 update auth.users
@@ -96,7 +99,7 @@ select set_config('request.jwt.claim.sub','44444444-4444-4444-8444-444444444444'
 select set_config('request.jwt.claims','{"sub":"44444444-4444-4444-8444-444444444444","aal":"aal1","session_id":"dddddddd-dddd-4ddd-8ddd-dddddddddddd"}',false);
 set role authenticated;
 
-select public.accept_club_account_invitation((md5('club-account-runtime-invitation-token') || md5('club-account-runtime-invitation-token')));
+select public.accept_club_account_invitation((select token_hash from club_runtime_token));
 reset role;
 do $club_profile_absence$ begin
   if exists(select 1 from public.profiles where user_id='44444444-4444-4444-8444-444444444444') then
@@ -230,7 +233,7 @@ select set_config('request.jwt.claims','{"sub":"44444444-4444-4444-8444-44444444
 set role authenticated;
 do $club_invite_replay$ begin
   begin
-    perform public.accept_club_account_invitation((md5('club-account-runtime-invitation-token') || md5('club-account-runtime-invitation-token')));
+    perform public.accept_club_account_invitation((select token_hash from club_runtime_token));
     raise exception 'FAIL: club invitation replay was accepted';
   exception when sqlstate '22023' then null;
   end;

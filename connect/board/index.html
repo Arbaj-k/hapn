@@ -33,6 +33,49 @@
   document.documentElement.setAttribute('data-theme', t);
 })();
 </script>
+<script>
+/* Keep the board recoverable when an inline script or async render fails. */
+(function () {
+  function safeErrorMessage(error) {
+    const raw = typeof error === 'string'
+      ? error
+      : (error?.message || error?.reason?.message || error?.reason || 'Unexpected browser error');
+    return String(raw)
+      .replace(/(?:sb_secret_[A-Za-z0-9_-]+|eyJ[A-Za-z0-9._-]{20,})/g, '[redacted]')
+      .slice(0, 220);
+  }
+  function showError(error) {
+    const paint = function () {
+      const view = document.getElementById('view');
+      if (!view) return;
+      const panel = document.createElement('section');
+      panel.className = 'state';
+      const heading = document.createElement('h3');
+      heading.textContent = 'Hapn Connect could not load';
+      const detail = document.createElement('p');
+      detail.textContent = safeErrorMessage(error);
+      const retry = document.createElement('button');
+      retry.className = 'btn';
+      retry.type = 'button';
+      retry.textContent = 'Reload page';
+      retry.addEventListener('click', function () { location.reload(); });
+      panel.append(heading, detail, retry);
+      view.replaceChildren(panel);
+    };
+    if (document.getElementById('view')) paint();
+    else document.addEventListener('DOMContentLoaded', paint, { once: true });
+  }
+  window.__hapnConnectShowError = showError;
+  window.addEventListener('error', function (event) {
+    console.error('[Hapn Connect] Script error:', event.error || event.message);
+    showError(event.error || event.message);
+  });
+  window.addEventListener('unhandledrejection', function (event) {
+    console.error('[Hapn Connect] Async error:', event.reason);
+    showError(event.reason);
+  });
+})();
+</script>
 <style>
 :root{
   --bg:#ffffff; --bg-side:#fafafa; --ink:#0a0a0a; --ink-2:#6b6b6b; --line:#e6e6e6;
@@ -206,7 +249,7 @@ textarea{resize:vertical;min-height:130px;font-size:16px}
 <aside class="sidebar" id="sidebar"></aside>
 <div class="main">
   <header class="mhead" id="mhead"></header>
-  <main class="wrap" id="view"></main>
+  <main class="wrap" id="view"><section class="state" role="status">Loading Hapn Connect…</section></main>
 </div>
 <nav class="mnav" id="mnav">
 <a class="mobile-primary-link" href="/">Home</a><a class="mobile-primary-link" href="/chat/" aria-label="Anonymous Chat">Chat</a><a class="mobile-primary-link" href="/hapn-connect/">Hapn Connect</a><a class="mobile-primary-link" href="/submit-event/">Share an Event</a>
@@ -251,7 +294,7 @@ const ic = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[n]||''}</svg>
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $ = (s, r = document) => r.querySelector(s);
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
-const initials = (n) => n.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
+const initials = (n) => String(n || '').trim().split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
 function ago(ts) {
   const s = Math.max(1, Math.floor((Date.now() - ts) / 1000));
   if (s < 60) return 'Just now';
@@ -284,7 +327,7 @@ const MARKET_MODE = new URLSearchParams(location.search).get('marketplace') === 
    ========================================================= */
 const min=60e3,hr=60*min,day=24*hr;let DB=window.sb;
 const dbError=e=>{throw new Error(e?.message||'Could not complete this action.');};
-const toPost=r=>({id:r.id,collegeId:r.college_id,authorId:(S.me?.id && r.user_id===S.me.id)?'me':(r.user_id||''),publicProfileId:r.public_profile_id||'',avatarUrl:r.public_avatar_path?DB.storage.from('profile-avatars').getPublicUrl(r.public_avatar_path).data.publicUrl:'',name:r.display_name,college:r.college_name||S.collegeName||'Campus',year:r.academic_year||'Student',verified:true,text:r.body,type:r.post_type||'',customType:r.custom_type||'',expiresAt:r.expires_at?new Date(r.expires_at).getTime():null,image:r.image_url||'',visibility:r.visibility||'all',pref:r.contact_pref||'whatsapp',status:r.status,createdAt:new Date(r.created_at).getTime()});
+const toPost=r=>({id:r.id,collegeId:r.college_id,authorId:(S.me?.id && r.user_id===S.me.id)?'me':(r.user_id||''),publicProfileId:r.public_profile_id||'',avatarUrl:r.public_avatar_path?DB.storage.from('profile-avatars').getPublicUrl(r.public_avatar_path).data.publicUrl:'',name:String(r.display_name||'Hapn student'),college:r.college_name||S.collegeName||'Campus',year:r.academic_year||'Student',verified:true,text:String(r.body||''),type:r.post_type||'',customType:r.custom_type||'',expiresAt:r.expires_at?new Date(r.expires_at).getTime():null,image:r.image_url||'',visibility:r.visibility||'all',pref:r.contact_pref||'whatsapp',status:r.status,createdAt:(Number.isFinite(new Date(r.created_at).getTime())?new Date(r.created_at).getTime():Date.now())});
 const api={
  async me(){
   const {data:{session},error:sessionError}=await DB.auth.getSession();
@@ -721,6 +764,7 @@ async function load() {
   S.selectedCollegeId = window.HapnCollegeSelection?.get?.() || '';
   S.selectedCollegeName = window.HapnCollegeSelection?.getName?.() || ''; S.error = ''; S.member = null; S.me = null; S.publicMode = false; DB = window.sb; render();
   try {
+    if (!window.sb?.auth || !(window.sbPublic || window.sb)?.rpc) throw new Error(window.CE?.setupProblem?.() || 'Hapn account service could not initialize. Check your connection and reload.');
     S.me = await api.me();
     const sessionResult = await window.sb.auth.getSession();
     if(sessionResult.error) throw sessionResult.error;
@@ -864,8 +908,11 @@ function requireCampusLogin(){const next=location.pathname+location.search+locat
 function openStudentProfile(){const next=location.pathname+location.search+location.hash;location.href='/profile/?next='+encodeURIComponent(next);}
 
 /* Init */
-load().then(() => {
-  });
+load().catch(error => {
+  S.loading = false;
+  S.error = error?.message || 'Hapn Connect could not finish loading.';
+  try { render(); } catch (renderError) { window.__hapnConnectShowError?.(renderError); }
+});
 </script>
 </body>
 </html>
