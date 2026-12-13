@@ -10,7 +10,7 @@ assert.match(board, /window\.addEventListener\('error'/);
 assert.match(board, /window\.addEventListener\('unhandledrejection'/);
 assert.match(board, /load\(\)\.catch\(error =>/);
 assert.match(board, /window\.__hapnConnectShowError\?\.\(renderError\)/);
-assert.match(board, /!window\.sb\?\.auth \|\| !window\.sbPublic\?\.rpc/);
+assert.match(board, /!window\\.sb\\?\\.auth \\|\\| !\\(window\\.sbPublic \\|\\| window\\.sb\\)\\?\\.rpc/);
 assert.match(board, /String\(n \|\| ''\)\.trim\(\)/);
 assert.match(board, /This Hapn feature has been disabled for your college/);
 assert.match(board, /is_my_college_feature_enabled/);
