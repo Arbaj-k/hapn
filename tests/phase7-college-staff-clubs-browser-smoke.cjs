@@ -72,9 +72,9 @@ async function run(){
     await staffPage.route('**/js/common.js',route=>route.fulfill({status:200,contentType:'application/javascript',body:commonStub}));
     await staffPage.route('**/js/auth.js*',route=>route.fulfill({status:200,contentType:'application/javascript',body:staffAuthStub}));
     await staffPage.goto(base+'/admin/clubs.html');
-    await staffPage.waitForFunction(()=>document.querySelector('#admin-content')?.hidden===false);
-    assert.equal(await staffPage.locator('#staff-management').isHidden(),true);
-    await staffPage.locator('#clubs-list').getByText('Robotics Club').waitFor();
+    await staffPage.getByText('Only College Admins can manage college clubs.',{exact:false}).waitFor();
+    assert.equal(await staffPage.locator('#admin-content').isVisible(),false);
+    assert.equal(await staffPage.locator('#staff-management').count(),0);
     const studentPage = await browser.newPage();
     const studentRows = { clubs:[{id:'club-1',college_id:'college-1',name:'Robotics Club',slug:'robotics',description:'Build and learn together.',category:'Technology',logo_url:null,status:'approved'}] };
     const studentMock = `(() => {
