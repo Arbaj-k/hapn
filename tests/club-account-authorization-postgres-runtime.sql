@@ -195,7 +195,7 @@ select set_config('request.jwt.claims','{"sub":"44444444-4444-4444-8444-44444444
 set role authenticated;
 do $club_privilege_boundary$ begin
   begin
-    perform * from public.college_event_registration_roster((select id from public.events where title='Club B event edited'));
+    perform * from public.college_event_registration_roster((select id from public.events where title='Club B event edited' order by created_at desc limit 1));
     raise exception 'FAIL: club account read the student registration roster';
   exception when insufficient_privilege then null;
   end;
