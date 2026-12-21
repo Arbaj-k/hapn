@@ -587,6 +587,7 @@
       throw new Error('Club event access is unavailable. An approved club and active Club Lead membership are required.');
     }
     managedClubs = data;
+    select.required = true;
     scope.hidden = false;
     select.replaceChildren();
     data.forEach((club) => {
