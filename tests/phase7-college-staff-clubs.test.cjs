@@ -31,9 +31,8 @@ assert.match(staffFunction, /action === "invite"/);
 assert.match(staffFunction, /action === "accept"/);
 assert.ok(staffPage.includes('accept-staff-invite.js'));
 assert.ok(staffScript.includes("functions.invoke('college-staff'"));
-assert.match(adminClubsHtml, /College staff access/);
-assert.match(adminClubsJs, /list_college_staff_management/);
-assert.match(adminClubsJs, /functions\.invoke\('college-staff'/);
+assert.doesNotMatch(adminClubsHtml, /College staff access|Staff email address|Send invitation/i);
+assert.doesNotMatch(adminClubsJs, /list_college_staff_management|functions\.invoke\('college-staff'/);
 
 assert.match(clubMigration, /create table if not exists public\.club_accounts/);
 assert.match(clubMigration, /create table if not exists public\.club_account_invitations/);
@@ -78,4 +77,4 @@ assert.doesNotMatch(publicClubsHtml, /request to join|membership requests/i);
 assert.doesNotMatch(publicClubsJs, /club_memberships|requestJoin|Request to join/);
 assert.match(publicClubsHtml, /Club account login/);
 assert.match(publicClubsJs, /Browse events/);
-console.log('Club-account invitation, approval-only event flow, membership-free directory, and College Staff isolation checks passed.');
+console.log('Club-account invitation, approval-only event flow, membership-free directory, and removed College Staff UI checks passed.');
