@@ -212,7 +212,7 @@ reset role;
 insert into public.club_account_invitations(
   club_id,email,token_hash,status,invited_by,expires_at
 )
-select c.id,'club.manager@personal.test',repeat('e',64),'pending',
+select c.id,'club.manager@personal.test',repeat('b',64),'pending',
   '22222222-2222-4222-8222-222222222222',now()-interval '1 minute'
 from public.clubs c where c.slug='college-b-club';
 select set_config('request.jwt.claim.sub','44444444-4444-4444-8444-444444444444',false);
@@ -220,7 +220,7 @@ select set_config('request.jwt.claims','{"sub":"44444444-4444-4444-8444-44444444
 set role authenticated;
 do $club_invite_expired$ begin
   begin
-    perform public.accept_club_account_invitation(repeat('e',64));
+    perform public.accept_club_account_invitation(repeat('b',64));
     raise exception 'FAIL: expired club invitation was accepted';
   exception when sqlstate '22023' then null;
   end;
