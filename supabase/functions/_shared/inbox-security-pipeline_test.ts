@@ -1,0 +1,57 @@
+import { assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
+import { runInboxSecurityPipeline } from "./inbox-security-pipeline.ts";
+
+Deno.test("rejected Turnstile stops before auth and privileged RPC", async () => {
+  const calls: string[] = [];
+  const result = await runInboxSecurityPipeline(
+    async () => { calls.push("turnstile"); return "rejected"; },
+    async () => { calls.push("auth"); return { ok: true, userId: null }; },
+    async () => { calls.push("rpc"); return { data: "id", error: null }; },
+  );
+  assertEquals(result, { kind: "turnstile-rejected" });
+  assertEquals(calls, ["turnstile"]);
+});
+
+Deno.test("unavailable Turnstile stops before auth and privileged RPC", async () => {
+  const calls: string[] = [];
+  const result = await runInboxSecurityPipeline(
+    async () => { calls.push("turnstile"); return "unavailable"; },
+    async () => { calls.push("auth"); return { ok: true, userId: null }; },
+    async () => { calls.push("rpc"); return { data: "id", error: null }; },
+  );
+  assertEquals(result, { kind: "turnstile-unavailable" });
+  assertEquals(calls, ["turnstile"]);
+});
+
+Deno.test("invalid bearer identity stops before privileged RPC", async () => {
+  const calls: string[] = [];
+  const result = await runInboxSecurityPipeline(
+    async () => { calls.push("turnstile"); return "valid"; },
+    async () => { calls.push("auth"); return { ok: false }; },
+    async () => { calls.push("rpc"); return { data: "id", error: null }; },
+  );
+  assertEquals(result, { kind: "auth-rejected" });
+  assertEquals(calls, ["turnstile", "auth"]);
+});
+
+Deno.test("guest request reaches privileged RPC only after successful Turnstile", async () => {
+  const calls: string[] = [];
+  const result = await runInboxSecurityPipeline(
+    async () => { calls.push("turnstile"); return "valid"; },
+    async () => { calls.push("auth"); return { ok: true, userId: null }; },
+    async (userId) => { calls.push("rpc:" + userId); return { data: "inbox-1", error: null }; },
+  );
+  assertEquals(result, { kind: "submitted", data: "inbox-1", error: null });
+  assertEquals(calls, ["turnstile", "auth", "rpc:null"]);
+});
+
+Deno.test("verified user id is passed to privileged RPC only after both gates", async () => {
+  const calls: string[] = [];
+  const result = await runInboxSecurityPipeline(
+    async () => { calls.push("turnstile"); return "valid"; },
+    async () => { calls.push("auth"); return { ok: true, userId: "verified-user" }; },
+    async (userId) => { calls.push("rpc:" + userId); return { data: "inbox-2", error: null }; },
+  );
+  assertEquals(result.kind, "submitted");
+  assertEquals(calls, ["turnstile", "auth", "rpc:verified-user"]);
+});
