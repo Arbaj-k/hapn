@@ -49,10 +49,8 @@ async function run(){
     await page.route('**/js/auth.js*',route=>route.fulfill({status:200,contentType:'application/javascript',body:authStub}));
     await page.goto(base+'/admin/clubs.html');
     await page.waitForFunction(()=>document.querySelector('#admin-content')?.hidden===false);
-    await page.getByRole('heading',{name:'College staff access'}).waitFor();
-    await page.locator('#staff-invite-email').fill('staff@example.test');
-    await page.locator('#staff-invite-submit').click();
-    await page.getByText(/Invitation sent/).waitFor();
+    assert.equal(await page.getByText('College staff access',{exact:true}).count(),0);
+    assert.equal(await page.locator('#staff-management').count(),0);
     await page.locator('#club-name').fill('Robotics Club');
     await page.locator('#club-slug').fill('robotics-club');
     await page.locator('#club-category').fill('Technology');
@@ -123,7 +121,7 @@ async function run(){
     await clubPage.locator('#club-account-picker').selectOption('club-1');
     await clubPage.getByText('No events yet. Submit your first event above.').waitFor();
 
-    console.log('Club account Chromium smoke passed: College Admin club invitation, delegated staff separation, and membership-free public directory.');
+    console.log('Club account Chromium smoke passed: College Admin club invitation, removed College Staff UI, and membership-free public directory.');
   } finally { await browser.close(); server.close(); }
 }
 run().catch(error=>{console.error(error);process.exitCode=1;server.close();});
