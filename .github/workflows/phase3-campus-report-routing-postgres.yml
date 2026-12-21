@@ -1,0 +1,53 @@
+name: Phase 3 Campus Board report routing PostgreSQL runtime
+
+on:
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "supabase/migrations/20261126000500_route_campus_reports_to_inbox.sql"
+      - "supabase/migrations/20261130160000_route_campus_reports_to_post_college.sql"
+      - "tests/phase3-campus-report-routing-postgres-runtime.sql"
+      - ".github/workflows/phase3-campus-report-routing-postgres.yml"
+  push:
+    branches: ["main"]
+    paths:
+      - "supabase/migrations/20261126000500_route_campus_reports_to_inbox.sql"
+      - "supabase/migrations/20261130160000_route_campus_reports_to_post_college.sql"
+      - "tests/phase3-campus-report-routing-postgres-runtime.sql"
+      - ".github/workflows/phase3-campus-report-routing-postgres.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-runtime:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: hapn_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d hapn_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: hapn_test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Exercise legacy backfill, cross-college public reports, private-post denial, and inbox routing
+        run: psql -v ON_ERROR_STOP=1 -f tests/phase3-campus-report-routing-postgres-runtime.sql
