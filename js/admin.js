@@ -18,7 +18,10 @@
   function friendlyError(err) {
     console.warn('[admin] operation failed:', err && (err.code || err.status) || 'unknown');
     const text = (err && err.message) || '';
-    if ((err && err.code === '42501') || /row-level security|permission denied/i.test(text)) return 'You do not have permission to do that.';
+    if (/two-step verification|aal2|multi.factor|mfa/i.test(text)) return 'Two-step verification is required by your college security settings. Complete MFA, then try publishing again.';
+    if (/live (admin )?session|required session/i.test(text)) return 'Your admin session is no longer valid. Sign out, sign in again, and retry.';
+    if (/active college admin|college admin access|required.*college/i.test(text)) return 'Your account must have an active College Admin role and an assigned active college.';
+    if ((err && err.code === '42501') || /row-level security|permission denied/i.test(text)) return 'Hapn blocked this action because the current account or session does not have the required event permissions. Refresh your admin session and try again.';
     if (err && (err.status === 401 || /jwt|token/i.test(text))) return 'Your session has expired. Please log in again.';
     if (err && err.code === '23514') return 'Some values are not allowed (check the dates, category and Google Form link).';
     if (err && err.code === '23503') return 'This event has registration history and cannot be deleted. Unpublish it instead to preserve student records.';
@@ -376,7 +379,13 @@
         if (!isSuperAdmin && !currentProfile.college_id) {
           throw new Error('Your College Admin account must be assigned to an active college before uploading events.');
         }
-        if (!editing) payload.college_id = currentProfile.college_id;
+        if (!editing) {
+          payload.college_id = currentProfile.college_id;
+          // College Admin events belong directly to the college; club ownership is optional.
+          payload.club_id = null;
+          payload.club_review_status = 'approved';
+          payload.club_review_note = null;
+        }
         if (editing && !isSuperAdmin && editing.college_id !== currentProfile.college_id) {
           throw new Error('You can only edit events assigned to your college.');
         }
