@@ -15,6 +15,16 @@ const adminClubs = read('js/admin-clubs.js');
 const adminClubsHtml = read('admin/clubs.html');
 const publicClubs = read('js/clubs.js');
 const eventPage = read('club/dashboard.html');
+const adminEventScript = read('js/admin.js');
+const collegeEventPermissionFix = read('supabase/migrations/20261222100000_reassert_college_admin_event_permissions.sql');
+assert.match(adminEventScript, /payload\.club_id = null/);
+assert.match(adminEventScript, /payload\.club_review_status = 'approved'/);
+assert.match(adminEventScript, /Two-step verification is required by your college security settings/);
+assert.match(collegeEventPermissionFix, /public\.is_live_aal2_admin\(\)/);
+assert.match(collegeEventPermissionFix, /Authenticated admins insert events/);
+assert.match(collegeEventPermissionFix, /Authenticated admins update events/);
+assert.match(collegeEventPermissionFix, /require_admin_aal2_events/);
+assert.match(collegeEventPermissionFix, /storage\.foldername\(name\).*current_college_id/s);
 
 assert.match(legacyPublishing, /review_club_event/);
 assert.match(legacyPublishing, /admin_audit_log/);
