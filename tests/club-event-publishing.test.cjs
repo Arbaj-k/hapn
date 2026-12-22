@@ -21,6 +21,8 @@ assert.match(adminEventScript, /payload\.club_id = null/);
 assert.match(adminEventScript, /payload\.club_review_status = 'approved'/);
 assert.match(adminEventScript, /Two-step verification is required by your college security settings/);
 assert.match(collegeEventPermissionFix, /public\.is_live_aal2_admin\(\)/);
+assert.match(collegeEventPermissionFix, /Authenticated admins insert events/);
+assert.match(collegeEventPermissionFix, /Authenticated admins update events/);
 assert.match(collegeEventPermissionFix, /require_admin_aal2_events/);
 assert.match(collegeEventPermissionFix, /storage\.foldername\(name\).*current_college_id/s);
 
