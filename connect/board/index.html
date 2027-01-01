@@ -786,11 +786,11 @@ async function load() {
       : (S.selectedCollegeId ? await withBoardTimeout(() => DB.rpc('is_college_feature_enabled',{p_feature_key:featureKey,p_college_id:S.selectedCollegeId}), 'College feature check') : {data:true,error:null});
     if(featureResult.error) throw featureResult.error;
     if(featureResult.data !== true){S.featureDisabled=true;S.posts=[];S.loading=false;render();return;}
-    if(S.me){try { await DB.rpc('mark_sharencare_opened'); } catch (e) { console.warn('Could not record Share N Care open state:',e); }}
+    if(S.me){try { await withBoardTimeout(() => DB.rpc('mark_sharencare_opened'), 'Board activity update', 10000); } catch (e) { console.warn('Could not record Share N Care open state:',e); }}
     S.posts = await withBoardTimeout(() => api.listPosts(), 'Campus board posts');
   }
   catch (e) {
-    if(!S.featureGateChecked && !S.member && (window.sbPublic||window.sb)){S.me=null;S.member=null;S.publicMode=true;DB=window.sbPublic||window.sb;try{S.posts=await api.listPosts();S.error='';}catch(publicError){S.error=publicError.message||'Could not load public posts.';}}
+    if(!S.featureGateChecked && !S.member && (window.sbPublic||window.sb)){S.me=null;S.member=null;S.publicMode=true;DB=window.sbPublic||window.sb;try{S.posts=await withBoardTimeout(() => api.listPosts(), 'Public campus board posts');S.error='';}catch(publicError){S.error=publicError.message||'Could not load public posts.';}}
     else S.error = e.message || 'Could not load posts.';
   }
   S.loading = false; render();
